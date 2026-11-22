@@ -39,8 +39,9 @@ rcon.print(helpers.table_to_json(out))
 
 COVER_LUA = """
 local s=game.surfaces[1] local proto=prototypes.entity[{name}] local hw,hh=proto.tile_width/2,proto.tile_height/2
+local ox,oy=(proto.tile_width%2)*0.5,(proto.tile_height%2)*0.5
 local px,py={px},{py} local best,bd=nil,1e9
-for cx=math.floor(px)-2,math.ceil(px)+2,0.5 do for cy=math.floor(py)-2,math.ceil(py)+2,0.5 do
+for ix=math.floor(px)-2,math.ceil(px)+2 do for iy=math.floor(py)-2,math.ceil(py)+2 do local cx,cy=ix+ox,iy+oy
   if px>=cx-hw and px<=cx+hw and py>=cy-hh and py<=cy+hh
      and (s.can_place_entity{{name={name},position={{cx,cy}},force='player'}}
           or s.count_entities_filtered{{area={{{{cx-hw,cy-hh}},{{cx+hw,cy+hh}}}},type={{'item-entity','resource'}},invert=true}}==0) then
@@ -142,7 +143,8 @@ def _need(d: Driver, agent: str, items: dict) -> None:
 def _near(d: Driver, agent: str, pos: dict) -> None:
     """Walk next to an entity at pos (walk_to adjusts goals inside entities to their edge)."""
     if A.dist(A.position(d, agent), pos) > 6:
-        res = A.walk(d, agent, pos, timeout_s=180)
+        goal = A.free_spot(d, "character", {"x": pos["x"], "y": pos["y"] + 2}, radius=5) or pos
+        res = A.walk(d, agent, goal, timeout_s=180)
         if res["status"] != "completed":
             raise A.ActionError(f"could not reach {pos}: {res}")
 
@@ -250,7 +252,7 @@ def build_drill(d: Driver, agent: str, patch_id: int, output: str, fuel: int = 3
     inv = A.inventory(d, agent)
     if output == "chest":
         out_item = "iron-chest" if inv.get("iron-chest") else "wooden-chest"
-    need = {"burner-mining-drill": 1, out_item: 1, "coal": fuel + (2 if output == "furnace" else 0)}
+    need = {"burner-mining-drill": 1, out_item: 1, "coal": fuel + (5 if output == "furnace" else 0)}
     _need(d, agent, need)
     world = World.load()
     p = _patch(world, "", patch_id, A.position(d, agent))
@@ -280,6 +282,10 @@ def build_drill(d: Driver, agent: str, patch_id: int, output: str, fuel: int = 3
                 break
             except A.ActionError as exc:
                 tried.append([pos, str(exc)[:80]])
+                stray = d.lua(f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(out_item)},position={{({cover['x']}),({cover['y']})}},radius=2}}[1] "
+                              f"rcon.print(helpers.table_to_json(e and e.position or {{}}))")
+                if stray:
+                    A._ok(d.call(agent, "pickup_entity", out_item, stray), f"pick {out_item} back up")
         else:
             tried.append([pos, "no room for output"])
         A._ok(d.call(agent, "pickup_entity", "burner-mining-drill", drill), "pick drill back up")
@@ -287,7 +293,7 @@ def build_drill(d: Driver, agent: str, patch_id: int, output: str, fuel: int = 3
         raise A.ActionError(f"no workable drill spot on patch {patch_id}: {tried[:4]}")
     A.put(d, agent, "burner-mining-drill", drill, "fuel", "coal", fuel)
     if output == "furnace":
-        A.put(d, agent, out_item, out_pos, "fuel", "coal", 2)
+        A.put(d, agent, out_item, out_pos, "fuel", "coal", 5)
     time.sleep(3)
     st = A.entity_state(d, "burner-mining-drill", drill)
     return {"drill": drill, "patch": p["id"], "resource": p["name"], output: out_pos, "output_item": out_item,

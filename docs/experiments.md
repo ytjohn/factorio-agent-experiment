@@ -252,7 +252,7 @@ as `[Lead] ...`), `wait_for_reports`, `finish`. Transcript
   Back-off should check it actually moved and try a different direction.
 
 
-**E11 Gather and build** — `in progress` 2026-11-21.
+**E11 Gather and build** — `done` 2026-11-21.
 Goal (user): gather coal, build burner drills, put one on each resource
 patch. Radar is locked in the tech tree; burner drill, stone furnace, gears,
 wooden/iron chest, burner inserter, belts are available.
@@ -302,9 +302,37 @@ counts:
 - Primitives in `scripts/actions.py`: goto_resource, mine, craft, place,
   clear_and_place, put, take, entity_state, free_spot.
 
-Next: wrap these as lead behaviors (`gather`, `smelt`, `craft`,
-`build_drill` with output = chest | furnace) with inventory checks, then the
-mission: gather coal, build drills, one per patch.
+Lead behaviors (`scripts/behaviors.py`, tools in `lead.py`): `gather`
+(ore/stone/coal, or wood from trees), `craft`, `smelt` (idle furnace or place
+one; ~0.075 coal per plate), `build_drill(patch, output=chest|furnace|pair)`,
+`collect`, `refuel`; `world_summary` lists structures with status/contents.
+- **Drill pair** (user tip): `output: "pair"` on coal places two drills
+  facing east/west; each drops into the other's fuel slot (2.x directions:
+  east 4, west 12). Built first try at (−17, −55)/(−15, −55): 2 → 12 coal each
+  in 45 s, later both full (50) and idle as expected.
+- Mission run (`runs/20261121T220823-lead.jsonl`): "a working drill on every
+  patch near spawn", 30 actions: **45 turns, $0.387**. Lead collected coal
+  (68 + 32), refuelled iron drill/furnace and chest drill, crafted 3 furnaces,
+  6 gears, 2 drills, a chest, built the stone drill + chest, recalled agent_2
+  and agent_3 (agent_3 took over refuelling), and reported honestly that
+  copper failed.
+- Copper failures were tool bugs: (1) output-spot search offered half-tile
+  centres for a 2×2 furnace; the mod moved it one tile and exact placement
+  raised. Fix: candidates aligned to the entity's grid. (2) The failed build
+  left the furnace behind (three strays blocked the best spots). Fix: pick up
+  the misplaced output too. (3) `refuel` walked to the drill's centre; the
+  adjusted goal fell inside the adjacent furnace → `no_path`. Fix: walk to a
+  free character spot beside the entity. After fixes: strays removed, copper
+  drill + furnace built first try at (−24, 39)/(−24, 37), 7 plates in 30 s.
+  Output furnaces now get 5 coal.
+- Result: every patch near spawn has a working drill (coal: chest drill +
+  pair; iron, copper: furnace; stone: chest). Render: `renders/base.png`.
+
+Still open for E11/E12: fuel logistics (burner drills on ore need ~1 coal /
+27 s; a lead spends many turns refuelling: burner inserters from the coal
+chest would automate it); action budget per turn (the lead serialises
+one-agent tasks; idle agent_2 was unused); recording agent ownership of
+structures.
 
 ### Parked
 
@@ -326,6 +354,7 @@ notification contract (see handoff risks).
 - 2026-11-21: E9 parallel explorers with stuck recovery; E8 parked.
 - 2026-11-21: E10 first LLM lead run (Opus 5.5, $0.09, 3 patches).
 - 2026-11-21: Walking recovery fix; E11 first agent-built drills, all transfer types; mod 0.1.6.
+- 2026-11-21: E11 lead build tools, drill pair, drill on every near patch ($0.39 run); render_map.py.
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.
