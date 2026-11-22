@@ -100,19 +100,16 @@ TOOLS = [
                                       "description": "Resource names that should stop the agent when newly found, "
                                                      "e.g. ['iron-ore','copper-ore','coal','crude-oil']. "
                                                      "Empty list = stop on any new resource."},
-                          "note": {"type": "string", "description": "One short sentence shown in game chat."}}},
-     "strict": True},
+                          "note": {"type": "string", "description": "One short sentence shown in game chat."}}}},
     {"name": "wait_for_reports",
      "description": "Block until at least one running behavior finishes (or timeout), then return the new reports.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["timeout_s"],
-                      "properties": {"timeout_s": {"type": "number", "description": "Seconds to wait, 10-300"}}},
-     "strict": True},
+                      "properties": {"timeout_s": {"type": "number", "description": "Seconds to wait, 10-300"}}}},
     {"name": "recipe",
      "description": "Look up a recipe: ingredients, craft seconds, whether it is unlocked, whether agents can hand-craft it, "
                     "and which technology unlocks it.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["name"],
-                      "properties": {"name": {"type": "string", "description": "Recipe name, e.g. lab, electronic-circuit"}}},
-     "strict": True},
+                      "properties": {"name": {"type": "string", "description": "Recipe name, e.g. lab, electronic-circuit"}}}},
     {"name": "find_site",
      "description": "Find the nearest place (spiralling out from `near`) where a layout fits: clear ground, no ore under it. "
                     "Returns an origin to pass to plan_layout.",
@@ -120,8 +117,7 @@ TOOLS = [
                       "properties": {"layout": {"type": "string", "enum": ["smelting_column"]},
                                      "n_per_side": {"type": "integer", "description": "Furnaces per side, 1-12"},
                                      "near": {"type": "object", "additionalProperties": False, "required": ["x", "y"],
-                                              "properties": {"x": {"type": "number"}, "y": {"type": "number"}}}}},
-     "strict": True},
+                                              "properties": {"x": {"type": "number"}, "y": {"type": "number"}}}}}},
     {"name": "plan_layout",
      "description": "Place a layout as ghosts (a visible plan in game) and record it. Returns plan_id, bill of materials "
                     "and the coal needed to start it. Agents then fill it with build_plan.",
@@ -130,18 +126,15 @@ TOOLS = [
                                      "origin": {"type": "object", "additionalProperties": False, "required": ["x", "y"],
                                                 "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
                                      "n_per_side": {"type": "integer"},
-                                     "ore": {"type": "string", "enum": ["iron-ore", "copper-ore"]}}},
-     "strict": True},
+                                     "ore": {"type": "string", "enum": ["iron-ore", "copper-ore"]}}}},
     {"name": "plan_status",
      "description": "A plan's progress: entities still missing (by item), furnace states, hopper and collector contents, "
                     "inserters out of coal.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["plan_id"],
-                      "properties": {"plan_id": {"type": "string"}}},
-     "strict": True},
+                      "properties": {"plan_id": {"type": "string"}}}},
     {"name": "finish", "description": "End the expedition with a short summary.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["summary"],
-                      "properties": {"summary": {"type": "string"}}},
-     "strict": True},
+                      "properties": {"summary": {"type": "string"}}}},
 ]
 
 def _action_tool(name, desc, props, required):
@@ -149,7 +142,7 @@ def _action_tool(name, desc, props, required):
              "note": {"type": "string", "description": "One short sentence shown in game chat."}}
     return {"name": name, "description": desc + " Runs in the background; the report comes via wait_for_reports.",
             "input_schema": {"type": "object", "additionalProperties": False,
-                             "required": ["agent", *required, "note"], "properties": props}, "strict": True}
+                             "required": ["agent", *required, "note"], "properties": props}}
 
 
 POS = {"type": "object", "additionalProperties": False, "required": ["x", "y"],
@@ -397,61 +390,79 @@ def main() -> None:
             continue
 
         results = []
+        finish_box: list = []
+        schemas = {t["name"]: t["input_schema"] for t in TOOLS}
         for b in resp.content:
             if b.type != "tool_use":
                 continue
-            args = b.input
-            if b.name == "list_agents":
-                out = fleet.list_agents()
-            elif b.name == "world_summary":
-                out = fleet.world_summary()
-            elif b.name == "explore":
-                out = fleet.explore(args["agent"], args["heading_deg"], args["max_distance"], args["stop_on"],
-                                    args["note"], a.max_explores)
-            elif b.name == "find_site":
-                try:
-                    out = PL.find_site(d, args["layout"], int(args["n_per_side"]), args["near"])
-                except Exception as exc:
-                    out = {"error": str(exc)[:300]}
-            elif b.name == "plan_layout":
-                try:
-                    out = PL.plan_layout(d, fleet.agents[0], args["layout"], args["origin"], int(args["n_per_side"]),
-                                         ore=args["ore"])
-                    fleet.say(f"Planned {out['plan_id']}: {out['ghosts']} ghosts at {args['origin']}")
-                except Exception as exc:
-                    out = {"error": str(exc)[:300]}
-            elif b.name == "plan_status":
-                try:
-                    out = PL.plan_status(d, args["plan_id"])
-                except Exception as exc:
-                    out = {"error": str(exc)[:300]}
-            elif b.name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel",
-                            "build_plan", "load_plan", "deposit"):
-                ag = args["agent"]
-                params = {k: v for k, v in args.items() if k not in ("agent", "note")}
-                fn = {
-                    "goto": lambda: B.goto(d, ag, float(params["x"]), float(params["y"])),
-                    "gather": lambda: B.gather(d, ag, params["resource"], int(params["count"]), params["patch_id"]),
-                    "craft": lambda: B.craft(d, ag, params["recipe"], int(params["count"])),
-                    "smelt": lambda: B.smelt(d, ag, params["ore"], int(params["count"])),
-                    "build_drill": lambda: B.build_drill(d, ag, int(params["patch_id"]), params["output"],
-                                                         max(2, min(10, int(params["fuel"])))),
-                    "collect": lambda: B.collect(d, ag, params["position"], params["item"], params["count"]),
-                    "refuel": lambda: B.refuel(d, ag, params["position"], int(params["coal"])),
-                    "build_plan": lambda: PL.build_plan(d, ag, params["plan_id"]),
-                    "load_plan": lambda: PL.load_plan(d, ag, params["plan_id"], ore_per_side=int(params["ore_per_side"])),
-                    "deposit": lambda: B.deposit(d, ag, params["position"], params["item"], int(params["count"])),
-                }[b.name]
-                out = fleet.start(b.name, ag, params, args["note"], fn, a.max_explores)
-            elif b.name == "wait_for_reports":
-                out = fleet.wait_for_reports(args["timeout_s"])
-            elif b.name == "recipe":
-                out = B.recipe(d, args["name"])
-            elif b.name == "finish":
-                finished = args["summary"]
-                out = {"ok": True}
-            else:
-                out = {"error": f"unknown tool {b.name}"}
+            args = b.input if isinstance(b.input, dict) else {}
+            missing = [k for k in schemas.get(b.name, {}).get("required", []) if k not in args]
+            if b.name not in schemas or missing:
+                out = {"error": f"unknown tool {b.name}" if b.name not in schemas else f"missing fields: {missing}"}
+                print(f"[turn {turn}] {b.name} rejected: {out}", flush=True)
+                d.log("tool", turn=turn, name=b.name, input=args, output=out)
+                results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out), "is_error": True})
+                continue
+            def dispatch(name, args):
+                out = None
+                if name == "list_agents":
+                    out = fleet.list_agents()
+                elif name == "world_summary":
+                    out = fleet.world_summary()
+                elif name == "explore":
+                    out = fleet.explore(args["agent"], args["heading_deg"], args["max_distance"], args["stop_on"],
+                                        args["note"], a.max_explores)
+                elif name == "find_site":
+                    try:
+                        out = PL.find_site(d, args["layout"], int(args["n_per_side"]), args["near"])
+                    except Exception as exc:
+                        out = {"error": str(exc)[:300]}
+                elif name == "plan_layout":
+                    try:
+                        out = PL.plan_layout(d, fleet.agents[0], args["layout"], args["origin"], int(args["n_per_side"]),
+                                             ore=args["ore"])
+                        fleet.say(f"Planned {out['plan_id']}: {out['ghosts']} ghosts at {args['origin']}")
+                    except Exception as exc:
+                        out = {"error": str(exc)[:300]}
+                elif name == "plan_status":
+                    try:
+                        out = PL.plan_status(d, args["plan_id"])
+                    except Exception as exc:
+                        out = {"error": str(exc)[:300]}
+                elif name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel",
+                                "build_plan", "load_plan", "deposit"):
+                    ag = args["agent"]
+                    params = {k: v for k, v in args.items() if k not in ("agent", "note")}
+                    fn = {
+                        "goto": lambda: B.goto(d, ag, float(params["x"]), float(params["y"])),
+                        "gather": lambda: B.gather(d, ag, params["resource"], int(params["count"]), params["patch_id"]),
+                        "craft": lambda: B.craft(d, ag, params["recipe"], int(params["count"])),
+                        "smelt": lambda: B.smelt(d, ag, params["ore"], int(params["count"])),
+                        "build_drill": lambda: B.build_drill(d, ag, int(params["patch_id"]), params["output"],
+                                                             max(2, min(10, int(params["fuel"])))),
+                        "collect": lambda: B.collect(d, ag, params["position"], params["item"], params["count"]),
+                        "refuel": lambda: B.refuel(d, ag, params["position"], int(params["coal"])),
+                        "build_plan": lambda: PL.build_plan(d, ag, params["plan_id"]),
+                        "load_plan": lambda: PL.load_plan(d, ag, params["plan_id"], ore_per_side=int(params["ore_per_side"])),
+                        "deposit": lambda: B.deposit(d, ag, params["position"], params["item"], int(params["count"])),
+                    }[name]
+                    out = fleet.start(name, ag, params, args["note"], fn, a.max_explores)
+                elif name == "wait_for_reports":
+                    out = fleet.wait_for_reports(args["timeout_s"])
+                elif name == "recipe":
+                    out = B.recipe(d, args["name"])
+                elif name == "finish":
+                    finish_box.append(args["summary"])
+                    out = {"ok": True}
+                else:
+                    out = {"error": f"unknown tool {name}"}
+                return out
+            try:
+                out = dispatch(b.name, args)
+            except Exception as exc:
+                out = {"error": f"{type(exc).__name__}: {str(exc)[:300]}"}
+            if finish_box:
+                finished = finish_box[-1]
             brief = json.dumps(args)[:160]
             print(f"[turn {turn}] {b.name}({brief}) -> {json.dumps(out)[:300]}", flush=True)
             d.log("tool", turn=turn, name=b.name, input=args, output=out)
