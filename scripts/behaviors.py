@@ -327,3 +327,16 @@ def refuel(d: Driver, agent: str, position: dict, coal: int) -> dict:
     A.put(d, agent, s["name"], s["position"], "fuel", "coal", coal)
     return {"refuelled": s["name"], "at": s["position"], "fuel_now": A.entity_state(d, s["name"], s["position"]).get("fuel"),
             "inventory": A.inventory(d, agent)}
+
+
+def goto(d: Driver, agent: str, x: float, y: float) -> dict:
+    """Walk to a free spot near (x, y)."""
+    goal = A.free_spot(d, "character", {"x": x, "y": y}, radius=8)
+    if not goal:
+        raise A.ActionError(f"no free spot near ({x}, {y})")
+    start = A.position(d, agent)
+    res = A.walk(d, agent, goal, timeout_s=A.dist(start, goal) / 5 + 60)
+    if res["status"] != "completed":
+        raise A.ActionError(f"goto failed: {res}")
+    return {"arrived": res["pos"], "distance": round(A.dist(start, res["pos"]), 1),
+            **({"unsticks": res["unsticks"]} if res.get("unsticks") else {}), "inventory": A.inventory(d, agent)}

@@ -328,6 +328,15 @@ one; ~0.075 coal per plate), `build_drill(patch, output=chest|furnace|pair)`,
 - Result: every patch near spawn has a working drill (coal: chest drill +
   pair; iron, copper: furnace; stone: chest). Render: `renders/base.png`.
 
+Agent-2 "stuck" (user, after the run): mid-run it snagged on a one-tile
+notch in a lake shore at (−126, −538); recovery backed off and detoured
+twice and it continued (leg 1,106 ticks vs ~470). It then stopped 130 tiles
+short of base because the lead used `explore` (800-tile cap) for travel, and
+stayed idle. Fixes: `goto(agent, x, y)` tool; `wait_for_reports` lists
+`idle_agents` and the prompt asks the lead to keep them busy. Candidate for
+mod 0.1.7: pathfind with a wider character box (~±0.35) so paths keep clear
+of shoreline corners. Render: `renders/agent2-snag.png`.
+
 Still open for E11/E12: fuel logistics (burner drills on ore need ~1 coal /
 27 s; a lead spends many turns refuelling: burner inserters from the coal
 chest would automate it); action budget per turn (the lead serialises

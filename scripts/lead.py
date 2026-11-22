@@ -61,6 +61,9 @@ Building and production (measured in this world):
 - `collect` takes items from a chest or furnace output; `refuel` adds coal to a drill or furnace.
 - Behaviors fail with a clear error (e.g. missing items); read it, fix the cause, and try again.
 - Agents carry their own inventories; one agent can't use another's items. Plan who carries what.
+- Use `goto` to move an agent somewhere; `explore` is for discovering new map, not travel.
+- Keep every agent useful: wait_for_reports lists idle_agents; give each idle agent work that helps the
+  mission (gathering coal or stone, refuelling, crafting parts) unless there is genuinely nothing to do.
 
 Each action call takes a short `note` shown in game chat. Work within the action budget. When the mission is \
 met or the budget is spent and all agents have reported, call `finish` with a short summary."""
@@ -108,6 +111,8 @@ def _action_tool(name, desc, props, required):
 POS = {"type": "object", "additionalProperties": False, "required": ["x", "y"],
        "properties": {"x": {"type": "number"}, "y": {"type": "number"}}}
 TOOLS += [
+    _action_tool("goto", "Walk an agent to a place (use this for travel, not explore).",
+                 {"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
     _action_tool("gather", "Walk to a patch and hand-mine items (iron-ore, copper-ore, coal, stone, or wood from trees).",
                  {"resource": {"type": "string", "enum": ["iron-ore", "copper-ore", "coal", "stone", "wood"]},
                   "count": {"type": "integer", "description": "Items to mine, 1-100"},
@@ -266,7 +271,8 @@ class Fleet:
                 out.append(self.reports.get_nowait())
         except queue.Empty:
             pass
-        return {"reports": out, "still_running": sorted(self.busy)}
+        return {"reports": out, "still_running": sorted(self.busy),
+                "idle_agents": sorted(a for a in self.agents if a not in self.busy)}
 
 
 def main() -> None:
@@ -327,10 +333,11 @@ def main() -> None:
             elif b.name == "explore":
                 out = fleet.explore(args["agent"], args["heading_deg"], args["max_distance"], args["stop_on"],
                                     args["note"], a.max_explores)
-            elif b.name in ("gather", "craft", "smelt", "build_drill", "collect", "refuel"):
+            elif b.name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel"):
                 ag = args["agent"]
                 params = {k: v for k, v in args.items() if k not in ("agent", "note")}
                 fn = {
+                    "goto": lambda: B.goto(d, ag, float(params["x"]), float(params["y"])),
                     "gather": lambda: B.gather(d, ag, params["resource"], int(params["count"]), params["patch_id"]),
                     "craft": lambda: B.craft(d, ag, params["recipe"], int(params["count"])),
                     "smelt": lambda: B.smelt(d, ag, params["ore"], int(params["count"])),
