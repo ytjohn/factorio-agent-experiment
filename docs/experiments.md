@@ -555,6 +555,26 @@ agent_1 and agent_2 and took agent_3 from the pool itself.
   plan's ghosts are still in the dev world, unplanned.
 - Spend accounting: this project's model calls total $15.36 (lead.py $1.27 on 2026-11-21,
   spindle runs $14.09 today, $13.19 of it the runaway run 1). Controllers now default to GLM.
+- Duo run 1 (8 min, both controllers on GLM, $0.06): they agreed a split by message (lead-b
+  smelting/coal/intermediates, lead-a science) and found the gap themselves: no general
+  placement tool, so crafted electric drills and assemblers had nowhere to go, and the steam
+  plant and labs were invisible (`structures` only lists burner-era entities).
+- New gateway tools (`scripts/building.py`): reads `entities`, `find_spot` (tile-aligned,
+  `on_resource` for drills); jobs `place`, `place_many`, `pickup`, `set_recipe`, `insert`,
+  `extract`, `rotate`, `place_blueprint`, `capture_blueprint`, `place_pole_line`, and
+  `keep_fueled` (standing upkeep duty, one report per duty). Verified: electric drill on iron,
+  assembler set to gears and working on steam power, plates in and out, rotate, pickup.
+  `place` steps clear and retries when the body stands on the footprint.
+- User observation: bodies hand-mined in a drill field with ore in the chest and drills out of
+  coal. Shared rules now rank stores > drills > hand-mining and ask each controller to name a
+  fuel keeper running `keep_fueled`; the start prompt says so too.
+- Duo run 2 (8 min, $0.08): lead-b labelled agent_3 fuel keeper on `keep_fueled`; first real
+  lease trade (lead-a offered agent_1 with 12 drills, 4 assemblers and poles; lead-b accepted
+  and claimed M1); hand-offs through a chest by the steam plant; no hand-mining. lead-a twice
+  cancelled its own keeper to use its last body for other work. `place_pole_line` failed on
+  its last pole: a free spot snapped to a tile centre landed on a burner drill. Fixed (spots
+  from `find_spots`, existing poles reused); the retry completed the line, and the iron patch
+  is now on the labs' network.
 - Open: `fetch` of an item with no stores (electronic-circuit) "succeeds" with `got: 0`;
   should be reported as short more loudly. Turn cap and loop guards from gothmud not ported
   yet. lead-b not yet run alongside.

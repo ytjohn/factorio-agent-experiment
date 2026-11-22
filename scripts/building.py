@@ -1,0 +1,232 @@
+"""General building behaviours for the gateway (E14 follow-up).
+
+Controllers could only build burner drills and registered smelting columns; they had crafted
+electric drills and assemblers with nowhere to put them. These wrap the mod's verbs with
+walking into reach, so any entity can be placed, configured, filled and emptied.
+"""
+
+import json
+import math
+
+import actions as A
+import behaviors as B
+from driver import Driver
+
+DIRS = {"north": 0, "east": 4, "south": 8, "west": 12}
+
+ENTITIES_LUA = """
+local s=game.surfaces[1] local q=helpers.json_to_table([==[{q}]==])
+local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
+local f={{force='player', position=q.near, radius=q.radius}}
+if q.names then f.name=q.names end
+if q.type then f.type=q.type end
+local out, counts = {{}}, {{}}
+for _,e in pairs(s.find_entities_filtered(f)) do
+  if e.type ~= 'character' then
+    local key = e.name=='entity-ghost' and ('ghost:'..e.ghost_name) or e.name
+    counts[key]=(counts[key] or 0)+1
+    if #out < q.limit then
+      local r={{name=key, pos={{x=e.position.x,y=e.position.y}}, dir=e.direction}}
+      if e.status then r.status=names[e.status] end
+      pcall(function() local rc=e.get_recipe() if rc then r.recipe=rc.name end end)
+      pcall(function() if e.electric_buffer_size and e.electric_buffer_size>0 then r.energy=math.floor(e.energy) end end)
+      if q.contents then
+        local c={{}}
+        for _,i in pairs({{defines.inventory.chest, defines.inventory.fuel, defines.inventory.crafter_input,
+                          defines.inventory.crafter_output, defines.inventory.lab_input}}) do
+          pcall(function() local inv=e.get_inventory(i) if inv then for _,it in pairs(inv.get_contents()) do
+            c[it.name]=(c[it.name] or 0)+it.count end end end)
+        end
+        if next(c) then r.contents=c end
+      end
+      out[#out+1]=r
+    end
+  end
+end
+rcon.print(helpers.table_to_json({{counts=counts, entities=out}}))
+"""
+
+
+def entities(d: Driver, near: dict, radius: float = 40, names: list | None = None, type_: str | None = None,
+             limit: int = 40, contents: bool = False) -> dict:
+    q = {"near": near, "radius": min(float(radius), 400), "limit": int(limit), "contents": bool(contents)}
+    if names:
+        q["names"] = names
+    if type_:
+        q["type"] = type_
+    r = d.lua(ENTITIES_LUA.format(q=json.dumps(q))) or {}
+    ents = r.get("entities") or []
+    for e in ents:
+        e["distance"] = round(A.dist(e["pos"], near), 1)
+    ents.sort(key=lambda e: e["distance"])
+    return {"counts": r.get("counts") or {}, "entities": ents,
+            "note": "counts cover the whole radius; entities lists the nearest up to limit"}
+
+
+SPOTS_LUA = """
+local s=game.surfaces[1] local q=helpers.json_to_table([==[{q}]==])
+local proto=prototypes.entity[q.entity]
+if not proto then rcon.print('{{"error":"unknown entity"}}') return end
+local w,h=proto.tile_width,proto.tile_height
+local ox = (w%2==1) and 0.5 or 0
+local oy = (h%2==1) and 0.5 or 0
+local step=math.max(w,h)
+local found, taken = {{}}, {{}}
+local function free(x,y)
+  for _,t in pairs(taken) do if math.abs(t.x-x)<(w+t.w)/2 and math.abs(t.y-y)<(h+t.h)/2 then return false end end
+  return true end
+local cx,cy=math.floor(q.near.x)+ox, math.floor(q.near.y)+oy
+for r=0,q.radius,1 do
+  for dx=-r,r do for dy=-r,r do
+    if (math.abs(dx)==r or math.abs(dy)==r) and #found<q.count then
+      local x,y=cx+dx,cy+dy
+      if free(x,y) and s.can_place_entity{{name=q.entity, position={{x,y}}, direction=q.direction, force='player'}} then
+        local ok=true
+        if q.on_resource then
+          local rad=(proto.mining_drill_radius or (w/2))
+          local n=s.count_entities_filtered{{area={{{{x-rad,y-rad}},{{x+rad,y+rad}}}}, name=q.on_resource}}
+          ok = n >= math.max(1, math.floor((2*rad)^2*0.6))
+        end
+        if ok then found[#found+1]={{x=x,y=y}} taken[#taken+1]={{x=x,y=y,w=w+(q.gap or 0)*2,h=h+(q.gap or 0)*2}} end
+      end
+    end
+  end end
+  if #found>=q.count then break end
+end
+rcon.print(helpers.table_to_json({{spots=found, size={{w,h}}}}))
+"""
+
+
+def find_spots(d: Driver, entity: str, near: dict, count: int = 1, radius: int = 30, direction: int = 0,
+               on_resource: str | None = None, gap: int = 0) -> dict:
+    """Free positions for `entity` near a point (tile-aligned, non-overlapping). With on_resource,
+    only spots whose mining area is mostly that resource (drills)."""
+    q = {"entity": entity, "near": near, "count": int(count), "radius": int(min(radius, 80)),
+         "direction": int(direction), "gap": int(gap)}
+    if on_resource:
+        q["on_resource"] = on_resource
+    return d.lua(SPOTS_LUA.format(q=json.dumps(q))) or {}
+
+
+def _dir(direction) -> int | None:
+    if direction is None:
+        return None
+    if isinstance(direction, str):
+        if direction not in DIRS:
+            raise A.ActionError(f"direction must be one of {list(DIRS)} or 0/4/8/12")
+        return DIRS[direction]
+    return int(direction)
+
+
+def place(d: Driver, agent: str, entity: str, pos: dict, direction=None) -> dict:
+    B._need(d, agent, {entity: 1})
+    B._near(d, agent, pos)
+    try:
+        r = A.place(d, agent, entity, pos, _dir(direction))
+    except A.ActionError as exc:
+        if "Cannot place" not in str(exc):
+            raise
+        # Usually the body itself stands on the footprint after walking into reach: step clear, retry once.
+        here = A.position(d, agent)
+        dx, dy = here["x"] - pos["x"], here["y"] - pos["y"]
+        n = math.hypot(dx, dy) or 1.0
+        away = {"x": pos["x"] + dx / n * 4, "y": pos["y"] + dy / n * 4}
+        spot = A.free_spot(d, "character", away, radius=3) or away
+        A.walk(d, agent, spot, timeout_s=30)
+        r = A.place(d, agent, entity, pos, _dir(direction))
+    return {"placed": entity, "at": r["position"], "inventory_left": A.inventory(d, agent).get(entity, 0)}
+
+
+def place_many(d: Driver, agent: str, entity: str, positions: list, direction=None) -> dict:
+    """Place one entity at each position, nearest first; stops at the first error."""
+    B._need(d, agent, {entity: len(positions)})
+    done, todo = [], list(positions)
+    while todo:
+        here = A.position(d, agent)
+        todo.sort(key=lambda p: A.dist(here, p))
+        p = todo.pop(0)
+        try:
+            place(d, agent, entity, p, direction)
+            done.append(p)
+        except A.ActionError as exc:
+            return {"placed": len(done), "failed_at": p, "error": str(exc)[:200], "remaining": len(todo) + 1}
+    return {"placed": len(done), "positions": done}
+
+
+def pickup(d: Driver, agent: str, entity: str, pos: dict) -> dict:
+    B._near(d, agent, pos)
+    r = A._ok(d.call(agent, "pickup_entity", entity, pos), f"pickup {entity}")
+    return {"picked_up": entity, "items": r.get("extracted_items"), "inventory": A.inventory(d, agent)}
+
+
+def set_recipe(d: Driver, agent: str, entity: str, pos: dict, recipe: str | None) -> dict:
+    B._near(d, agent, pos)
+    A._ok(d.call(agent, "set_entity_recipe", entity, pos, recipe), f"set recipe on {entity}")
+    return {"entity": entity, "at": pos, "recipe": recipe}
+
+
+def insert(d: Driver, agent: str, entity: str, pos: dict, inventory: str, item: str, count: int) -> dict:
+    B._need(d, agent, {item: count})
+    B._near(d, agent, pos)
+    A.put(d, agent, entity, pos, inventory, item, count)
+    return {"inserted": {item: count}, "into": f"{entity}.{inventory}", "at": pos}
+
+
+def extract(d: Driver, agent: str, entity: str, pos: dict, inventory: str, item: str, count: int | None) -> dict:
+    B._near(d, agent, pos)
+    st = A.entity_state(d, entity, pos)
+    if count is None:
+        count = 10_000
+    r = A.take(d, agent, entity, pos, inventory, item, count)
+    return {"extracted": item, "from": f"{entity}.{inventory}", "at": pos, "result": r, "state_before": st}
+
+
+def rotate(d: Driver, agent: str, entity: str, pos: dict, reverse: bool = False) -> dict:
+    B._near(d, agent, pos)
+    return A._ok(d.call(agent, "rotate_entity", entity, pos, bool(reverse)), f"rotate {entity}")
+
+
+def place_blueprint(d: Driver, agent: str, blueprint: str, pos: dict, direction=None) -> dict:
+    B._near(d, agent, pos)
+    return A._ok(d.call(agent, "build_blueprint", blueprint, pos, _dir(direction) or 0, False), "build_blueprint")
+
+
+def capture_blueprint(d: Driver, agent: str, area: list) -> dict:
+    c = {"x": (area[0]["x"] + area[1]["x"]) / 2, "y": (area[0]["y"] + area[1]["y"]) / 2}
+    B._near(d, agent, c)
+    return A._ok(d.call(agent, "create_blueprint", [[area[0]["x"], area[0]["y"]], [area[1]["x"], area[1]["y"]]]),
+                 "create_blueprint")
+
+
+def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "small-electric-pole",
+                    spacing: float = 7.0) -> dict:
+    """Small electric poles from start to end, at most `spacing` apart (wire reach 7.5), each on a
+    free tile centre near the straight line. Placed in order so every pole connects to the last."""
+    dist = math.hypot(end["x"] - start["x"], end["y"] - start["y"])
+    n = max(1, math.ceil(dist / spacing))
+    B._need(d, agent, {pole: 1})   # reused poles need none; each placement checks its own
+    placed, prev = [], None
+    for i in range(n + 1):
+        f = i / n
+        ideal = {"x": start["x"] + (end["x"] - start["x"]) * f, "y": start["y"] + (end["y"] - start["y"]) * f}
+        # Tile-centred candidates checked with can_place_entity (find_spots). Snapping a
+        # find_non_colliding_position result to a tile centre could land on a drill (E14).
+        # A pole already near this point (e.g. from an earlier, interrupted run) is reused.
+        existing = d.lua(f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(pole)},force='player',"
+                         f"position={{({ideal['x']}),({ideal['y']})}},radius=2}}[1] "
+                         f"rcon.print(helpers.table_to_json(e and {{x=e.position.x,y=e.position.y}} or {{}}))")
+        if existing and (prev is None or math.hypot(existing["x"] - prev["x"], existing["y"] - prev["y"]) <= 7.4):
+            placed.append({**existing, "reused": True})
+            prev = existing
+            continue
+        spot = None
+        for c in find_spots(d, pole, ideal, count=8, radius=2).get("spots") or []:
+            if prev is None or math.hypot(c["x"] - prev["x"], c["y"] - prev["y"]) <= 7.4:
+                spot = c
+                break
+        if not spot:
+            return {"placed": len(placed), "error": f"no pole spot near {ideal}", "poles": placed}
+        place(d, agent, pole, spot)
+        placed.append(spot)
+        prev = spot
+    return {"placed": len(placed), "poles": placed}

@@ -23,12 +23,34 @@ their own stop conditions) and get woken when they finish.
   Claim missions with `fac_claim_mission` so you don't both work the same thing.
 - `fac_progress` shows the mission ladder (docs/missions.toml) evaluated in the live game.
 
-## Use what is already made
+## Machines mine, bodies carry
 
-Before mining or smelting anything, check `fac_stocks`: chests and furnace outputs often hold
-hundreds of plates, coal and stone. To get items into a body, use `fac_fetch` (it collects from
-the nearest stores and hand-mines only the shortfall), not `fac_gather`. Hand-mining is for
-when the stores are empty.
+Order of preference for getting resources:
+
+1. **Stores.** Check `fac_stocks` first: drill chests and furnace outputs often hold hundreds of
+   ore, plates, coal and stone. `fac_fetch` collects from the nearest stores.
+2. **Drills.** If a drill is idle with `no_fuel`, fuelling it is worth far more than mining by
+   hand: a drill mines without anyone standing there. Need more of something? Place more drills
+   (`fac_build_drill`, or electric drills with `fac_find_spot` + `fac_place_many` once power reaches
+   the patch), not more hand-mining.
+3. **Hand-mining** (`fac_gather`) only to bootstrap: when no drill and no store can supply the item.
+   A body hand-mining in the middle of a drill field is a mistake.
+
+**Fuel keeper.** Each controller names one body as its fuel keeper and starts `fac_keep_fueled` on
+it (30–60 minutes; restart it when it reports). That body does nothing else: drills that run out of
+coal stop the whole economy. Set its label to say so (`fac_set_label`, e.g. `fuel-keeper`).
+Only cancel the duty if the base is genuinely fuelled by other means.
+
+## Building anything
+
+- `fac_entities` finds machines, power (steam engine, boiler, poles) and labs near a point.
+- `fac_find_spot` gives free spots for any entity (with `on_resource` for drills).
+- `fac_place` / `fac_place_many` place from a body's inventory; `fac_set_recipe` configures an
+  assembler; `fac_insert` / `fac_extract` move items into or out of any inventory (fuel, input,
+  output, chest, lab); `fac_rotate`, `fac_pickup`.
+- Electric machines need a pole within reach of the power network: `fac_place_pole_line` from an
+  existing pole to the new machines.
+- `fac_capture_blueprint` + `fac_place_blueprint` copy a working setup elsewhere as ghosts.
 
 ## Coordinates
 

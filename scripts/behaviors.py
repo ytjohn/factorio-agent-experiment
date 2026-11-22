@@ -568,3 +568,29 @@ def fetch(d: Driver, agent: str, item: str, count: int, max_stores: int = 6, min
     have = A.inventory(d, agent).get(item, 0)
     return {"item": item, "wanted": count, "got": have - start, "from_stores": taken, "hand_mined": mined,
             "short": max(0, target - have), "visits": visits, "inventory": A.inventory(d, agent)}
+
+
+def keep_fueled(d: Driver, agent: str, minutes: float = 30, interval_s: float = 120, min_coal: int = 5,
+                fill_to: int = 12) -> dict:
+    """Standing duty: an upkeep round every interval_s for `minutes` (cancel the job to stop early).
+    Ends early after 3 failed rounds in a row. One job, one report: keeps drills fed without a
+    controller turn per round."""
+    t_end = time.time() + max(1.0, min(float(minutes), 60.0)) * 60
+    rounds, refuelled, coal, fails, errors = 0, 0, 0, 0, []
+    while time.time() < t_end:
+        t0 = time.time()
+        try:
+            r = upkeep(d, agent, min_coal, fill_to)
+            rounds += 1
+            refuelled += r.get("refuelled", 0)
+            coal += r.get("coal_fetched", 0) or 0
+            fails = 0
+        except A.ActionError as exc:
+            fails += 1
+            errors.append(str(exc)[:160])
+            if fails >= 3:
+                return {"stopped": "3 failed rounds in a row", "rounds": rounds, "refuelled": refuelled,
+                        "coal_fetched": coal, "errors": errors[-3:], "inventory": A.inventory(d, agent)}
+        time.sleep(max(5.0, interval_s - (time.time() - t0)))
+    return {"stopped": "duty time over", "rounds": rounds, "refuelled": refuelled, "coal_fetched": coal,
+            "errors": errors[-3:], "inventory": A.inventory(d, agent)}

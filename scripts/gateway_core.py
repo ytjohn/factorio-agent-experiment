@@ -18,6 +18,7 @@ from typing import Callable
 
 import actions as A
 import behaviors as B
+import building as BL
 import plans as PL
 import progress as PG
 import world as W
@@ -700,6 +701,15 @@ def _upkeep(g, c, a):
     return lambda: B.upkeep(g.d, a["body"], int(a.get("min_coal") or 4))
 
 
+@_job("keep_fueled", "Standing duty for one body: an upkeep round every interval_s for `minutes` (max 60), "
+      "refuelling every drill, furnace, boiler and burner inserter low on coal. Reports once at the end; "
+      "cancel_job to reassign the body. Give one body this duty and keep it there.",
+      {"minutes": {"type": "number"}, "interval_s": {"type": "number"}, "min_coal": {"type": "integer"}})
+def _keep_fueled(g, c, a):
+    return lambda: B.keep_fueled(g.d, a["body"], float(a.get("minutes") or 30), float(a.get("interval_s") or 120),
+                                 int(a.get("min_coal") or 5))
+
+
 @_job("load_labs", "Split this body's science packs between all labs.", {"pack": {"type": "string"}}, ["pack"])
 def _load_labs(g, c, a):
     return lambda: B.load_labs(g.d, a["body"], a["pack"])
@@ -728,3 +738,93 @@ def _explore(g, c, a):
             "discoveries": [{"id": p["id"], "name": p["name"], "tiles": p["tiles"], "center": p["center"]}
                             for p in r.get("discoveries", [])]}
     return run
+
+
+# ---- general building (E14: controllers had no way to place electric drills or assemblers) ----
+
+DIR = {"type": ["string", "integer"], "description": "north/east/south/west (or 0/4/8/12). Inserters: the side they pick up from."}
+INV = {"type": "string", "description": "fuel, chest, input, output, lab, ammo… (as the mod names inventories)"}
+
+
+@_t("entities", "read", "Your force's entities near a point: counts by name in the radius, plus the nearest ones with "
+    "position, direction, status, recipe and (contents=true) inventories. Use it to find machines, power and labs.",
+    {"near": POS, "radius": {"type": "number"}, "names": {"type": "array", "items": {"type": "string"}},
+     "type": {"type": "string", "description": "Entity type filter, e.g. assembling-machine, mining-drill, lab"},
+     "limit": {"type": "integer"}, "contents": {"type": "boolean"}}, ["near"])
+def _entities(g, c, a):
+    return BL.entities(g.d, a["near"], a.get("radius") or 40, a.get("names"), a.get("type"),
+                       int(a.get("limit") or 40), bool(a.get("contents")))
+
+
+@_t("find_spot", "read", "Free tile-aligned spots for an entity near a point (non-overlapping). on_resource: only "
+    "spots whose mining area is mostly that resource (for drills).",
+    {"entity": {"type": "string"}, "near": POS, "count": {"type": "integer"}, "radius": {"type": "integer"},
+     "direction": DIR, "on_resource": {"type": "string"}, "gap": {"type": "integer", "description": "Tiles kept clear around each"}},
+    ["entity", "near"])
+def _find_spot(g, c, a):
+    return BL.find_spots(g.d, a["entity"], a["near"], int(a.get("count") or 1), int(a.get("radius") or 30),
+                         BL._dir(a.get("direction")) or 0, a.get("on_resource"), int(a.get("gap") or 0))
+
+
+@_job("place", "Place an entity from this body's inventory at a position (walks into reach).",
+      {"entity": {"type": "string"}, "position": POS, "direction": DIR}, ["entity", "position"])
+def _place(g, c, a):
+    return lambda: BL.place(g.d, a["body"], a["entity"], a["position"], a.get("direction"))
+
+
+@_job("place_many", "Place the same entity at several positions, nearest first (e.g. drills from find_spot).",
+      {"entity": {"type": "string"}, "positions": {"type": "array", "items": POS}, "direction": DIR},
+      ["entity", "positions"])
+def _place_many(g, c, a):
+    return lambda: BL.place_many(g.d, a["body"], a["entity"], a["positions"], a.get("direction"))
+
+
+@_job("pickup", "Pick up (mine) one of your entities back into inventory, with its contents.",
+      {"entity": {"type": "string"}, "position": POS}, ["entity", "position"])
+def _pickup(g, c, a):
+    return lambda: BL.pickup(g.d, a["body"], a["entity"], a["position"])
+
+
+@_job("set_recipe", "Set an assembler's (or chemical plant's) recipe; null clears it.",
+      {"entity": {"type": "string"}, "position": POS, "recipe": {"type": ["string", "null"]}}, ["entity", "position", "recipe"])
+def _set_recipe(g, c, a):
+    return lambda: BL.set_recipe(g.d, a["body"], a["entity"], a["position"], a.get("recipe"))
+
+
+@_job("insert", "Put items from this body into an entity's inventory (fuel, input, chest, lab…).",
+      {"entity": {"type": "string"}, "position": POS, "inventory": INV, "item": {"type": "string"}, "count": {"type": "integer"}},
+      ["entity", "position", "inventory", "item", "count"])
+def _insert(g, c, a):
+    return lambda: BL.insert(g.d, a["body"], a["entity"], a["position"], a["inventory"], a["item"], int(a["count"]))
+
+
+@_job("extract", "Take items from an entity's inventory into this body (count null = all).",
+      {"entity": {"type": "string"}, "position": POS, "inventory": INV, "item": {"type": "string"},
+       "count": {"type": ["integer", "null"]}}, ["entity", "position", "inventory", "item"])
+def _extract(g, c, a):
+    return lambda: BL.extract(g.d, a["body"], a["entity"], a["position"], a["inventory"], a["item"], a.get("count"))
+
+
+@_job("rotate", "Rotate an entity (like the R key; reverse for shift-R).",
+      {"entity": {"type": "string"}, "position": POS, "reverse": {"type": "boolean"}}, ["entity", "position"])
+def _rotate(g, c, a):
+    return lambda: BL.rotate(g.d, a["body"], a["entity"], a["position"], bool(a.get("reverse")))
+
+
+@_job("place_blueprint", "Place a blueprint string as ghosts at a position; then build them with build_plan-style "
+      "placement (place on each ghost) or robots.",
+      {"blueprint": {"type": "string"}, "position": POS, "direction": DIR}, ["blueprint", "position"])
+def _place_bp(g, c, a):
+    return lambda: BL.place_blueprint(g.d, a["body"], a["blueprint"], a["position"], a.get("direction"))
+
+
+@_job("capture_blueprint", "Capture an area (two corners) as a blueprint string to reuse elsewhere.",
+      {"area": {"type": "array", "items": POS, "minItems": 2, "maxItems": 2}}, ["area"])
+def _capture_bp(g, c, a):
+    return lambda: BL.capture_blueprint(g.d, a["body"], a["area"])
+
+
+@_job("place_pole_line", "Lay small electric poles from start to end (each within wire reach of the last).",
+      {"start": POS, "end": POS}, ["start", "end"])
+def _poles(g, c, a):
+    return lambda: BL.place_pole_line(g.d, a["body"], a["start"], a["end"])
