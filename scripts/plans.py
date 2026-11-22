@@ -139,37 +139,41 @@ def build_plan(d: Driver, agent: str, plan_id: str) -> dict:
 
 
 def load_plan(d: Driver, agent: str, plan_id: str, coal_per_side: int | None = None, ore_per_side: int = 0) -> dict:
-    """Fuel unfuelled inserters (1 coal input, 10 coal output/collector) and stock hoppers from the agent's inventory."""
+    """Fuel inserters (to their target coal) and top hoppers up to target levels, emptiest first,
+    from the agent's inventory. Targets: coal_per_side (default 6 per furnace), ore_per_side."""
     plan = _load().get(plan_id)
     if not plan:
         raise A.ActionError(f"no plan {plan_id}")
-    coal_per_side = coal_per_side if coal_per_side is not None else START_COAL_PER_FURNACE * plan["n"]
-    done = {"inserters_fuelled": 0, "coal_hoppers": 0, "ore_hoppers": 0}
-    for it in sorted(plan["items"], key=lambda it: (it["pos"]["y"], it["pos"]["x"])):
-        inv = A.inventory(d, agent)
-        want = 0
-        if it["name"] == "burner-inserter":
-            fuel = (Bt.inserter_state(d, it["pos"]).get("fuel") or {}).get("coal", 0)
-            want = max(0, it["fuel"] - fuel)
-            want = min(want, inv.get("coal", 0))
-            if want:
-                _go(d, agent, it["pos"])
-                A.put(d, agent, "burner-inserter", it["pos"], "fuel", "coal", want)
-                done["inserters_fuelled"] += 1
-        elif it["role"].endswith("coal-hopper") and inv.get("coal", 0) > 0 and coal_per_side:
-            n = min(coal_per_side, inv["coal"])
+    coal_target = coal_per_side if coal_per_side is not None else START_COAL_PER_FURNACE * plan["n"]
+    done = {"inserters_fuelled": 0, "coal_added": 0, "ore_added": 0}
+    for it in sorted((i for i in plan["items"] if i["name"] == "burner-inserter"),
+                     key=lambda i: (i["pos"]["y"], i["pos"]["x"])):
+        have = A.inventory(d, agent).get("coal", 0)
+        fuel = (Bt.inserter_state(d, it["pos"]).get("fuel") or {}).get("coal", 0)
+        want = min(max(0, it["fuel"] - fuel), have)
+        if want:
             _go(d, agent, it["pos"])
-            A.put(d, agent, "wooden-chest", it["pos"], "chest", "coal", n)
-            done["coal_hoppers"] += 1
-        elif it["role"].endswith("ore-hopper") and ore_per_side and inv.get(plan["ore"], 0) > 0:
-            n = min(ore_per_side, inv[plan["ore"]])
+            A.put(d, agent, "burner-inserter", it["pos"], "fuel", "coal", want)
+            done["inserters_fuelled"] += 1
+    hoppers = plan_status(d, plan_id)["hoppers"]
+    for item, target, suffix in (("coal", coal_target, "coal-hopper"), (plan["ore"], ore_per_side, "ore-hopper")):
+        if not target:
+            continue
+        hs = [i for i in plan["items"] if i["role"].endswith(suffix)]
+        hs.sort(key=lambda i: (hoppers.get(i["role"]) or {}).get(item, 0))   # emptiest first
+        for it in hs:
+            have = A.inventory(d, agent).get(item, 0)
+            current = (hoppers.get(it["role"]) or {}).get(item, 0)
+            # share what the agent carries fairly between hoppers that still need it
+            give = min(max(0, target - current), have)
+            if give <= 0:
+                continue
             _go(d, agent, it["pos"])
-            A.put(d, agent, "wooden-chest", it["pos"], "chest", plan["ore"], n)
-            done["ore_hoppers"] += 1
+            A.put(d, agent, "wooden-chest", it["pos"], "chest", item, give)
+            done["coal_added" if item == "coal" else "ore_added"] += give
     return {"plan_id": plan_id, **done, "status": plan_status(d, plan_id), "inventory": A.inventory(d, agent)}
 
 
 def _go(d: Driver, agent: str, pos: dict) -> None:
-    if A.dist(A.position(d, agent), pos) > 7:
-        spot = A.free_spot(d, "character", {"x": pos["x"], "y": pos["y"] + 1.5}, 4) or pos
-        A.walk(d, agent, spot, 90)
+    import behaviors
+    behaviors._near(d, agent, pos)

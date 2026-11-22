@@ -142,11 +142,15 @@ def _need(d: Driver, agent: str, items: dict) -> None:
 
 def _near(d: Driver, agent: str, pos: dict) -> None:
     """Walk next to an entity at pos (walk_to adjusts goals inside entities to their edge)."""
-    if A.dist(A.position(d, agent), pos) > 6:
-        goal = A.free_spot(d, "character", {"x": pos["x"], "y": pos["y"] + 2}, radius=5) or pos
-        res = A.walk(d, agent, goal, timeout_s=180)
-        if res["status"] != "completed":
-            raise A.ActionError(f"could not reach {pos}: {res}")
+    if A.dist(A.position(d, agent), pos) <= 6:
+        return
+    res = {}
+    for off in ((0, 2), (2, 0), (0, -2), (-2, 0)):   # try another side if one is blocked (e.g. by another agent)
+        goal = A.free_spot(d, "character", {"x": pos["x"] + off[0], "y": pos["y"] + off[1]}, radius=5) or pos
+        res = A.walk(d, agent, goal, timeout_s=90)
+        if A.dist(A.position(d, agent), pos) <= 6:
+            return
+    raise A.ActionError(f"could not get within reach of {pos}: {res}")
 
 
 def gather(d: Driver, agent: str, resource: str, count: int, patch_id: int | None = None) -> dict:
@@ -170,8 +174,19 @@ def gather(d: Driver, agent: str, resource: str, count: int, patch_id: int | Non
         or A.nearest_resource(d, agent, resource, p["center"], radius=80)
     if not target:
         raise A.ActionError(f"no {resource} found at patch {p['id']}")
-    A.walk(d, agent, target, timeout_s=240)
-    r = A.mine(d, agent, resource, count)
+    A.reach_resource(d, agent, resource, target)
+    try:
+        r = A.mine(d, agent, resource, count)
+    except A.ActionError as exc:
+        if "within reach" not in str(exc) and "no progress" not in str(exc):
+            raise
+        # tile exhausted or drifted out of reach mid-way: re-target once and continue
+        here = A.position(d, agent)
+        nxt = A.nearest_resource(d, agent, resource, here, radius=12)
+        if not nxt:
+            raise
+        A.reach_resource(d, agent, resource, nxt)
+        r = A.mine(d, agent, resource, count)
     return {"gathered": resource, "patch": p["id"], "mined": r["mined"], "secs": round(time.time() - t0),
             "inventory": A.inventory(d, agent)}
 
@@ -387,3 +402,78 @@ def deposit(d: Driver, agent: str, position: dict, item: str, count: int) -> dic
     _near(d, agent, s["position"])
     A.put(d, agent, s["name"], s["position"], "chest", item, count)
     return {"deposited": {item: count}, "into": s["name"], "at": s["position"], "inventory": A.inventory(d, agent)}
+
+
+LOW_FUEL_LUA = """
+local s=game.surfaces[1] local out={}
+for _,e in pairs(s.find_entities_filtered{force='player',name={'burner-mining-drill','stone-furnace','burner-inserter'}}) do
+  local inv=e.get_fuel_inventory() if inv then local n=inv.get_item_count('coal')
+    if n < (e.name=='burner-inserter' and 2 or %d) then out[#out+1]={name=e.name,position=e.position,coal=n} end end end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+COAL_SOURCES_LUA = """
+local s=game.surfaces[1] local out={}
+for _,e in pairs(s.find_entities_filtered{force='player',name='burner-mining-drill'}) do
+  if e.mining_target and e.mining_target.name=='coal' then
+    local n=e.get_fuel_inventory().get_item_count('coal') if n>15 then out[#out+1]={kind='drill-fuel',position=e.position,coal=n-10} end end end
+for _,e in pairs(s.find_entities_filtered{force='player',name={'wooden-chest','iron-chest'}}) do
+  local n=e.get_inventory(defines.inventory.chest).get_item_count('coal')
+  if n>0 then out[#out+1]={kind='chest',position=e.position,coal=n} end end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def _fetch_coal(d: Driver, agent: str, want: int, avoid: list) -> int:
+    """Get up to `want` coal from coal-drill fuel banks (keeping 10) or chests not in `avoid` (e.g. hoppers)."""
+    got = 0
+    here = A.position(d, agent)
+    srcs = [s for s in (d.lua(COAL_SOURCES_LUA) or []) if not any(A.dist(s["position"], p) < 0.6 for p in avoid)]
+    srcs.sort(key=lambda s: A.dist(here, s["position"]))
+    for src in srcs:
+        if got >= want:
+            break
+        n = min(src["coal"], want - got)
+        _near(d, agent, src["position"])
+        if src["kind"] == "drill-fuel":
+            A.take(d, agent, "burner-mining-drill", src["position"], "fuel", "coal", n)
+        else:
+            name = next(s["name"] for s in structures(d) if A.dist(s["position"], src["position"]) < 0.6)
+            A.take(d, agent, name, src["position"], "chest", "coal", n)
+        got += n
+    return got
+
+
+def upkeep(d: Driver, agent: str, min_coal: int = 4, fill_to: int = 10, coal_source: dict | None = None) -> dict:
+    """One maintenance round: top up every drill/furnace below min_coal (burner inserters below 2) to fill_to.
+    Coal-mining drills are refuelled first (they restart the supply). Coal comes from the agent's
+    inventory, then coal chests and the fuel banks of self-feeding coal drills (never plan hoppers)."""
+    import plans
+    hoppers = [it["pos"] for p in plans._load().values() for it in p["items"] if it["role"].endswith("hopper")]
+    low = d.lua(LOW_FUEL_LUA % min_coal) or []
+    coal_drills = {(round(s["position"]["x"], 2), round(s["position"]["y"], 2)) for s in structures(d)
+                   if s["name"] == "burner-mining-drill" and s.get("mining") == "coal"}
+    total_need = sum((fill_to if e["name"] != "burner-inserter" else 5) - e["coal"] for e in low)
+    done, skipped, fetched = [], [], 0
+    have = A.inventory(d, agent).get("coal", 0)
+    if have < total_need:
+        fetched = _fetch_coal(d, agent, total_need - have, hoppers)
+    while low:
+        here = A.position(d, agent)
+        low.sort(key=lambda e: ((round(e["position"]["x"], 2), round(e["position"]["y"], 2)) not in coal_drills,
+                                A.dist(here, e["position"])))
+        e = low.pop(0)
+        need = (fill_to if e["name"] != "burner-inserter" else 5) - e["coal"]
+        give = min(need, A.inventory(d, agent).get("coal", 0))
+        if give <= 0:
+            skipped.append(f"{e['name']}@{e['position']}: out of coal")
+            continue
+        try:
+            _near(d, agent, e["position"])
+            A.put(d, agent, e["name"], e["position"], "fuel", "coal", give)
+            done.append({"entity": e["name"], "at": e["position"], "coal": give})
+        except A.ActionError as exc:
+            skipped.append(f"{e['name']}@{e['position']}: {str(exc)[:60]}")
+    return {"refuelled": len(done), "needed_coal": total_need, "coal_fetched": fetched, "details": done[:12],
+            "skipped": skipped[:6], "inventory": A.inventory(d, agent)}

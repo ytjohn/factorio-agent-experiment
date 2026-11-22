@@ -66,15 +66,26 @@ def nearest_resource(d: Driver, agent: str, resource: str, near: dict | None = N
     ) or None
 
 
+def reach_resource(d: Driver, agent: str, resource: str, target: dict, tries: int = 3) -> dict:
+    """Walk until within mining reach (< 2.4 tiles) of a resource tile, re-targeting the nearest tile
+    each try (walk's 'close enough' tolerance is larger than mining reach)."""
+    res = {}
+    for _ in range(tries):
+        res = walk(d, agent, {"x": target["x"], "y": target["y"]}, timeout_s=180)
+        here = position(d, agent)
+        near = nearest_resource(d, agent, resource, here, radius=4)
+        if near and dist(here, near) < 2.4:
+            return {"resource_at": near, "agent_at": here, "walk_ticks": res.get("ticks")}
+        target = near or target
+    raise ActionError(f"could not get within mining reach of {resource} near {target}: {res}")
+
+
 def goto_resource(d: Driver, agent: str, resource: str, near: dict, radius: float = 64) -> dict:
     """Walk onto the resource nearest `near` (e.g. a patch center) until within reach."""
     target = nearest_resource(d, agent, resource, near, radius)
     if not target:
         raise ActionError(f"no {resource} within {radius} of {near}")
-    res = walk(d, agent, {"x": target["x"], "y": target["y"]}, timeout_s=180)
-    if res["status"] != "completed":
-        raise ActionError(f"walk to {resource} failed: {res}")
-    return {"resource_at": target, "agent_at": res["pos"], "walk_ticks": res["ticks"]}
+    return reach_resource(d, agent, resource, target)
 
 
 def mine(d: Driver, agent: str, resource: str, count: int) -> dict:

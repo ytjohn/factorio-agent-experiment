@@ -352,7 +352,7 @@ chest would automate it); action budget per turn (the lead serialises
 one-agent tasks; idle agent_2 was unused); recording agent ownership of
 structures.
 
-**E12 Belts, inserters and layout templates** — `in progress` 2026-11-21.
+**E12 Belts, inserters and layout templates** — `done` 2026-11-21.
 Target (user): smelting columns like the classic early layouts: two furnace
 rows along a belt carrying ore and coal on separate lanes. Splitter and
 underground belt are **locked** (`logistics`, needs red science + powered
@@ -443,6 +443,36 @@ E12 F/G/H (2026-11-21, unattended):
   agent inventories afterwards; agents carry only what they produced.
 - Renderer now draws belts (with direction), inserters and ghosts in close-ups.
 
+**E12 mission run** (unattended, 2026-11-21, `runs/20261121T225959-lead.jsonl`,
+render `renders/column-mission.png`): "build a 4-per-side iron smelting column
+from agent-made materials". **Built and running: 58 turns, 52 actions, $0.80.**
+- Lead: find_site → plan_layout at (−45, −4) → split work (agent_3 gears,
+  21 inserters, 36 belts; agent_1 13 furnaces from the stone chest; agent_2
+  wood → chests), handed 6 furnaces agent_1 → agent_3 via deposit/collect,
+  had agent_3 build 3 more iron drill→furnace pairs, hand-mined ~220 ore and
+  ~300 coal, build_plan from three agents (17 ghosts skipped as already
+  built by others), load_plan, plan_status. Collector: 100 plates at finish,
+  160 later. Honest summary including what limits it.
+- First attempt failed before spending: 19 `strict` tools exceed the API's
+  grammar limit ("compiled grammar is too large"). Dropped strict; the lead
+  now validates required fields and returns tool errors to the model.
+- Failures found and fixed afterwards: (1) `load_plan` "out of reach": the
+  approach walk wasn't checked; now `_near` verifies and retries from other
+  sides (agents block each other near shared hoppers). (2) `gather` "resource
+  not within reach": walk's 3-tile arrival tolerance > 2.7 mining reach; now
+  `reach_resource` re-targets until < 2.4. (3) `load_plan` added a fixed amount
+  per hopper in position order, starving the right coal hopper; now it tops
+  up to targets, emptiest first.
+- **Coal is the bottleneck.** After the run every iron drill was `no_fuel`
+  (6 coal each lasts < 3 min) and the coal chest drill had stopped, so its
+  chest was empty. New `upkeep(agent)` behavior/tool: refuels coal drills
+  first, takes coal from the self-feeding pair's fuel banks (keeps 10) and
+  coal chests (never plan hoppers), then everything below threshold. One
+  round fetched 80 coal and restarted all near-base drills.
+- Next: hoppers are hand-fed and coal is marginal (~0.7/s produced vs ~0.6/s
+  burned). Automate: more coal drills (pairs + chest), ore from drills onto
+  the feed belts instead of hand-loaded hoppers, then power (E13).
+
 **E13 Power** — `queued`. Offshore pump → boiler → steam engine → poles near
 the spawn lake; network status; electric inserters; a powered lab
 (automation-science-pack triggers on crafting a lab).
@@ -468,6 +498,7 @@ notification contract (see handoff risks).
 - 2026-11-21: E10 first LLM lead run (Opus 5.5, $0.09, 3 patches).
 - 2026-11-21: Walking recovery fix; E11 first agent-built drills, all transfer types; mod 0.1.6.
 - 2026-11-21: E11 lead build tools, drill pair, drill on every near patch ($0.39 run); render_map.py.
+- 2026-11-21 (unattended): E12 checks, mod 0.1.7 (ghost revive, stall nudging), smelting column template + ghost plans, column built by the lead from agent-made parts ($0.80), upkeep behavior.
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.

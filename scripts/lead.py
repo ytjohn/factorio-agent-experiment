@@ -74,6 +74,8 @@ Building and production (measured in this world):
   and ore-hopper inserters can't refuel themselves: watch inserters_without_coal in plan_status.
   Use recipe() for exact costs (transport-belt and burner-inserter each = 1 plate + 1 gear).
 - Use `deposit` + `collect` to move items between agents through a chest.
+- Fuel upkeep is constant: burner drills burn ~1 coal per 27 s. Run `upkeep` with one agent regularly (every
+  few minutes, or whenever world_summary shows no_fuel) instead of many single refuels.
 - Use `goto` to move an agent somewhere; `explore` is for discovering new map, not travel.
 - Keep every agent useful: wait_for_reports lists idle_agents; give each idle agent work that helps the
   mission (gathering coal or stone, refuelling, crafting parts) unless there is genuinely nothing to do.
@@ -175,6 +177,9 @@ TOOLS += [
     _action_tool("deposit", "Put items from this agent's inventory into the chest at a position (hand items to "
                             "another agent, who can collect them).",
                  {"position": POS, "item": {"type": "string"}, "count": {"type": "integer"}}, ["position", "item", "count"]),
+    _action_tool("upkeep", "One maintenance round: refuel every drill, furnace and burner inserter that is low on coal, "
+                           "fetching coal from the coal chest as needed. Prefer this over many single refuels.",
+                 {"min_coal": {"type": "integer", "description": "Refuel entities below this (default 4)"}}, ["min_coal"]),
     _action_tool("collect", "Take items from the chest or furnace output at a position (count null = all).",
                  {"position": POS, "item": {"type": "string"}, "count": {"type": ["integer", "null"]}},
                  ["position", "item", "count"]),
@@ -430,7 +435,7 @@ def main() -> None:
                     except Exception as exc:
                         out = {"error": str(exc)[:300]}
                 elif name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel",
-                                "build_plan", "load_plan", "deposit"):
+                                "build_plan", "load_plan", "deposit", "upkeep"):
                     ag = args["agent"]
                     params = {k: v for k, v in args.items() if k not in ("agent", "note")}
                     fn = {
@@ -445,6 +450,7 @@ def main() -> None:
                         "build_plan": lambda: PL.build_plan(d, ag, params["plan_id"]),
                         "load_plan": lambda: PL.load_plan(d, ag, params["plan_id"], ore_per_side=int(params["ore_per_side"])),
                         "deposit": lambda: B.deposit(d, ag, params["position"], params["item"], int(params["count"])),
+                        "upkeep": lambda: B.upkeep(d, ag, int(params.get("min_coal") or 4)),
                     }[name]
                     out = fleet.start(name, ag, params, args["note"], fn, a.max_explores)
                 elif name == "wait_for_reports":
