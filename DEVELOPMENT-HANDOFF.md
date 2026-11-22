@@ -183,9 +183,12 @@ Use `/sc` (silent) so commands aren't echoed in game chat. Each invocation opens
 | `belts.py`, `layouts.py`, `plans.py` | Belt/inserter observation, layout templates (smelting column), ghost plans |
 | `lead.py` | Claude "expedition lead" directing all agents (Doppler key, see E10) |
 | `render_map.py` | Schematic maps from game data (`renders/`) |
+| `progress.py` | Mission ladder (`docs/missions.toml`) checked against the live game |
+| `tech_path.py` | Remaining research and pack totals to a target tech (default rocket-silo) |
 | `e*_*.py`, `snag_repro.py` | Experiment scripts; results in `docs/experiments.md` |
 
 Experiment log and queue: [docs/experiments.md](docs/experiments.md).
+Direction: [docs/roadmap.md](docs/roadmap.md) (gateway, controllers, phases), [docs/mod-api-v1.md](docs/mod-api-v1.md) (mod scope and release process), [docs/missions.toml](docs/missions.toml) (mission ladder).
 
 ## API quick reference
 
