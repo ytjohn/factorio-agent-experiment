@@ -32,6 +32,8 @@ local c=s.find_non_colliding_position('character',p,4,0.5)
 rcon.print(helpers.table_to_json(c or {{}}))
 """
 STALL_S = 2.0
+STALL_PATH_S = 4.0      # following a pathfinder path: give the mod's own nudging (~1-2 s) a chance first
+FIRST_MOVE_GRACE_S = 6.0  # no movement yet: the path may still be computing
 MAX_UNSTICKS = 2
 
 
@@ -43,7 +45,7 @@ def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
         return {"status": "error", "reason": str(resp.get("result")), "pos": None, "ticks": 0}
     aid = resp["result"]["action_id"]
     t0 = time.time()
-    last_pos, last_move = None, time.time()
+    last_pos, last_move, moved = None, time.time(), False
     while True:
         time.sleep(0.25)
         s = d.call(agent, "inspect", True, log=False)["result"]
@@ -52,12 +54,20 @@ def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
         if last.get("action_id") == aid and last.get("status") in ("completed", "failed", "cancelled"):
             return {"status": last["status"], "reason": last.get("reason"), **base}
         p = s["position"]
-        if last_pos is None or math.hypot(p["x"] - last_pos["x"], p["y"] - last_pos["y"]) > 0.05:
-            last_pos, last_move = p, time.time()
-        elif s["state"]["walking"]["active"] and not s["state"]["walking"].get("path_id") \
-                and time.time() - last_move > STALL_S:
-            d.call(agent, "stop_walking")
-            return {"status": "stalled", "reason": None, **base}
+        if last_pos is None:
+            last_pos = p
+        elif math.hypot(p["x"] - last_pos["x"], p["y"] - last_pos["y"]) > 0.05:
+            last_pos, last_move, moved = p, time.time(), True
+        elif s["state"]["walking"]["active"]:
+            # path_id stays set for the whole walk (it is the pathfinder request), so it can't tell
+            # "waiting for a path" from "following one". Before the first move allow time for the
+            # path; after it, a body that stops is stalled (sa-1: a keeper wedged between a furnace,
+            # a drill and a pole waited out the whole timeout, repeatedly).
+            following = bool(s["state"]["walking"].get("path_id"))
+            limit = (STALL_PATH_S if following else STALL_S) if moved else FIRST_MOVE_GRACE_S
+            if time.time() - last_move > limit:
+                d.call(agent, "stop_walking")
+                return {"status": "stalled", "reason": None, **base}
         if time.time() - t0 > timeout_s:
             d.call(agent, "stop_walking")
             return {"status": "timeout", "reason": None, **base}

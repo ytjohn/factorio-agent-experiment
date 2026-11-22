@@ -127,6 +127,7 @@ class Gateway:
         self._mission_states = None
         self._last_summary = time.time()
         self._last_checkpoint = time.time()
+        self._restart_told: set = set()
         self.reviewers = set(self.world_cfg.get("reviewers") or ["reviewer"])
         self._stop = threading.Event()
         if start_poller:
@@ -173,6 +174,11 @@ class Gateway:
             late = list(self.backlog.pop(controller, []))
         for ev in late:
             listener({**ev, "late": True})
+        if controller not in self._restart_told:
+            self._restart_told.add(controller)
+            listener({"type": "event", "class": "wake", "kind": "gateway_restart", "t": round(time.time(), 3),
+                      "note": "The gateway restarted: jobs that were running are gone and won't report. "
+                              "Check fac_list_bodies and restart your bodies' jobs (including fuel duty)."})
         return {"world_id": self.world_id, "tick": self.d.tick(), "bodies": self.my_bodies(controller),
                 "mod_version": self.mod_version(),
                 "backlog_delivered": len(late)}

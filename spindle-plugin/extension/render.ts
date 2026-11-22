@@ -77,6 +77,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
     case "chat":
       return `${ev.player} (a human in the game) says${ev.mentioned ? " to you" : " in game chat"}: ${clip(String(ev.text), 1000)} ` +
         `(reply with fac_chat, briefly, if a reply fits)${late}`;
+    case "gateway_restart":
+      return `${ev.note}${late}`;
     case "duty_ended":
       return `${ev.by} ended ${ev.body}'s fuel-keeper duty: ${ev.reason}. Nobody is refuelling now; agree who takes it over.${late}`;
     case "research":
