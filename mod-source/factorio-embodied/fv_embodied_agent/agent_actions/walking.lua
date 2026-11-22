@@ -114,13 +114,15 @@ WalkingActions.walk_to = function(self, goal, strict_goal, options)
         local s = self.character.surface
         local here = self.character.position
         if utils.character_overlaps_solid(self.character) then
-            -- Like the engine's move_stuck_players for real players: a character inside an
-            -- entity can't walk out, so move it to the nearest free spot first.
             local free = s.find_non_colliding_position("character", here, 3, 0.1, true)
             if free then
                 self.character.teleport(free)
                 options.start = free
             end
+        elseif not s.can_place_entity{ name = "character", position = here } then
+            -- Wedged in a gap the pathfinder can't start from: start the path at the nearest
+            -- free spot; the character can move, so steering walks it there.
+            options.start = s.find_non_colliding_position("character", here, 2, 0.1, true) or here
         end
     end
     options.bounding_box = self.character.prototype.collision_box
