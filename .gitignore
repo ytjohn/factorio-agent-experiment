@@ -19,3 +19,6 @@ runs/
 
 # Driver world memory
 state/
+
+# Python env
+.venv/

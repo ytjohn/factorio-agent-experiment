@@ -207,7 +207,7 @@ active one. Each report keeps the single-agent shape; the summary adds
 
 ### Phase 3 — decisions
 
-**E10 LLM checkpoint loop** — `next`. **One mind, many bodies** (user,
+**E10 LLM checkpoint loop** — `done` (first run) 2026-11-21. **One mind, many bodies** (user,
 2026-11-21): a single LLM session directs several embodied agents rather than
 one session per agent. A role such as "expedition lead" sees the world
 memory and every agent's latest report and hands out behaviors. Shape:
@@ -222,6 +222,35 @@ memory and every agent's latest report and hands out behaviors. Shape:
   the tool contract settles. Per-body identity (name, colour, in-game chat)
   can stay even with one mind; splitting into several minds by role
   (explorer lead, builder) is a later choice.
+
+First run: `scripts/lead.py` (manual tool loop, Python SDK in `.venv/`,
+`claude-opus-5-5`, effort medium, auto prompt caching, server-side refusal
+fallback `fallbacks: "default"`). Key from Doppler, injected per run:
+
+```bash
+doppler run -p ytnoc -c prd --only-secrets ANTHROPIC_API_KEY -- \
+  .venv/bin/python scripts/lead.py --max-explores 6 --max-turns 25 [--mission "..."]
+```
+
+Tools: `list_agents`, `world_summary` (patches + charted reach in 8
+directions from spawn), `explore` (non-blocking; `note` echoed to game chat
+as `[Lead] ...`), `wait_for_reports`, `finish`. Transcript
+`runs/20261121T214048-lead.jsonl`.
+- Default mission (new iron/copper/coal/oil, uncharted directions, all three
+  agents), budget 6 explores: **8 model turns, $0.088**, about 6 minutes.
+  Every request after the first read the prompt from cache (≤6.4k tokens).
+- Decisions were sensible: read the world first, saw south charted only 294
+  tiles out and sent agent_1 there, spread the others to the least-charted
+  directions, launched all three in one turn, dropped `coal` from
+  agent_2's stop_on after it found a small coal patch, redirected agent_1
+  along the shore after water + `stuck`, then finished with an accurate
+  summary and a suggestion for next time.
+- Found coal 63 tiles (66, −720), copper 36 (28, 324), coal 38 (132, 420).
+  No new iron or oil.
+- Issue: agent_1's two unstick back-offs at (−309, 313) didn't move it (same
+  position both times, at the water's edge), so it reported `stuck`.
+  Back-off should check it actually moved and try a different direction.
+
 
 **E11 Gather and build** — `queued`. Bounded production task (e.g. place a
 burner drill on coal feeding a chest) as behaviors + checkpoints.
@@ -244,6 +273,7 @@ notification contract (see handoff risks).
 - 2026-11-21: E3, mod 0.1.5, E4 done (user watching via /watch).
 - 2026-11-21: E6 explore_leg + E7 minimal memory; 5 new patches found.
 - 2026-11-21: E9 parallel explorers with stuck recovery; E8 parked.
+- 2026-11-21: E10 first LLM lead run (Opus 5.5, $0.09, 3 patches).
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.
