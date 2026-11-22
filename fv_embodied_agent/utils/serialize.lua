@@ -182,31 +182,18 @@ end
 --- @param out table Output table to populate
 local function _serialize_pipe_data(entity, out)
     local inputs_ids, outputs_ids = {}, {}
-    local fb = entity.fluidbox
-    if fb then
-        for k = 1, #fb do
-            local connections = fb.get_connections and fb.get_connections(k) or {}
-            for _, conn in ipairs(connections) do
-                if conn.owner and conn.owner.valid and conn.owner.name and conn.owner.position then
-                    local conn_entity = conn.owner
-                    local conn_key = entity_key(conn_entity.name, conn_entity.position.x, conn_entity.position.y)
-
-                    -- Categorize connections based on entity type and relative position
-                    if conn_entity.type == "pipe" or conn_entity.type == "pipe-to-ground" then
-                        if conn_entity.position and entity.position then
-                            local dx = conn_entity.position.x - entity.position.x
-                            local dy = conn_entity.position.y - entity.position.y
-                            if dx > 0 or dy > 0 then
-                                inputs_ids[#inputs_ids + 1] = conn_key
-                            else
-                                outputs_ids[#outputs_ids + 1] = conn_key
-                            end
-                        else
-                            inputs_ids[#inputs_ids + 1] = conn_key
-                        end
-                    else
-                        inputs_ids[#inputs_ids + 1] = conn_key
-                    end
+    local seen = {}
+    for _, neighbours in pairs(entity.fluidbox_neighbours) do
+        for _, neighbour in pairs(neighbours) do
+            if neighbour.valid then
+                local key = entity_key(neighbour.name, neighbour.position.x, neighbour.position.y)
+                if not seen[key] then
+                    seen[key] = true
+                    -- Preserve the existing positional grouping (not actual fluid flow).
+                    local dx = neighbour.position.x - entity.position.x
+                    local dy = neighbour.position.y - entity.position.y
+                    local bucket = (dx > 0 or dy > 0) and inputs_ids or outputs_ids
+                    bucket[#bucket + 1] = key
                 end
             end
         end
@@ -295,9 +282,9 @@ function M.serialize_entity_inventories(entity)
         chest = defines.inventory.chest,
         fuel = defines.inventory.fuel,
         burnt_result = defines.inventory.burnt_result,
-        input = defines.inventory.assembling_machine_input,
-        output = defines.inventory.assembling_machine_output,
-        modules = defines.inventory.assembling_machine_modules,
+        input = defines.inventory.crafter_input,
+        output = defines.inventory.crafter_output,
+        modules = defines.inventory.crafter_modules,
         ammo = defines.inventory.turret_ammo,
         trunk = defines.inventory.car_trunk,
         cargo = defines.inventory.cargo_wagon,

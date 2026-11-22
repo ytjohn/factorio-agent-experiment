@@ -94,7 +94,8 @@ local function get_expected_products(entity)
     local products = {}
     for _, product in pairs(mineable_props.products) do
         -- Products can have probability < 1.0 (skip those) or amount/amount_min/amount_max
-        if not product.probability or product.probability >= 1.0 then
+        if (product.independent_probability or 1) >= 1
+            and (product.shared_probability or 1) >= 1 then
             local amount = product.amount or product.amount_min or 1
             products[product.name] = (products[product.name] or 0) + amount
         end

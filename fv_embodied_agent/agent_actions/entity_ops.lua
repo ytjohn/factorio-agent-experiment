@@ -253,8 +253,8 @@ function EntityOpsActions.get_inventory_item(self, entity_name, position, invent
         local inv_map = {
             chest = defines.inventory.chest,
             fuel = defines.inventory.fuel,
-            input = defines.inventory.assembling_machine_input,
-            output = defines.inventory.assembling_machine_output,
+            input = defines.inventory.crafter_input,
+            output = defines.inventory.crafter_output,
         }
         inv_index = inv_map[inventory_type]
         if not inv_index then
@@ -445,8 +445,8 @@ function EntityOpsActions.set_inventory_item(self, entity_name, position, invent
         local inv_map = {
             chest = defines.inventory.chest,
             fuel = defines.inventory.fuel,
-            input = defines.inventory.assembling_machine_input,
-            output = defines.inventory.assembling_machine_output,
+            input = defines.inventory.crafter_input,
+            output = defines.inventory.crafter_output,
         }
         inv_index = inv_map[inventory_type]
         if not inv_index then
@@ -820,15 +820,13 @@ function EntityOpsActions.inspect_entity(self, entity_name, position)
     end
     
     -- Input inventory (assemblers, furnaces)
-    local input_inv = get_inventory_contents(entity, defines.inventory.assembling_machine_input)
-        or get_inventory_contents(entity, defines.inventory.furnace_source)
+    local input_inv = get_inventory_contents(entity, defines.inventory.crafter_input)
     if input_inv and next(input_inv) ~= nil then
         inventories.input = input_inv
     end
     
     -- Output inventory (assemblers, furnaces)
-    local output_inv = get_inventory_contents(entity, defines.inventory.assembling_machine_output)
-        or get_inventory_contents(entity, defines.inventory.furnace_result)
+    local output_inv = get_inventory_contents(entity, defines.inventory.crafter_output)
     if output_inv and next(output_inv) ~= nil then
         inventories.output = output_inv
     end

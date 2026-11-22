@@ -79,6 +79,7 @@ function PlacementActions.place_entity(self, entity_name, position, direction, g
         position = { x = position.x, y = position.y },
         force = self.character.force,
         source = self.character,
+        direction = direction,
         fast_replace = true,
         raise_built = true,
         move_stuck_players = true,

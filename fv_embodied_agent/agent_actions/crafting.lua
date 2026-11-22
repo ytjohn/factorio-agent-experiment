@@ -24,12 +24,17 @@ function CraftingActions.get_recipes(self, category)
     local recipes = self.character.force.recipes
     local valid_recipes = {}
     for recipe_name, recipe in pairs(recipes) do
-        if recipe.category == "parameters" or (category and category ~= recipe.category) then
+        local matches = category == nil
+        for _, recipe_category in pairs(recipe.categories) do
+            if recipe_category == category then matches = true end
+        end
+        if recipe.prototype.parameter or not matches then
             goto skip
         end
         local details = {
             name = recipe_name,
-            category = recipe.category,
+            category = recipe.categories[1], -- legacy convenience field
+            categories = recipe.categories,
             energy = recipe.energy,
             ingredients = recipe.ingredients,
         }

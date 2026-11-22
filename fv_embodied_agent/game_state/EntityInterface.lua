@@ -135,9 +135,9 @@ end
 local INVENTORY_TYPE_MAP = {
     chest = defines.inventory.chest,
     fuel = defines.inventory.fuel,
-    input = defines.inventory.assembling_machine_input,
-    output = defines.inventory.assembling_machine_output,
-    modules = defines.inventory.assembling_machine_modules,
+    input = defines.inventory.crafter_input,
+    output = defines.inventory.crafter_output,
+    modules = defines.inventory.crafter_modules,
     burnt_result = defines.inventory.burnt_result,
     ammo = defines.inventory.turret_ammo,
     trunk = defines.inventory.car_trunk,
@@ -271,10 +271,10 @@ function EntityInterface:set_recipe(recipe_name, overwrite)
     -- Check if recipe is compatible with entity
     local entity_categories = self.entity.prototype.crafting_categories
     if entity_categories then
-        local recipe_category = recipe_proto.category or "crafting"
+        local recipe_category = table.concat(recipe_proto.categories, ", ")
         local is_compatible = false
-        for category_name, _ in pairs(entity_categories) do
-            if category_name == recipe_category then
+        for _, category_name in pairs(recipe_proto.categories) do
+            if entity_categories[category_name] then
                 is_compatible = true
                 break
             end

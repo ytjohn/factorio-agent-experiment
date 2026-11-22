@@ -298,7 +298,7 @@ end
 --- @param ... any Variable arguments from remote call
 --- @return table Positional arguments ready to pass to function
 function ParamSpec:normalize_varargs(spec, ...)
-    local args = {...}
+    local args = table.pack(...)
     
     -- Handle JSON string decoding
     if #args == 1 and type(args[1]) == "string" then
@@ -313,7 +313,7 @@ function ParamSpec:normalize_varargs(spec, ...)
     -- Convert object table to positional args using spec
     if spec and spec._param_order and #args == 1 and type(args[1]) == "table" and not args[1][1] then
         local opts = args[1]
-        local positional = {}
+        local positional = {n = #spec._param_order}
         
         -- Validate and convert each parameter
         for i, param_name in ipairs(spec._param_order) do
@@ -339,7 +339,7 @@ function ParamSpec:normalize_varargs(spec, ...)
                 end
             end
             
-            table.insert(positional, value)
+            positional[i] = value
         end
         return positional
     end

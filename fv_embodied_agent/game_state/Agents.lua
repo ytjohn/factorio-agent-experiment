@@ -109,6 +109,18 @@ end
 --- @param initial_inventory table|nil Initial inventory items {item_name = count, ...}
 --- @return table Created agent info {agent_id, force_name, interface_name}
 function M.create_agent(udp_port, destroy_existing, set_unique_forces, default_common_force, initial_inventory)
+    -- Validate before allocating or destroying any agents.
+    if initial_inventory ~= nil then
+        if type(initial_inventory) ~= "table" then error("initial_inventory must be a table") end
+        for name, count in pairs(initial_inventory) do
+            if type(name) ~= "string" or not prototypes.item[name] then
+                error("Unknown initial inventory item: " .. tostring(name))
+            end
+            if type(count) ~= "number" or count % 1 ~= 0 or count < 0 or count > 4294967295 then
+                error("Initial inventory counts must be non-negative integers")
+            end
+        end
+    end
     if not storage.agents then
         storage.agents = {}
     end
@@ -151,8 +163,12 @@ function M.create_agent(udp_port, destroy_existing, set_unique_forces, default_c
         end
     end
 
-    -- Create single agent with ID 1
-    local agent_id = 1
+    -- Persistent monotonic IDs; scan existing agents for saves predating this counter.
+    local agent_id = storage.next_agent_id or 1
+    for existing_id in pairs(storage.agents) do
+        agent_id = math.max(agent_id, existing_id + 1)
+    end
+    storage.next_agent_id = agent_id + 1
     log("Creating agent " .. agent_id)
     
     local position = { x = 0, y = 0 }
@@ -163,7 +179,7 @@ function M.create_agent(udp_port, destroy_existing, set_unique_forces, default_c
         force_name = default_common_force or "player"
     end
     
-    local color = generate_agent_color(1, 1)
+    local color = generate_agent_color(((agent_id - 1) % 3) + 1, 3)
     local agent = M._create_agent_instance(agent_id, color, force_name, position, udp_port)
     
     -- Add initial inventory items if provided
@@ -186,6 +202,31 @@ function M.create_agent(udp_port, destroy_existing, set_unique_forces, default_c
     }
 end
 
+--- Create a batch without replacing existing agents. All share a force by default.
+function M.create_agents(count, udp_port, set_unique_forces, default_common_force, initial_inventory)
+    if type(count) ~= "number" or count % 1 ~= 0 or count < 1 or count > 100 then
+        error("count must be an integer between 1 and 100")
+    end
+    local existing = {}
+    for id in pairs(storage.agents or {}) do existing[id] = true end
+    local created = {}
+    local ok, err = pcall(function()
+        for _ = 1, count do
+            created[#created + 1] = M.create_agent(udp_port, false, set_unique_forces,
+                default_common_force, initial_inventory)
+        end
+    end)
+    if not ok then
+        local remove = {}
+        for id in pairs(storage.agents or {}) do
+            if not existing[id] then remove[#remove + 1] = id end
+        end
+        for _, id in ipairs(remove) do M.destroy_agent(id, set_unique_forces == true and default_common_force == nil) end
+        error(err)
+    end
+    return created
+end
+
 --- Destroy an agent
 --- @param agent_id number
 --- @param remove_force boolean|nil If true, merge force with player force
@@ -197,6 +238,7 @@ function M.destroy_agent(agent_id, remove_force)
 
     -- Use Agent:destroy() which handles all cleanup
     agent:destroy(remove_force)
+    return true
 end
 
 --- Destroy multiple agents
@@ -208,7 +250,7 @@ function M.destroy_agents(agent_ids, remove_forces)
     local errors = {}
     
     for _, agent_id in ipairs(agent_ids or {}) do
-        local ok = M.destroy_agent(agent_id, remove_forces)
+        local ok, err = pcall(M.destroy_agent, agent_id, remove_forces)
         if ok then
             table.insert(destroyed, agent_id)
         else
@@ -491,6 +533,14 @@ end
 
 --- Specifications for admin API methods
 M.AdminApiSpecs = {
+    create_agents = {
+        _param_order = {"count", "udp_port", "set_unique_forces", "default_common_force", "initial_inventory"},
+        count = {type = "number", required = true},
+        udp_port = {type = "number", required = false},
+        set_unique_forces = {type = "boolean", required = false},
+        default_common_force = {type = "string", required = false},
+        initial_inventory = {type = "table", required = false},
+    },
     create_agent = {
         _param_order = {"udp_port", "destroy_existing", "set_unique_forces", "default_common_force", "initial_inventory"},
         udp_port = {type = "number", required = false},
@@ -722,6 +772,7 @@ function M.get_agent_state(agent_id)
 end
 
 M.admin_api = {
+    create_agents = M.create_agents,
     create_agent = M.create_agent,
     destroy_agents = M.destroy_agents,
     update_agent_friends = M.update_agent_friends,
@@ -760,9 +811,17 @@ function M.get_events()
                 local path_id = event.id
                 for _, agent in pairs(storage.agents) do
                     if agent.walking.path_id == path_id then
+                        agent.walking.path_id = nil
                         if not event.path then
-                            if M.DEBUG then
-                                game.print("path request for " .. event.id .. " failed")
+                            agent:enqueue_message({
+                                action = "walk_to", agent_id = agent.agent_id,
+                                action_id = agent.walking.action_id, success = false,
+                                status = "failed", tick = game.tick,
+                                reason = event.try_again_later and "pathfinder_busy" or "no_path",
+                            }, "walking")
+                            agent.walking = {path = {}, progress = 0}
+                            if agent.character and agent.character.valid then
+                                agent.character.walking_state = {walking = false}
                             end
                             return
                         end
@@ -800,7 +859,7 @@ function M.register_remote_interface()
         local spec = M.AdminApiSpecs[api_name]
         interface[api_name] = function(...)
             local normalized_args = ParamSpec:normalize_varargs(spec, ...)
-            return api_func(table.unpack(normalized_args))
+            return api_func(table.unpack(normalized_args, 1, normalized_args.n or #normalized_args))
         end
     end
     

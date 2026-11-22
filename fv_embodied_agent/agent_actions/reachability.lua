@@ -99,11 +99,9 @@ local function serialize_entity_full(entity)
     
     -- Add input/output contents for machines
     if entity.type == "assembling-machine" or entity.type == "furnace" then
-        data.input_contents = get_inventory_contents(entity, defines.inventory.assembling_machine_input)
-            or get_inventory_contents(entity, defines.inventory.furnace_source)
+        data.input_contents = get_inventory_contents(entity, defines.inventory.crafter_input)
             or {}
-        data.output_contents = get_inventory_contents(entity, defines.inventory.assembling_machine_output)
-            or get_inventory_contents(entity, defines.inventory.furnace_result)
+        data.output_contents = get_inventory_contents(entity, defines.inventory.crafter_output)
             or {}
     end
     
