@@ -313,7 +313,7 @@ Returns an entity reference for further operations on the placed entity.]],
             _param_order = { "entity_name", "position", "direction", "ghost" },
             entity_name = { type = "entity_name", required = true, doc = "Entity prototype name to place" },
             position = { type = "position", required = true, doc = "Position to place entity" },
-            direction = { type = "number", default = nil, doc = "Direction (4=east, 6=west, 8=south, 10=north)" },
+            direction = { type = "number", default = nil, doc = "Direction (defines.direction, 16-way in 2.x: 0=north, 4=east, 8=south, 12=west)" },
             ghost = { type = "boolean", default = false, doc = "Whether to place a ghost entity" },
         },
         returns = {

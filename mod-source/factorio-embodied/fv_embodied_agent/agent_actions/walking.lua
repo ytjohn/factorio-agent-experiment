@@ -138,6 +138,7 @@ WalkingActions.walk_to = function(self, goal, strict_goal, options)
     end
     local job_id = self.character.surface.request_path(options)
     self.walking.path_id = job_id
+    self.walking.stall, self.walking.nudges, self.walking.nudge_ticks, self.walking.last_pos = 0, 0, 0, nil
     
     -- Generate action ID and store for completion tracking
     local action_id = string.format("walk_to_%d_%d", game.tick, self.agent_id)
@@ -330,8 +331,35 @@ WalkingActions.process_walking = function(self)
         defines.direction.west, defines.direction.southwest,
         defines.direction.south, defines.direction.southeast, }
 
+    -- Stall nudging: 8-way steering toward a waypoint can pin the character against a
+    -- water-tile or entity corner. If it hasn't moved for 8 ticks, step 45° off course
+    -- (alternating sides, sometimes 90°) for 12 ticks; after 6 nudges skip the waypoint.
+    local idx = math.floor(octant) % 8 + 1
+    local lp = walking.last_pos
+    if lp and (pos.x - lp.x) ^ 2 + (pos.y - lp.y) ^ 2 < 0.0001 then
+        walking.stall = (walking.stall or 0) + 1
+    else
+        walking.stall = 0
+    end
+    walking.last_pos = { x = pos.x, y = pos.y }
+    if (walking.nudge_ticks or 0) > 0 then
+        walking.nudge_ticks = walking.nudge_ticks - 1
+        idx = (idx - 1 + walking.nudge_dir) % 8 + 1
+    elseif walking.stall >= 8 then
+        walking.nudges = (walking.nudges or 0) + 1
+        walking.nudge_dir = (walking.nudges % 2 == 1) and 1 or -1
+        if walking.nudges % 4 == 0 then walking.nudge_dir = walking.nudge_dir * 2 end
+        walking.nudge_ticks = 12
+        walking.stall = 0
+        if walking.nudges >= 6 and walking.progress < #path then
+            walking.progress = walking.progress + 1
+            walking.nudges = 0
+        end
+        idx = (idx - 1 + walking.nudge_dir) % 8 + 1
+    end
+
     self:chart_view()
-    self.character.walking_state = { walking = true, direction = dirs[math.floor(octant) % 8 + 1] }
+    self.character.walking_state = { walking = true, direction = dirs[idx] }
 end
 
 WalkingActions.stop_walking = function(self)

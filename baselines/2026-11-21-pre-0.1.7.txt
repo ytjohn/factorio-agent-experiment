@@ -1,0 +1,4 @@
+Every near patch has a drill (coal chest+pair, iron/copper furnace, stone chest); E12 checks A-E2 done; before mod 0.1.7
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-21T22:48:31-05:00
+sha256: 2b28d059a77cfa0a9f5b0394e33ad20c5f7d94b8cd0482132ea21ac90c315e85

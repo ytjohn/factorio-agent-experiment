@@ -352,7 +352,7 @@ chest would automate it); action budget per turn (the lead serialises
 one-agent tasks; idle agent_2 was unused); recording agent ownership of
 structures.
 
-**E12 Belts, inserters and layout templates** — `next` (planned 2026-11-21).
+**E12 Belts, inserters and layout templates** — `in progress` 2026-11-21.
 Target (user): smelting columns like the classic early layouts: two furnace
 rows along a belt carrying ore and coal on separate lanes. Splitter and
 underground belt are **locked** (`logistics`, needs red science + powered
@@ -388,6 +388,33 @@ place (red belt + steel furnace).
 - Template ladder: burner column now → electric inserters + poles (E13) →
   splitter head (after `logistics`), same footprint. First build: 2×4
   furnaces (~2.5 ore/s, ~10 burner drills).
+
+E12 results so far (2026-11-21, unattended; `scripts/e12_checks.py`,
+transcript `runs/20261121T224255-e12-checks.jsonl`, test area x −64..−32,
+y −16..16, admin fixture items, everything picked up afterwards):
+- **Inserter direction = the side it picks up from** (north-facing picks from
+  the north tile, drops south). Belts: direction = travel direction.
+- A ✅ chest → inserter → 8 belts east → corner → 4 north: items arrive.
+- B ✅ `belts.belt_state`: per-lane contents (line 1 = left, 2 = right).
+- C ✅ a drill drops onto the belt lane nearest to it (drill facing south
+  over an east belt → left/north lane; over a west belt → right lane).
+- D ✅ sideloading: coal fed from the west only on the left lane of a
+  north belt, ore from the east only on the right lane.
+- E ✅ belt → burner inserter → furnace: coal goes to fuel (topped to 5),
+  ore to input; 29 of 30 ore smelted; input inserters keep themselves
+  fuelled from the coal they carry (1 coal held throughout).
+- E2 ❌ output burner inserters do **not** take fuel from the furnace. With
+  no coal one ran on its starting energy for 7 plates then `no_fuel`; with
+  1 coal another moved ~14 plates. ≈15–20 plates per coal; 50 coal (one
+  slot) ≈ several hundred plates. Template loads output inserters with
+  coal; refuel rounds or electric inserters (E13) later.
+- Mod 0.1.7 (deployed after baseline `2026-11-21-pre-0.1.7`, 29/29 base and
+  Space Age): `place_entity` builds a matching ghost (revive) — G basis;
+  walking **stall nudging** (8 ticks without movement → 45°/90° side steps,
+  skip waypoint after 6). `scripts/snag_repro.py` replays three known
+  snags with raw walking: 0.1.6 all stalled; 0.1.7 all completed (end gap
+  0.18 / 1.0 / 0.72). A wider pathfinding box was tried first and made no
+  difference (reverted): the cause was 8-way steering, not path clearance.
 
 **E13 Power** — `queued`. Offshore pump → boiler → steam engine → poles near
 the spawn lake; network status; electric inserters; a powered lab

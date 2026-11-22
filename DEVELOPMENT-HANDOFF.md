@@ -36,11 +36,11 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`, a git repository (
 | Command access | `allow_commands: "admins-only"` |
 | Idle behavior | `auto_pause: false` — the simulation keeps running with no humans connected |
 | Autosaves | Every 5 minutes, 5 slots, server only |
-| Active game mods | Base plus FV Embodied Agent 0.1.6 (built from `mod-source/`); Space Age/quality/recycler/elevated rails disabled |
+| Active game mods | Base plus FV Embodied Agent 0.1.7 (built from `mod-source/`); Space Age/quality/recycler/elevated rails disabled |
 | LLM lead | `scripts/lead.py`; Python SDK in `.venv/`; `ANTHROPIC_API_KEY` from Doppler `ytnoc/prd` via `doppler run --only-secrets` |
 | External control | RCON on `127.0.0.1:27015` when `.env` sets `RCON_PASSWORD`; client `scripts/rcon.py`. Lua UDP not enabled |
 
-Installed: 0.1.6 (`2b492c18a0bf5dbb9b6a3a891dd53096fdaf3b43ee705140cdf72e1fadd788c8`), built from `mod-source/` and deployed 2026-11-21; changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
+Installed: 0.1.7 (`f1ea883b94099c973721cec31c1e791f562907c770d25e6d74bcdfcfa96c006a`), built from `mod-source/` and deployed 2026-11-21; changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
 
 The installed ZIP and a fresh `build.py` output from `mod-source/` have identical file lists and contents. Their SHA256 values differ only because ZIP entry timestamps differ, so compare unpacked contents, not archive hashes, when checking a rebuild against the deployment.
 

@@ -68,6 +68,27 @@ function PlacementActions.place_entity(self, entity_name, position, direction, g
         can_place_params.build_check_type = defines.build_check_type.manual_ghost
     end
 
+    -- Filling a planned ghost: revive a matching ghost at this position with the agent's item.
+    if not ghost then
+        for _, g in pairs(game.surfaces[1].find_entities_filtered{ name = "entity-ghost", position = position, radius = 0.6 }) do
+            if g.valid and g.ghost_name == entity_name then
+                if direction ~= nil and g.direction ~= direction then
+                    error("Agent: ghost at this position faces a different direction")
+                end
+                local _, revived = g.revive({ raise_revive = true })
+                if not (revived and revived.valid) then
+                    error("Agent: Could not build the planned ghost here (blocked?)")
+                end
+                self.character.get_main_inventory().remove({ name = entity_name, count = 1 })
+                script.raise_event(custom_events.on_agent_entity_built, { entity = revived, agent_id = self.agent_id })
+                local rpos = { x = revived.position.x, y = revived.position.y }
+                self:enqueue_message({ action = "place_entity", agent_id = self.agent_id, success = true, position = rpos,
+                    entity_name = entity_name, entity_type = revived.type, from_ghost = true }, "placement")
+                return { success = true, position = rpos, entity_name = entity_name, entity_type = revived.type, from_ghost = true }
+            end
+        end
+    end
+
     if not game.surfaces[1].can_place_entity(can_place_params) then
         -- TODO: Need to implement proper diagnostics for why it can't be placed
         error("Agent: Cannot place entity at position " .. position.x .. ", " .. position.y)

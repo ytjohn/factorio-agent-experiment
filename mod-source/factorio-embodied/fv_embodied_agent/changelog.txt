@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.7
+Date: 2026-11-21
+  Features:
+    - place_entity builds a matching planned ghost at the position (revive) instead of failing, so agents can fill ghost layouts.
+  Changes:
+    - Walking nudges the character 45° (alternating, sometimes 90°) when it stops moving for 8 ticks against a corner, and skips the waypoint after 6 nudges, instead of pushing into the corner indefinitely.
+    - Direction docs updated for 2.x (0=north, 4=east, 8=south, 12=west).
+---------------------------------------------------------------------------------------------------
 Version: 0.1.6
 Date: 2026-11-21
   Bugfixes:

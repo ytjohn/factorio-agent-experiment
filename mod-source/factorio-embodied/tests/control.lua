@@ -157,6 +157,21 @@ script.on_event(defines.events.on_tick,function(e)
             assert(tree and tree.valid,'tree not created')
             assert(call('mine_resource','tree',1).queued)
         end)
+        check('placing onto a planned ghost revives it',function()
+            local p=call('get_position')
+            local pos={x=math.floor(p.x)+2.5,y=math.floor(p.y)+0.5}
+            local g=call('place_entity','wooden-chest',pos,nil,true)
+            assert(g.success and g.entity_type=='entity-ghost','ghost not placed: '..helpers.table_to_json(g))
+            remote.call('admin','add_items',1,{['wooden-chest']=1})
+            local before=call('inspect_state').character.get_main_inventory().get_item_count('wooden-chest')
+            local r=call('place_entity','wooden-chest',pos)
+            assert(r.from_ghost,'not built from ghost: '..helpers.table_to_json(r))
+            local s=game.surfaces[1]
+            assert(s.count_entities_filtered{name='entity-ghost',position=pos,radius=0.6}==0,'ghost still there')
+            assert(s.count_entities_filtered{name='wooden-chest',position=pos,radius=0.6}==1,'chest missing')
+            assert(call('inspect_state').character.get_main_inventory().get_item_count('wooden-chest')==before-1,'item not consumed')
+            call('pickup_entity','wooden-chest',pos)
+        end)
         check('unreachable walking starts',function()
             local tiles={}
             for x=25,35 do for y=25,35 do tiles[#tiles+1]={name='water',position={x,y}} end end
