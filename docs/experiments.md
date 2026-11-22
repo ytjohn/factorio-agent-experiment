@@ -337,6 +337,15 @@ stayed idle. Fixes: `goto(agent, x, y)` tool; `wait_for_reports` lists
 mod 0.1.7: pathfind with a wider character box (~±0.35) so paths keep clear
 of shoreline corners. Render: `renders/agent2-snag.png`.
 
+Technology (user question, 2026-11-21): nothing was unlocked through the
+admin API (no admin calls in any transcript). Base 2.x has **trigger
+technologies**: steam-power completed when furnaces had produced 50 iron
+plates and electronics at 10 copper plates. Next: automation-science-pack,
+triggered by crafting a lab (10 gears + 10 circuits + 4 belts, about 42 iron
++ 15 copper plates). The lead now sees researched/next technology and
+unlocked recipes in `world_summary`, gets `research_completed` in
+`wait_for_reports` (also announced in game chat), and has a `recipe` lookup.
+
 Still open for E11/E12: fuel logistics (burner drills on ore need ~1 coal /
 27 s; a lead spends many turns refuelling: burner inserters from the coal
 chest would automate it); action budget per turn (the lead serialises

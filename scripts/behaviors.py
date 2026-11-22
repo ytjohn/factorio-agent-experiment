@@ -340,3 +340,39 @@ def goto(d: Driver, agent: str, x: float, y: float) -> dict:
         raise A.ActionError(f"goto failed: {res}")
     return {"arrived": res["pos"], "distance": round(A.dist(start, res["pos"]), 1),
             **({"unsticks": res["unsticks"]} if res.get("unsticks") else {}), "inventory": A.inventory(d, agent)}
+
+
+TECH_LUA = """
+local f=game.forces.player local done={} local nxt={}
+local function unlocks(t) local r={} for _,e in pairs(t.prototype.effects) do if e.type=='unlock-recipe' then r[#r+1]=e.recipe end end return r end
+for name,t in pairs(f.technologies) do
+  if t.researched then done[#done+1]={name=name, unlocks=unlocks(t)}
+  elseif t.enabled then local ok=true for _,p in pairs(t.prerequisites) do if not p.researched then ok=false end end
+    if ok then local tr=t.prototype.research_trigger
+      local how='science packs: '..#t.research_unit_ingredients..' kinds x'..t.research_unit_count
+      if tr then how='trigger: '..tr.type..(tr.item and (' '..tr.item.name) or '')..(tr.entity and (' '..tr.entity) or '')..(tr.count and (' x'..tr.count) or '') end
+      nxt[#nxt+1]={name=name, how=how, unlocks=unlocks(t)} end end end
+table.sort(done,function(a,b) return a.name<b.name end) table.sort(nxt,function(a,b) return a.name<b.name end)
+rcon.print(helpers.table_to_json({researched=done, next=nxt, current=f.current_research and f.current_research.name or 'none'}))
+"""
+
+RECIPE_LUA = """
+local r=game.forces.player.recipes[{name}]
+if not r then rcon.print('{{"error":"no such recipe"}}') return end
+local ing={{}} for _,i in pairs(r.ingredients) do ing[#ing+1]={{name=i.name,amount=i.amount,type=i.type}} end
+local prod={{}} for _,p in pairs(r.products) do prod[#prod+1]={{name=p.name,amount=p.amount}} end
+local cats=r.prototype.categories or {{r.prototype.category}}
+local hand=false for _,c in pairs(cats) do if c=='crafting' or c=='hand-crafting' then hand=true end end
+local unlocked_by={{}} for tn,t in pairs(game.forces.player.technologies) do for _,e in pairs(t.prototype.effects) do
+  if e.type=='unlock-recipe' and e.recipe==r.name then unlocked_by[#unlocked_by+1]=tn end end end
+rcon.print(helpers.table_to_json({{name=r.name, enabled=r.enabled, seconds=r.energy, ingredients=ing, products=prod,
+  categories=cats, handcraftable=hand, unlocked_by=unlocked_by}}))
+"""
+
+
+def technology(d: Driver) -> dict:
+    return d.lua(TECH_LUA)
+
+
+def recipe(d: Driver, name: str) -> dict:
+    return d.lua(RECIPE_LUA.format(name=json.dumps(name)))

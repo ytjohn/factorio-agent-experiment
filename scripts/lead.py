@@ -61,6 +61,10 @@ Building and production (measured in this world):
 - `collect` takes items from a chest or furnace output; `refuel` adds coal to a drill or furnace.
 - Behaviors fail with a clear error (e.g. missing items); read it, fix the cause, and try again.
 - Agents carry their own inventories; one agent can't use another's items. Plan who carries what.
+- Technology: some early technologies complete by themselves when something is produced (e.g. crafting a
+  lab triggers automation-science-pack). world_summary shows researched technology, what comes next and how;
+  wait_for_reports announces research_completed with the recipes it unlocked. Use `recipe` to look up anything
+  not listed above before planning to make it.
 - Use `goto` to move an agent somewhere; `explore` is for discovering new map, not travel.
 - Keep every agent useful: wait_for_reports lists idle_agents; give each idle agent work that helps the
   mission (gathering coal or stone, refuelling, crafting parts) unless there is genuinely nothing to do.
@@ -93,6 +97,12 @@ TOOLS = [
      "description": "Block until at least one running behavior finishes (or timeout), then return the new reports.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["timeout_s"],
                       "properties": {"timeout_s": {"type": "number", "description": "Seconds to wait, 10-300"}}},
+     "strict": True},
+    {"name": "recipe",
+     "description": "Look up a recipe: ingredients, craft seconds, whether it is unlocked, whether agents can hand-craft it, "
+                    "and which technology unlocks it.",
+     "input_schema": {"type": "object", "additionalProperties": False, "required": ["name"],
+                      "properties": {"name": {"type": "string", "description": "Recipe name, e.g. lab, electronic-circuit"}}},
      "strict": True},
     {"name": "finish", "description": "End the expedition with a short summary.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["summary"],
@@ -196,6 +206,7 @@ class Fleet:
                              "distance_from_spawn": int(math.hypot(p["center"]["x"], p["center"]["y"]))}
                             for p in patches],
                 "structures": B.structures(self.d),
+                "technology": self.tech_summary(),
                 "agents": self.positions()}
 
     def explore(self, agent: str, heading_deg: float, max_distance: float, stop_on: list, note: str,
@@ -230,6 +241,25 @@ class Fleet:
 
         threading.Thread(target=run, name=agent, daemon=True).start()
         return {"started": True, "agent": agent, "explores_used": self.explores, "explores_left": budget - self.explores}
+
+    def tech_summary(self) -> dict:
+        t = B.technology(self.d)
+        self.known_tech = {x["name"] for x in t["researched"]}
+        return {"researched": [x["name"] for x in t["researched"]], "current_research": t["current"],
+                "next": t["next"], "recipes_unlocked_by_research": sorted({r for x in t["researched"] for r in x["unlocks"]})}
+
+    def new_research(self) -> list:
+        """Technologies researched since the lead last looked (trigger techs complete on their own)."""
+        t = B.technology(self.d)
+        known = getattr(self, "known_tech", None)
+        now = {x["name"]: x for x in t["researched"]}
+        self.known_tech = set(now)
+        if known is None:
+            return []
+        fresh = [now[n] for n in sorted(set(now) - known)]
+        for x in fresh:
+            self.say(f"Research complete: {x['name']} (unlocks {', '.join(x['unlocks']) or 'nothing new'})")
+        return fresh
 
     def start(self, kind: str, agent: str, params: dict, note: str, fn, budget: int) -> dict:
         """Run a blocking behavior for an idle agent in a background thread."""
@@ -271,7 +301,9 @@ class Fleet:
                 out.append(self.reports.get_nowait())
         except queue.Empty:
             pass
+        fresh = self.new_research()
         return {"reports": out, "still_running": sorted(self.busy),
+                **({"research_completed": fresh} if fresh else {}),
                 "idle_agents": sorted(a for a in self.agents if a not in self.busy)}
 
 
@@ -349,6 +381,8 @@ def main() -> None:
                 out = fleet.start(b.name, ag, params, args["note"], fn, a.max_explores)
             elif b.name == "wait_for_reports":
                 out = fleet.wait_for_reports(args["timeout_s"])
+            elif b.name == "recipe":
+                out = B.recipe(d, args["name"])
             elif b.name == "finish":
                 finished = args["summary"]
                 out = {"ok": True}
