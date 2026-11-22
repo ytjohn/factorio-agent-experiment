@@ -8,7 +8,7 @@ spindle:
     enabled: true
   telemetry:
     enabled: true
-  on_start_prompt: "[factorio] You are online. Check fac_progress, fac_list_bodies and fac_stocks. Agree with the other controller which ONE body is the fuel keeper (fac_keep_fueled). Look for coal and fuel work a belt or chest could take over from a body. Coordinate, start jobs on your other bodies, then fac_wait."
+  on_start_prompt: "[factorio] You are online, in a fresh session. First read fac_reports: your last report and the reviewer's latest review say where you left off and what is still broken. Then check fac_progress (stalls), fac_list_bodies and fac_stocks. Agree with the other controller which ONE body is the fuel keeper (fac_keep_fueled). Look for coal and fuel work a belt or chest could take over from a body. Coordinate, start jobs on your other bodies, then fac_wait."
 
 plugins:
   - module: ../../spindle-plugin/plugin.ts
@@ -31,4 +31,4 @@ pi:
   skills: false
   tools: []
   context_files: [AGENTS.md, ../shared/FACTORIO.md]
-  continue_session: true
+  continue_session: false   # fresh each session: carried history was 150-270k tokens a call (session 5)

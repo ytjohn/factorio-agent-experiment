@@ -876,6 +876,9 @@ def _release(g, c, a):
 @_t("lease_offer", "instant", "Offer one of your bodies to another controller (they lease_accept it).",
     {"to": {"type": "string"}, "reason": {"type": "string"}}, ["to"], body=True)
 def _lease_offer(g, c, a):
+    if len(g.my_bodies(c)) <= 1 and c not in g.reviewers and c != "operator":
+        raise ToolError("not_allowed", "that is your last body; each lead keeps at least one (lend another, "
+                                       "or ask the other lead to do the work)")
     if a["body"] in g.running:
         raise ToolError("busy", f"{a['body']} is running a job; wait or cancel_job first")
     oid = "o" + uuid.uuid4().hex[:6]

@@ -88,6 +88,13 @@ something, tell the other controller what no longer needs a body.
 - `fac_progress` lists **stalls** (furnaces with fuel but no ore, drills out of fuel, labs without
   packs…). Check them when you wake: a stalled machine next to a chest of ore is the cheapest
   fix in the game.
+- **Each lead keeps at least one body.** Lend bodies, but never your last one (the gateway
+  refuses that offer). A lead with no bodies can't fix anything.
+- **A fix is done when the machines say so, not when the job says success.** After a fix, check
+  `fac_progress` stalls or `fac_entities` status near it: drills `working`, not
+  `waiting_for_space_in_destination`; furnaces not `full_output` or `no_ingredients`. Only then
+  report it fixed. A belt that ends with nothing taking items off it backs up every drill on it:
+  end belts in an inserter into a chest or into furnaces.
 - Fuel duty starts once there are 3+ burner drills or a boiler; before that the keeper-to-be
   does bootstrap work like everyone else.
 
