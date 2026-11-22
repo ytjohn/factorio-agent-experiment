@@ -22,3 +22,6 @@ state/
 
 # Python env
 .venv/
+
+# Map renders
+renders/
