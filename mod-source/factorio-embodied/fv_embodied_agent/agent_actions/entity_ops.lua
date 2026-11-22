@@ -255,6 +255,8 @@ function EntityOpsActions.get_inventory_item(self, entity_name, position, invent
             fuel = defines.inventory.fuel,
             input = defines.inventory.crafter_input,
             output = defines.inventory.crafter_output,
+            lab = defines.inventory.lab_input,
+            lab_input = defines.inventory.lab_input,
         }
         inv_index = inv_map[inventory_type]
         if not inv_index then
@@ -447,6 +449,8 @@ function EntityOpsActions.set_inventory_item(self, entity_name, position, invent
             fuel = defines.inventory.fuel,
             input = defines.inventory.crafter_input,
             output = defines.inventory.crafter_output,
+            lab = defines.inventory.lab_input,
+            lab_input = defines.inventory.lab_input,
         }
         inv_index = inv_map[inventory_type]
         if not inv_index then

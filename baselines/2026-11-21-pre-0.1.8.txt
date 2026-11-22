@@ -1,0 +1,4 @@
+Agent-built smelting column, 7 iron+coal drill expansions; agent_3 boxed in; before mod 0.1.8
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-21T23:32:25-05:00
+sha256: 0157d510e5ab6f5099935a02a13d572f8e4183f50dab6ec0662534f8ae6831d8

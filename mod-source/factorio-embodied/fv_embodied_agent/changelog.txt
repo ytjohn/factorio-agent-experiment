@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.8
+Date: 2026-11-21
+  Features:
+    - put/take_inventory_item accept "lab" (lab_input) for science packs.
+  Bugfixes:
+    - Agents are no longer trapped inside entities: building moves any overlapped agent character to the nearest free spot (as the engine does for players), and walk_to frees an overlapping character before pathing (previously no_path).
+---------------------------------------------------------------------------------------------------
 Version: 0.1.7
 Date: 2026-11-21
   Features:

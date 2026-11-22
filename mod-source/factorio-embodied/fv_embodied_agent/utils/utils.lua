@@ -441,4 +441,22 @@ function M.table_to_blueprint(blueprint_table)
     return version .. encoded
 end
 
+
+
+--- True if a character overlaps a solid entity (one whose collision layers block characters).
+--- Other characters, belts, resources and items on the ground don't count.
+function M.character_overlaps_solid(character)
+    if not (character and character.valid) then return false end
+    local cmask = character.prototype.collision_mask.layers
+    local box = character.bounding_box
+    for _, e in pairs(character.surface.find_entities_filtered{ area = box }) do
+        if e ~= character and e.type ~= "character" and e.prototype.collision_mask then
+            for layer, _ in pairs(e.prototype.collision_mask.layers) do
+                if cmask[layer] then return true end
+            end
+        end
+    end
+    return false
+end
+
 return M

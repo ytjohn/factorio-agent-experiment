@@ -172,6 +172,17 @@ script.on_event(defines.events.on_tick,function(e)
             assert(call('inspect_state').character.get_main_inventory().get_item_count('wooden-chest')==before-1,'item not consumed')
             call('pickup_entity','wooden-chest',pos)
         end)
+        check('walking starts even when overlapping an entity',function()
+            local c=remote.call('agent_3','inspect_state').character
+            local p=c.position
+            local s=game.surfaces[1]
+            local f=s.create_entity{name='stone-furnace',position={math.floor(p.x)+1,math.floor(p.y)+1},force='player'}
+            assert(f,'furnace not created')
+            storage.overlap_furnace=f
+            storage.overlap_start={x=p.x,y=p.y}
+            local r=remote.call('agent_3','walk_to',{x=p.x-6,y=p.y})
+            assert(r.queued,'not queued')
+        end)
         check('unreachable walking starts',function()
             local tiles={}
             for x=25,35 do for y=25,35 do tiles[#tiles+1]={name='water',position={x,y}} end end
@@ -199,6 +210,13 @@ script.on_event(defines.events.on_tick,function(e)
         check('tree mining finished with wood',function()
             local inv=call('inspect_state').character.get_main_inventory()
             assert(inv.get_item_count('wood')>=4,'wood '..inv.get_item_count('wood'))
+        end)
+        check('character walked out of the overlap',function()
+            local st=remote.call('agent_3','inspect',true)
+            local lr=st.last_results.walking
+            assert(lr and lr.status=='completed','walk did not complete: '..helpers.table_to_json(lr or {}))
+            assert(st.position.x < storage.overlap_start.x-4,'did not move west: '..helpers.table_to_json(st.position))
+            if storage.overlap_furnace and storage.overlap_furnace.valid then storage.overlap_furnace.destroy() end
         end)
         check('failed path is visible in last_results',function()
             local lr=call('inspect',true).last_results.walking

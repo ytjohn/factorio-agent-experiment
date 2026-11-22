@@ -3,6 +3,7 @@
 --- These methods are mixed into the Agent class at module level
 
 local custom_events = require("utils.custom_events")
+local utils = require("utils.utils")
 
 local PlacementActions = {}
 
@@ -16,6 +17,20 @@ local DEBUG = false
 --- @param direction number Direction (4=east, 6=west, 8=south, 10=north)
 --- @param ghost boolean Whether to place a ghost entity
 --- @return table Result with {success, position, entity_name, entity_type}
+
+--- Move any agent character that overlaps a just-built entity to the nearest free spot
+--- (the engine's move_stuck_players only covers real players).
+local function unstick_agents(entity)
+    if not (entity and entity.valid) then return end
+    local box = entity.bounding_box
+    for _, c in pairs(entity.surface.find_entities_filtered{ type = "character", area = box }) do
+        if not c.player and utils.character_overlaps_solid(c) then
+            local free = entity.surface.find_non_colliding_position("character", c.position, 5, 0.1, true)
+            if free then c.teleport(free) end
+        end
+    end
+end
+
 function PlacementActions.place_entity(self, entity_name, position, direction, ghost)
     if not (self.character and self.character.valid) then
         error("Agent: Agent entity is invalid")
@@ -80,6 +95,7 @@ function PlacementActions.place_entity(self, entity_name, position, direction, g
                     error("Agent: Could not build the planned ghost here (blocked?)")
                 end
                 self.character.get_main_inventory().remove({ name = entity_name, count = 1 })
+                unstick_agents(revived)
                 script.raise_event(custom_events.on_agent_entity_built, { entity = revived, agent_id = self.agent_id })
                 local rpos = { x = revived.position.x, y = revived.position.y }
                 self:enqueue_message({ action = "place_entity", agent_id = self.agent_id, success = true, position = rpos,
@@ -118,6 +134,7 @@ function PlacementActions.place_entity(self, entity_name, position, direction, g
     end
     if not ghost then
         self.character.get_main_inventory().remove({ name = entity_name, count = 1 })
+        unstick_agents(created_entity)
     end
     
     local entity_pos = { x = created_entity.position.x, y = created_entity.position.y }

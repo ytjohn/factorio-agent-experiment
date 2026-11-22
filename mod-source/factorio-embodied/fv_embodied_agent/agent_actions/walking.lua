@@ -1,3 +1,4 @@
+local utils = require("utils.utils")
 --- Agent walking action methods
 --- Methods operate directly on Agent instances (self)
 --- State is stored in self.walking (path, path_id, progress)
@@ -105,7 +106,23 @@ WalkingActions.walk_to = function(self, goal, strict_goal, options)
 
     strict_goal = strict_goal or false
     options = options or {}
+    -- If the character overlaps an entity (e.g. something was built right against it),
+    -- the pathfinder can't start there: start from the nearest free spot instead; the
+    -- steering then walks the character out to the path.
     options.start = self.character.position
+    do
+        local s = self.character.surface
+        local here = self.character.position
+        if utils.character_overlaps_solid(self.character) then
+            -- Like the engine's move_stuck_players for real players: a character inside an
+            -- entity can't walk out, so move it to the nearest free spot first.
+            local free = s.find_non_colliding_position("character", here, 3, 0.1, true)
+            if free then
+                self.character.teleport(free)
+                options.start = free
+            end
+        end
+    end
     options.bounding_box = self.character.prototype.collision_box
     options.collision_mask = self.character.prototype.collision_mask
     options.force = self.character.force.name
