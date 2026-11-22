@@ -135,7 +135,12 @@ class Gateway:
         self._mission_states = None
         self._last_summary = time.time()
         self._last_checkpoint = time.time()
-        self._restart_told: set = set()
+        # Restart notices only for controllers that were connected just before this gateway started
+        # (from the last heartbeat); a normal session start gets none (it raced the start prompt).
+        prev = self._load_json("gateway.json", {})
+        recent = time.time() - float(prev.get("t") or 0) < 120
+        self._restart_told: set = set() if recent else {"*all*"}
+        self._was_connected = set(prev.get("connected") or []) if recent else set()
         self.reviewers = set(self.world_cfg.get("reviewers") or ["reviewer"])
         self._stop = threading.Event()
         if start_poller:
@@ -182,7 +187,7 @@ class Gateway:
             late = list(self.backlog.pop(controller, []))
         for ev in late:
             listener({**ev, "late": True})
-        if controller not in self._restart_told:
+        if controller not in self._restart_told and controller in self._was_connected:
             self._restart_told.add(controller)
             listener({"type": "event", "class": "wake", "kind": "gateway_restart", "t": round(time.time(), 3),
                       "note": "The gateway restarted: jobs that were running are gone and won't report. "

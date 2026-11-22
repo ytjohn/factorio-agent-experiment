@@ -96,7 +96,9 @@ export default function factorioExtension(pi: ExtensionAPI): void {
     const from = all.find((e) => e.class === "wake" && e.kind === "message")?.message as { from?: string } | undefined;
     send(batch.text, batch.steer, from?.from ? { kind: "agent", id: from.from } : { kind: "system", id: "gateway" });
   };
-  ch.setEventHandler(deliverEvents);
+  // Hold events for a few seconds after start: an event delivered first starts a run, and spindle's
+  // on_start_prompt then fails with "Agent is already processing" (sa-1 session 4).
+  setTimeout(() => ch.setEventHandler(deliverEvents), 8_000);
 
   function saveSpend(): void {
     try { writeFileSync(spendFile, JSON.stringify(spend)); } catch { /* best effort */ }
