@@ -582,6 +582,16 @@ agent_1 and agent_2 and took agent_3 from the pool itself.
   waypoints, whole route checked up front, existing correctly-facing tiles kept). Verified: a
   9-tile L-shaped belt with correct directions, idempotent re-run, blocked route refused with
   the blocked tiles named.
+- Duo run 3 (10 min, $0.24): agreed on one keeper (agent_2, lead-a) and traded agent_3 to
+  lead-a; built 4 red-science assemblers, a second and third steam engine and pole lines. M1:
+  iron 31/min, copper 9/min, red science 0.8/min, 1 assembler working, drills not yet working.
+  Problems the user spotted: (1) lead-b's builder walled itself in with edge-to-edge electric
+  drills and had to pick one up to get out; fixed with a 1-tile default gap in `find_spot` for
+  entities bigger than 1x1 and far-side-first ordering in `place_many`. (2) lead-a cancelled
+  the keeper's duty to load labs and furnaces ran dry; cancelling `keep_fueled` now needs
+  `end_duty=true` and a reason and wakes every controller (`duty_ended`). Also: six hand-picked
+  offshore-pump positions failed; `find_spot` now uses the manual build check (water edge and
+  direction respected) and the rules say to use it before placing anything.
 - Open: `fetch` of an item with no stores (electronic-circuit) "succeeds" with `got: 0`;
   should be reported as short more loudly. Turn cap and loop guards from gothmud not ported
   yet. lead-b not yet run alongside.

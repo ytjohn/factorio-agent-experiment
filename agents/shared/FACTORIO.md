@@ -41,6 +41,9 @@ by message which single body is the fuel keeper and whose lease it sits under. T
 runs `fac_keep_fueled` on it (30–60 minutes; restart it when it reports) and labels it
 `fuel-keeper`. The other controller doesn't run upkeep at all. Drills that run out of coal stop the
 whole economy, so the keeper is the last body to be pulled off its duty.
+The keeper does nothing but `keep_fueled`: loading labs, crafting and building go to other bodies.
+The gateway refuses to cancel the duty unless you pass `end_duty=true` with a reason, and tells
+every controller when you do.
 
 ## Automate what bodies carry
 
@@ -63,7 +66,10 @@ something, tell the other controller what no longer needs a body.
 ## Building anything
 
 - `fac_entities` finds machines, power (steam engine, boiler, poles) and labs near a point.
-- `fac_find_spot` gives free spots for any entity (with `on_resource` for drills).
+- `fac_find_spot` gives free spots for any entity (with `on_resource` for drills). Use it before
+  placing anything: hand-picked positions fail (an offshore pump needs a water edge and the right
+  direction; `find_spot` checks both). It leaves a 1-tile lane around big entities so bodies can
+  walk through a drill field; don't pack drills edge to edge around a body.
 - `fac_place` / `fac_place_many` place from a body's inventory; `fac_set_recipe` configures an
   assembler; `fac_insert` / `fac_extract` move items into or out of any inventory (fuel, input,
   output, chest, lab); `fac_rotate`, `fac_pickup`.

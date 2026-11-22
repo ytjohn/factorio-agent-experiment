@@ -56,6 +56,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       const r = ev.request as { by: string; count: number; reason: string };
       return `${r.by} asks for ${r.count} bod${r.count === 1 ? "y" : "ies"}: ${r.reason}. Offer with fac_lease_offer if you can spare them.${late}`;
     }
+    case "duty_ended":
+      return `${ev.by} ended ${ev.body}'s fuel-keeper duty: ${ev.reason}. Nobody is refuelling now; agree who takes it over.${late}`;
     case "research":
       return `research complete: ${ev.technology} (unlocks ${(ev.unlocks as string[] | undefined)?.join(", ") || "nothing new"}).${late}`;
     case "mission": {

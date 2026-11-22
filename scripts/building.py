@@ -80,7 +80,7 @@ for r=0,q.radius,1 do
   for dx=-r,r do for dy=-r,r do
     if (math.abs(dx)==r or math.abs(dy)==r) and #found<q.count then
       local x,y=cx+dx,cy+dy
-      if free(x,y) and s.can_place_entity{{name=q.entity, position={{x,y}}, direction=q.direction, force='player'}} then
+      if free(x,y) and s.can_place_entity{{name=q.entity, position={{x,y}}, direction=q.direction, force='player', build_check_type=defines.build_check_type.manual}} then
         local ok=true
         if q.on_resource then
           local rad=(proto.mining_drill_radius or (w/2))
@@ -98,9 +98,14 @@ rcon.print(helpers.table_to_json({{spots=found, size={{w,h}}}}))
 
 
 def find_spots(d: Driver, entity: str, near: dict, count: int = 1, radius: int = 30, direction: int = 0,
-               on_resource: str | None = None, gap: int = 0) -> dict:
+               on_resource: str | None = None, gap: int | None = None) -> dict:
     """Free positions for `entity` near a point (tile-aligned, non-overlapping). With on_resource,
-    only spots whose mining area is mostly that resource (drills)."""
+    only spots whose mining area is mostly that resource (drills). gap defaults to 1 tile around
+    anything bigger than 1x1, so bodies keep a walkable lane (E14: a builder walled itself in
+    with edge-to-edge electric drills)."""
+    if gap is None:
+        size = d.lua(f"local p=prototypes.entity[{json.dumps(entity)}] rcon.print(p and math.max(p.tile_width,p.tile_height) or 1)")
+        gap = 1 if isinstance(size, (int, float)) and size > 1 else 0
     q = {"entity": entity, "near": near, "count": int(count), "radius": int(min(radius, 80)),
          "direction": int(direction), "gap": int(gap)}
     if on_resource:
@@ -138,12 +143,16 @@ def place(d: Driver, agent: str, entity: str, pos: dict, direction=None) -> dict
 
 
 def place_many(d: Driver, agent: str, entity: str, positions: list, direction=None) -> dict:
-    """Place one entity at each position, nearest first; stops at the first error."""
+    """Place one entity at each position, farthest from the group's edge first, so the body works its
+    way out of the area instead of building walls around itself; stops at the first error."""
     B._need(d, agent, {entity: len(positions)})
     done, todo = [], list(positions)
+    cx = sum(p["x"] for p in todo) / len(todo)
+    cy = sum(p["y"] for p in todo) / len(todo)
+    here = A.position(d, agent)
+    # Exit side: where the body is now (it came from outside). Place the far side of the group first.
+    todo.sort(key=lambda p: -A.dist(here, p))
     while todo:
-        here = A.position(d, agent)
-        todo.sort(key=lambda p: A.dist(here, p))
         p = todo.pop(0)
         try:
             place(d, agent, entity, p, direction)

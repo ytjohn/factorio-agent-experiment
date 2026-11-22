@@ -322,13 +322,20 @@ class Gateway:
         th.start()
         return {"job_id": job.id, "body": body, "tool": t.name, "state": "running"}
 
-    def cancel_job(self, controller: str, job_id: str) -> dict:
+    def cancel_job(self, controller: str, job_id: str, end_duty: bool = False, reason: str = "") -> dict:
         job = self.jobs.get(job_id)
         if not job:
             raise ToolError("bad_args", f"no job {job_id}")
         self.require_lease(controller, job.body)
         if job.state != "running":
             return {"job_id": job_id, "state": job.state}
+        if job.tool == "keep_fueled":
+            # E14: a controller cancelled its fuel keeper to load labs and furnaces ran dry.
+            if not end_duty or not reason.strip():
+                raise ToolError("duty", f"{job.body} is the fuel keeper. Use another body for other work. To end the "
+                                        f"duty anyway, cancel_job with end_duty=true and a reason; every controller is told.")
+            self.emit("all", "wake", "duty_ended", body=job.body, by=controller, reason=reason.strip()[:300],
+                      steer=True)
         job.thread.fac_cancelled = True
         for m in ("stop_walking", "stop_mining"):
             try:
@@ -537,10 +544,11 @@ def _set_label(g, c, a):
     return g.d.call(a["body"], "set_label", str(a["label"])[:40]).get("result")
 
 
-@_t("cancel_job", "instant", "Cancel a running job on one of your bodies (it stops at its next game call).",
-    {"job_id": {"type": "string"}}, ["job_id"])
+@_t("cancel_job", "instant", "Cancel a running job on one of your bodies (it stops at its next game call). The fuel "
+    "keeper's keep_fueled duty needs end_duty=true and a reason, and every controller is told.",
+    {"job_id": {"type": "string"}, "end_duty": {"type": "boolean"}, "reason": {"type": "string"}}, ["job_id"])
 def _cancel_job(g, c, a):
-    return g.cancel_job(c, a["job_id"])
+    return g.cancel_job(c, a["job_id"], bool(a.get("end_duty")), str(a.get("reason") or ""))
 
 
 @_t("message", "instant", "Send a message to another controller (or 'all'); it wakes them and shows in game chat.",
@@ -761,11 +769,12 @@ def _entities(g, c, a):
 @_t("find_spot", "read", "Free tile-aligned spots for an entity near a point (non-overlapping). on_resource: only "
     "spots whose mining area is mostly that resource (for drills).",
     {"entity": {"type": "string"}, "near": POS, "count": {"type": "integer"}, "radius": {"type": "integer"},
-     "direction": DIR, "on_resource": {"type": "string"}, "gap": {"type": "integer", "description": "Tiles kept clear around each"}},
+     "direction": DIR, "on_resource": {"type": "string"}, "gap": {"type": "integer", "description": "Tiles kept clear around each (default 1 for entities bigger than 1x1)"}},
     ["entity", "near"])
 def _find_spot(g, c, a):
     return BL.find_spots(g.d, a["entity"], a["near"], int(a.get("count") or 1), int(a.get("radius") or 30),
-                         BL._dir(a.get("direction")) or 0, a.get("on_resource"), int(a.get("gap") or 0))
+                         BL._dir(a.get("direction")) or 0, a.get("on_resource"),
+                         None if a.get("gap") is None else int(a["gap"]))
 
 
 @_job("place", "Place an entity from this body's inventory at a position (walks into reach).",
