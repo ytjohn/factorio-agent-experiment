@@ -112,6 +112,8 @@ class Gateway:
                 if b in self.leases and self.leases[b] is None:
                     self.leases[b] = ctrl
         self._save_json("leases.json", self.leases)
+        for b in self.bodies:
+            self.apply_label(b)
         from explorers import SharedWorld
         self.shared_world = SharedWorld(d, self.bodies)
         self.shared_world.active = set()
@@ -214,6 +216,26 @@ class Gateway:
         if holder != controller:
             raise ToolError("not_leased", f"{body} is " + (f"leased to {holder}" if holder else "in the pool (lease_take it)"))
 
+    def apply_label(self, body: str, role: str | None = None) -> str:
+        """Visible label = '<holder>/<role>' (just '<role>' in the pool). The role is whatever follows
+        the holder prefix today unless a new one is given."""
+        holder = self.leases.get(body)
+        cur = ""
+        try:
+            cur = self.d.call(body, "get_meta", log=False)["result"]["label"]
+        except Exception:
+            pass
+        if role is None:
+            role = cur.split("/", 1)[1] if "/" in cur else cur
+        role = (role or body).strip()[:30]
+        label = f"{holder}/{role}" if holder else role
+        if label != cur:
+            try:
+                self.d.call(body, "set_label", label[:40], log=False)
+            except Exception:
+                pass
+        return label
+
     def set_lease(self, body: str, holder: str | None, reason: str) -> None:
         prev = self.leases.get(body)
         self.leases[body] = holder
@@ -225,6 +247,7 @@ class Gateway:
                 self.d.call(body, "clear_meta", ["owner"], log=False)
         except Exception:
             pass
+        self.apply_label(body)
         self._append_log("leases.jsonl", {"body": body, "from": prev, "to": holder, "reason": reason})
         for c in {prev, holder} - {None}:
             self.emit(c, "wake", "lease", body=body, previous=prev, holder=holder, reason=reason)
@@ -571,10 +594,12 @@ def _say(g, c, a):
     return g.d.call(a["body"], "say", str(a["text"])[:500]).get("result")
 
 
-@_t("set_label", "instant", "Rename a body's display label (its id stays the same).", {"label": {"type": "string"}},
+@_t("set_label", "instant", "Set a body's role, shown over it in game as '<you>/<role>' (e.g. fuel-keeper, builder). "
+    "The id stays the same; the prefix follows the lease.", {"label": {"type": "string", "description": "Role, e.g. builder"}},
     ["label"], body=True)
 def _set_label(g, c, a):
-    return g.d.call(a["body"], "set_label", str(a["label"])[:40]).get("result")
+    role = str(a["label"]).split("/", 1)[-1]
+    return {"body": a["body"], "label": g.apply_label(a["body"], role)}
 
 
 @_t("cancel_job", "instant", "Cancel a running job on one of your bodies (it stops at its next game call). The fuel "

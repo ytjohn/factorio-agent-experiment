@@ -597,6 +597,34 @@ agent_1 and agent_2 and took agent_3 from the pool itself.
   yet. lead-b not yet run alongside.
 
 
+### E15: Space Age play world sa-1, first sessions (2026-11-22)
+
+`scripts/new_world.py sa-1 --space-age --bodies 3 --split lead-a:1,lead-b:1`: seed 4057665392,
+enemies off (peaceful, no_enemies_mode, enemy-base size 0, no expansion), mod 1.0.0, three bodies.
+Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (missions updated).
+
+- Session 1 (15 min, $0.13): about 8 messages to settle roles because proposals crossed (each
+  accepting the other's earlier plan). The keeper started `keep_fueled` with 2 furnaces to
+  tend and stood idle beside the spawn chest, while 60 iron ore sat in that chest next to two
+  fuelled, empty furnaces. Bodies jammed at the spawn chest. An operator message (new
+  `operator` gateway identity) pointed this out; lead-b relayed it and they acted on it.
+  Result: 2 furnaces, a chest, electronics.
+- Fixes: `keep_fueled` refused until 3+ burner drills or a boiler; `progress` lists stalls;
+  rules for a tie-break (lead-a's latest proposal wins), chests off walking routes, and people
+  in the game.
+- Game chat: the server writes `--console-log data/console.log`; the gateway follows it and
+  sends player chat to controllers (@mention to one, plain to both) as wake messages; new `chat`
+  tool for replies. No mod change.
+- Session 2 (25 min, continuing sessions; about $1.07 lead-a, $0.27 lead-b): **M0 done**:
+  steam engine, 2 labs, automation researched; 4 burner drills; M1 started (iron 16/min,
+  copper 7/min, red science 0.6/min). Chat worked both ways: both controllers answered the
+  user's "what are you working on?"; on "body-2 is stuck beside body-1" both replied and moved
+  bodies; lead-a asked the human a Factorio question (dry pipe behind the offshore pump; it was
+  mid-build). lead-a made 157 runs (one per wake), so continuing sessions get expensive as
+  context grows; watch this.
+- User note: bodies kept their spawn labels (body-1..3). Labels are now gateway-managed:
+  `<holder>/<role>`, updated on every lease change; `set_label` sets the role only.
+
 ### Parked
 
 **Enemies.** Off now. When relevant: avoidance (keep explore legs outside a
