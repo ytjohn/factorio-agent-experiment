@@ -22,10 +22,10 @@ channels:
     wait_cap_minutes: 15
 
 pi:
-  # pi knows claude-opus-5 / claude-sonnet-5 out of the box; claude-opus-5-5 needs an entry in
-  # ~/.pi/agent/models.json. ANTHROPIC_API_KEY comes from doppler (see docs/roadmap.md).
-  provider: anthropic
-  model: claude-sonnet-5
+  # otari GLM 5.3 Flash (agents/pi-models.json, key OTARI_FLEET_API_KEY from doppler).
+  # For Claude instead: provider anthropic, model claude-sonnet-5 (ANTHROPIC_API_KEY).
+  provider: otari
+  model: or-glm-flash
   thinking_level: low
   extensions: false
   skills: false

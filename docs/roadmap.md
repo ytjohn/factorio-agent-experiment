@@ -97,4 +97,6 @@ Experiments still run on the dev server alongside every phase, as in `docs/exper
 - Gateway interface: MCP, HTTP, or spindle extension calling Python directly.
 - How much of the plan a controller may edit (adding missions, changing criteria) versus
   only claiming and reporting.
-- Budget per controller per mission (API spend so far: about $1.30 total).
+- Budget per controller per mission. Controllers default to otari GLM 5.3 Flash (about
+  $0.40/hour of play in E14); Claude stays available per agent.yaml. Each controller has a
+  hard daily cap (`budget_usd_per_day`, enforced in the plugin).

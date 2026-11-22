@@ -1,0 +1,51 @@
+{
+ "providers": {
+  "otari": {
+   "api": "openai-completions",
+   "apiKey": "$OTARI_FLEET_API_KEY",
+   "baseUrl": "http://10.10.0.43:8000/api/v1",
+   "compat": {
+    "supportsDeveloperRole": false,
+    "supportsReasoningEffort": false,
+    "maxTokensField": "max_tokens",
+    "thinkingFormat": "qwen-chat-template"
+   },
+   "models": [
+    {
+     "id": "or-glm-flash",
+     "name": "Otari -> GLM 5.3 Flash 1.31M (pinned)",
+     "reasoning": true,
+     "contextWindow": 1310720,
+     "maxTokens": 131072,
+     "input": [
+      "text",
+      "image"
+     ],
+     "cost": {
+      "input": 0.15,
+      "output": 0.5,
+      "cacheRead": 0.03,
+      "cacheWrite": 0
+     }
+    },
+    {
+     "id": "glm-flash",
+     "name": "Otari -> glm-flash policy (z.ai direct, OpenRouter fallback) GLM 5.3 Flash",
+     "reasoning": true,
+     "contextWindow": 1310720,
+     "maxTokens": 131072,
+     "input": [
+      "text",
+      "image"
+     ],
+     "cost": {
+      "input": 0.15,
+      "output": 0.5,
+      "cacheRead": 0.03,
+      "cacheWrite": 0
+     }
+    }
+   ]
+  }
+ }
+}

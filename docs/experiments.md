@@ -546,6 +546,15 @@ agent_1 and agent_2 and took agent_3 from the pool itself.
 - Run 3 (4 min, fresh session): 14 runs, 16 events delivered, **$0.34**, context 37k at the
   end. Bodies fetched 150 iron plates, 30 copper and 30 stone from stores (nothing
   hand-mined), and lead-a crafted 4 assembling machines, belts and inserters toward M1.
+- Run 4 (4 min, fresh session, **otari `or-glm-flash`** via `agents/pi-models.json`, key
+  `OTARI_FLEET_API_KEY` from doppler): 8 runs, 13 events, **$0.026** by pi's price table
+  (13× cheaper than Sonnet on the same test). Sensible play: claimed M1, checked stocks,
+  fetched, crafted, planned two smelting columns. It noticed both plans got the same id: plan
+  ids were `len(plans)+1` and E13's cleanup had removed plans, so an id was reused and the
+  iron plan was overwritten by the copper one (fixed: `plans._new_id`). The overwritten
+  plan's ghosts are still in the dev world, unplanned.
+- Spend accounting: this project's model calls total $15.36 (lead.py $1.27 on 2026-11-21,
+  spindle runs $14.09 today, $13.19 of it the runaway run 1). Controllers now default to GLM.
 - Open: `fetch` of an item with no stores (electronic-circuit) "succeeds" with `got: 0`;
   should be reported as short more loudly. Turn cap and loop guards from gothmud not ported
   yet. lead-b not yet run alongside.

@@ -29,6 +29,15 @@ def _save(plans: dict) -> None:
     PLANS.write_text(json.dumps(plans, indent=1))
 
 
+def _new_id(plans: dict, name: str) -> str:
+    """Next free id for `name`. Not len(plans)+1: plans get removed, and a reused id overwrote
+    a live plan (E14: an iron column replaced by the copper one planned right after it)."""
+    n = len(plans) + 1
+    while f"{name}-{n}" in plans:
+        n += 1
+    return f"{name}-{n}"
+
+
 def _items(plan: dict) -> list[dict]:
     return plan["items"]
 
@@ -68,7 +77,7 @@ def plan_layout(d: Driver, ghost_agent: str, layout: str, origin: dict, n: int, 
     for it in b["items"]:
         A._ok(d.call(ghost_agent, "place_entity", it["name"], it["pos"], it["direction"], True), f"ghost {it['role']}")
     plans = _load()
-    pid = f"{layout}-{len(plans) + 1}"
+    pid = _new_id(plans, layout)
     furnaces = sum(1 for it in b["items"] if it["name"] == "stone-furnace")
     plans[pid] = {"id": pid, "layout": layout, "origin": origin, "n": n, "flow": flow, "ore": ore,
                   "items": b["items"], "created_tick": d.tick()}
@@ -104,7 +113,7 @@ def register_plan(d: Driver, ghost_agent: str, name: str, items: list, extra: di
         it["pos"] = r.get("position") or it["pos"]
     _normalise_directions(d, payload)
     plans = _load()
-    pid = f"{name}-{len(plans) + 1}"
+    pid = _new_id(plans, name)
     plans[pid] = {"id": pid, "layout": name, "n": 0, "ore": (extra or {}).get("ore", "iron-ore"),
                   "items": payload, "created_tick": d.tick(), **(extra or {})}
     _save(plans)
