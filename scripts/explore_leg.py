@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""explore_leg behavior: head one way until something new turns up.
+
+    scripts/explore_leg.py AGENT HEADING_DEG [--max 400] [--step 64] [--stop-on any|iron-ore,coal,...]
+
+Heading: 0 = east, 90 = south, 180 = west, 270 = north (Factorio y grows south).
+Walks in STEP-tile legs. After each leg, scans newly charted chunks against
+world memory (state/world.json). Stops on a new resource patch, enemies,
+blocked heading, max distance, or error. Prints the JSON report as the
+last line of output (that is what an LLM will see).
+"""
+
+import argparse
+import json
+import math
+import time
+
+from driver import Driver
+from world import World
+
+LAND_LUA = """
+local s=game.surfaces[1] local t={{x={x},y={y}}} local ch={{x=math.floor(t.x/32),y=math.floor(t.y/32)}}
+if not s.is_chunk_generated(ch) then rcon.print('{{"generated":false}}') return end
+local p=s.find_non_colliding_position('character',t,12,0.5)
+rcon.print(helpers.table_to_json({{generated=true, pos=p}}))
+"""
+
+
+def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
+    """walk_to + poll last_results. Returns {'status', 'reason', 'pos', 'ticks'}."""
+    resp = d.call(agent, "walk_to", goal)
+    if not resp.get("ok") or not resp["result"].get("queued"):
+        return {"status": "error", "reason": str(resp.get("result")), "pos": None, "ticks": 0}
+    aid = resp["result"]["action_id"]
+    t0 = time.time()
+    while True:
+        time.sleep(0.25)
+        s = d.call(agent, "inspect", True, log=False)["result"]
+        last = (s.get("last_results") or {}).get("walking") or {}
+        if last.get("action_id") == aid and last.get("status") in ("completed", "failed", "cancelled"):
+            return {"status": last["status"], "reason": last.get("reason"), "pos": s["position"],
+                    "ticks": s["tick"] - resp["tick"]}
+        if time.time() - t0 > timeout_s:
+            d.call(agent, "stop_walking")
+            return {"status": "timeout", "reason": None, "pos": s["position"], "ticks": s["tick"] - resp["tick"]}
+
+
+def explore_leg(d: Driver, agent: str, heading: float, max_dist: float, step: float, stop_on: set | None) -> dict:
+    world = World.load()
+    pre = world.update(d)  # absorb anything charted since the last run, silently
+    world.save()
+
+    start = d.call(agent, "inspect", True, log=False)["result"]
+    pos, t_start = start["position"], start["tick"]
+    report = {"behavior": "explore_leg", "agent": agent,
+              "params": {"heading_deg": heading, "max_distance": max_dist, "step": step,
+                         "stop_on": sorted(stop_on) if stop_on else "any"},
+              "start": pos, "stop_reason": None, "discoveries": [], "enemies": [], "legs": [], "errors": [],
+              "chunks_scanned": 0, "ignored_small_patches": 0}
+    if pre["new_chunks"]:
+        report["absorbed_chunks_before_start"] = pre["new_chunks"]
+
+    def travelled() -> float:
+        return math.hypot(pos["x"] - start["position"]["x"], pos["y"] - start["position"]["y"])
+
+    while report["stop_reason"] is None:
+        remaining = max_dist - travelled()
+        if remaining < 4:
+            report["stop_reason"] = "completed"
+            break
+        leg_len = min(step, remaining)
+        leg = None
+        tried = []
+        for turn in (0, 30, -30, 60, -60):
+            h = math.radians(heading + turn)
+            tx, ty = pos["x"] + math.cos(h) * leg_len, pos["y"] + math.sin(h) * leg_len
+            land = d.lua(LAND_LUA.format(x=tx, y=ty))
+            if not land.get("generated"):
+                leg = {"turn": turn, "result": {"status": "failed", "reason": "ungenerated"}}
+                tried.append([turn, "ungenerated"])
+                continue
+            if not land.get("pos"):
+                leg = {"turn": turn, "result": {"status": "failed", "reason": "no_land"}}
+                tried.append([turn, "no_land"])
+                continue
+            res = walk(d, agent, land["pos"], timeout_s=leg_len / 4 + 20)
+            leg = {"turn": turn, "goal": land["pos"], "result": res}
+            tried.append([turn, res["status"] if res["status"] != "failed" else res.get("reason") or "failed"])
+            if res["status"] == "completed":
+                break
+            if res["status"] not in ("failed",):
+                break  # timeout/error/cancelled: don't keep turning
+        leg["tried"] = tried
+        report["legs"].append(leg)
+        d.log("leg", **leg)
+        res = leg["result"]
+        if res.get("pos"):
+            pos = res["pos"]
+        if res["status"] != "completed":
+            report["stop_reason"] = {"failed": "blocked", "timeout": "timeout", "cancelled": "cancelled"}.get(res["status"], "error")
+            if res["status"] == "error":
+                report["errors"].append(res.get("reason"))
+            break
+
+        time.sleep(0.5)  # let chart requests for freshly generated chunks land
+        upd = world.update(d)
+        world.save()
+        found = [p for p in upd["discoveries"] if not stop_on or p["name"] in stop_on]
+        report["chunks_scanned"] += upd["new_chunks"]
+        report["ignored_small_patches"] += upd["ignored_small_patches"]
+        report["discoveries"].extend(upd["discoveries"])
+        report["enemies"].extend(upd["enemies"])
+        if upd["enemies"]:
+            report["stop_reason"] = "found_enemy"
+        elif found:
+            report["stop_reason"] = "found_resource"
+
+    end = d.call(agent, "inspect", True, log=False)["result"]
+    report["end"] = end["position"]
+    report["distance"] = round(travelled(), 1)
+    report["ticks"] = end["tick"] - t_start
+    report["legs"] = [{"turn": l["turn"], "status": l["result"]["status"], "reason": l["result"].get("reason"),
+                       "ticks": l["result"].get("ticks"),
+                       **({"tried": l["tried"]} if len(l["tried"]) > 1 else {})} for l in report["legs"]]
+    for p in report["discoveries"]:
+        p["distance_from_agent"] = round(math.hypot(p["center"]["x"] - pos["x"], p["center"]["y"] - pos["y"]), 1)
+    d.log("report", **report)
+    return report
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("agent")
+    ap.add_argument("heading", type=float)
+    ap.add_argument("--max", type=float, default=400)
+    ap.add_argument("--step", type=float, default=64)
+    ap.add_argument("--stop-on", default="any")
+    a = ap.parse_args()
+    stop_on = None if a.stop_on == "any" else set(a.stop_on.split(","))
+    d = Driver(f"explore-{a.agent}")
+    print("transcript:", d.path, flush=True)
+    report = explore_leg(d, a.agent, a.heading, a.max, a.step, stop_on)
+    d.close()
+    print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    main()

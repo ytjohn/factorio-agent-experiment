@@ -16,3 +16,6 @@ __pycache__/
 
 # Experiment transcripts
 runs/
+
+# Driver world memory
+state/

@@ -132,17 +132,49 @@ report`. The report is what an LLM will see later:
 Stop reasons are always one of a short enum (`completed`, `found_resource`,
 `found_enemy`, `blocked`, `path_failed`, `timeout`, `cancelled`, `error`).
 
-**E6 `explore_leg`** — `queued`. Walk direction D for N tiles in legs from
-E4, then stop when newly charted chunks contain a resource type or patch
-not already known (and, for later, any enemy-force entity). Detect
-discoveries by diffing charted chunks before/after each leg and querying
-`find_entities_filtered` in the new ones. Handle blocked legs by sidestepping
-perpendicular a bounded number of times, then reporting `blocked`.
+**E6 `explore_leg`** — `done` (first version) 2026-11-21, user watching.
+`scripts/explore_leg.py AGENT HEADING_DEG [--max D] [--step 64] [--stop-on any|none|name,...]`.
+Heading 0 = east, 90 = south. Walks STEP-tile legs; each leg goal is the
+nearest dry, generated land to the heading point; on failure tries turns
+0, +30, −30, +60, −60 and reports `blocked` if none work. After each leg,
+`World.update` scans newly charted chunks. JSON report is the last output
+line; the `tried` list shows every heading attempted on a turning leg.
+Runs (transcripts `runs/*-explore-agent_*.jsonl`):
+- agent_2 north 500: 8 straight legs, `completed`; oil field (5 wells) at
+  (2, −585) was found but filtered as small, which exposed the threshold
+  bug below.
+- agent_3 SE 500: `found_resource`, oil well at (436, 324).
+- agent_1 west: `found_resource` coal 573 tiles (−297, 118); then stone 418
+  (−340, 45); then with `--stop-on none` 300 more tiles west, recording iron
+  1,555 (−493, 10) and coal 370 (−630, 117).
+- Blocking: teleported onto an island off the NW coast: every heading
+  `no_land`/`no_path` → `blocked` in 17 ticks, no movement. Spawn lake: no
+  turns needed; goal snapping + pathfinder route around it (one 48-tile leg
+  took 578 ticks). Mainland NW 700: 8 legs to the coast, then turned −60 and
+  −30 to follow the shore, then `blocked` at a headland.
+- Fixes during the run: crude-oil counts wells, so discoveries for fluids
+  count from 1 (solids still need ≥20 tiles); reports carry
+  `chunks_scanned`, `ignored_small_patches`, `tried`.
+- Known limits: `max` and `distance` are straight-line displacement from
+  the start, not path walked. A coast-following leg can drift far from the
+  intended heading. Turning picks the first workable angle, not the best.
 
-**E7 Known-world memory** — `queued`. Persist what the driver has learned:
-charted bounds, resource patches (merged tiles → patch center, size, rough
-amount), blocked directions. Store as a JSON file the next behavior
-and later the LLM read. This is what makes "new resource" meaningful.
+**E7 Known-world memory** — `done` (minimal) 2026-11-21. `scripts/world.py`
+→ `state/world.json` (gitignored): charted chunk set; resource cells
+(8×8 tiles) grouped into patches (same resource, ≤2 empty cells apart) with
+stable ids, tiles, amount, center, bbox. `python3 scripts/world.py` refreshes
+from everything charted and prints patches. Started at 338 charted chunks,
+8 patches. Not yet: blocked-direction memory, per-agent attribution,
+patch depletion. Not safe for concurrent writers yet (E9 needs a lock or a
+single owner).
+
+**Charted vs visible** (user observation, 2026-11-21): the mod's walking
+charts a 5×5-chunk view every tick, so the map looks live while an agent
+moves, then fogs over behind it. Those chunks stay *charted* forever
+(`is_chunk_charted` true) but are not *visible* (`is_chunk_visible` false):
+only player characters and radars give live vision; script charting is a
+snapshot, like artillery reveal. Options: periodic re-chart around idle
+agents (mod change; still drawn fogged), or agents building radars (E11).
 
 **E8 Perimeter sweep** — `queued`. Expanding square spiral (east, north,
 west, south, each side longer) around base until a radius target or a
@@ -179,6 +211,7 @@ notification contract (see handoff risks).
 
 - 2026-11-21: E1 survey run over RCON; queue written.
 - 2026-11-21: E3, mod 0.1.5, E4 done (user watching via /watch).
+- 2026-11-21: E6 explore_leg + E7 minimal memory; 5 new patches found.
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.
