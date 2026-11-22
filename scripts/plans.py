@@ -80,6 +80,28 @@ def plan_layout(d: Driver, ghost_agent: str, layout: str, origin: dict, n: int, 
                     f"inserters burn ~1 coal per 15-20 plates; keep them fuelled."}
 
 
+def register_plan(d: Driver, ghost_agent: str, name: str, items: list, extra: dict | None = None) -> dict:
+    """Ghost an arbitrary item list (layouts.Item) as a plan."""
+    payload = [{"name": it.name, "pos": it.pos, "direction": it.direction, "role": it.role, "fuel": it.fuel}
+               for it in items]
+    bad = L.dry_run(d, items)
+    blocked = [i for i in bad if i > 0]
+    if blocked:
+        raise A.ActionError(f"{len(blocked)} positions blocked, e.g. {[payload[i - 1]['role'] + str(payload[i - 1]['pos']) for i in blocked[:3]]}")
+    for it in payload:
+        A._ok(d.call(ghost_agent, "place_entity", it["name"], it["pos"], it["direction"], True), f"ghost {it['role']}")
+    plans = _load()
+    pid = f"{name}-{len(plans) + 1}"
+    plans[pid] = {"id": pid, "layout": name, "n": 0, "ore": (extra or {}).get("ore", "iron-ore"),
+                  "items": payload, "created_tick": d.tick(), **(extra or {})}
+    _save(plans)
+    bom: dict = {}
+    for it in payload:
+        bom[it["name"]] = bom.get(it["name"], 0) + 1
+    return {"plan_id": pid, "ghosts": len(payload), "bill_of_materials": bom,
+            "start_coal": sum(it["fuel"] for it in payload)}
+
+
 def plan_status(d: Driver, plan_id: str) -> dict:
     plan = _load().get(plan_id)
     if not plan:

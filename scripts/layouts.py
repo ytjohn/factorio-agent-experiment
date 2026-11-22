@@ -102,3 +102,64 @@ def dry_run(d, items: list[Item]) -> list:
     """Indices of items that can't be placed (negative index = sits on ore)."""
     payload = [{"name": it.name, "pos": it.pos, "direction": it.direction} for it in items]
     return d.lua(DRY_RUN_LUA.format(items=json.dumps(payload))) or []
+
+
+# ---------------------------------------------------------------------------
+# Belt routes and drill lines (E12 step 2: belt-fed column)
+
+def _dir_between(a: dict, b: dict) -> int:
+    if b["x"] > a["x"]:
+        return E
+    if b["x"] < a["x"]:
+        return W
+    return S if b["y"] > a["y"] else N
+
+
+def belt_route(points: list[dict], role: str = "ore-belt") -> list[Item]:
+    """Axis-aligned belt through tile-centre waypoints. Each tile faces toward the next tile;
+    the last tile keeps the final segment's direction."""
+    tiles: list[dict] = []
+    for a, b in zip(points, points[1:]):
+        d = _dir_between(a, b)
+        dx, dy = {N: (0, -1), E: (1, 0), S: (0, 1), W: (-1, 0)}[d]
+        n = int(abs(b["x"] - a["x"]) + abs(b["y"] - a["y"]))
+        for i in range(n):
+            tiles.append(({"x": a["x"] + dx * i, "y": a["y"] + dy * i}, d))
+    last_dir = tiles[-1][1] if tiles else N
+    tiles.append((points[-1], last_dir))
+    return [Item("transport-belt", p, d, role) for p, d in tiles]
+
+
+DRILL_LINE_LUA = """
+local s=game.surfaces[1] local out={{}}
+for _,c in pairs(helpers.json_to_table([==[{cands}]==])) do
+  local ok=s.can_place_entity{{name='burner-mining-drill',position=c.pos,direction=c.dir,force='player',build_check_type=defines.build_check_type.manual_ghost}}
+  local n=s.count_entities_filtered{{name={ore},area={{{{c.pos.x-1,c.pos.y-1}},{{c.pos.x+1,c.pos.y+1}}}}}}
+  out[#out+1]={{ok=ok,n=n}} end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def drills_along(d, belt: list[Item], ore: str, max_drills: int, fuel: int = 10) -> list[Item]:
+    """Burner drills on both sides of straight belt runs, facing the belt, wherever they can be
+    placed with >= 3 ore tiles under them (2-tile pitch, alternating sides)."""
+    cands = []
+    for i, it in enumerate(belt):
+        if it.direction in (N, S) and i % 2 == 0:
+            for side, face in ((-1.5, E), (1.5, W)):
+                cands.append({"pos": {"x": it.pos["x"] + side, "y": it.pos["y"] + 0.5}, "dir": face})
+        elif it.direction in (E, W) and i % 2 == 0:
+            for side, face in ((-1.5, S), (1.5, N)):
+                cands.append({"pos": {"x": it.pos["x"] + 0.5, "y": it.pos["y"] + side}, "dir": face})
+    res = d.lua(DRILL_LINE_LUA.format(cands=json.dumps(cands), ore=json.dumps(ore))) or []
+    out, taken = [], []
+    for c, r in zip(cands, res):
+        if not (r["ok"] and r["n"] >= 3):
+            continue
+        if any(abs(c["pos"]["x"] - t["x"]) < 2 and abs(c["pos"]["y"] - t["y"]) < 2 for t in taken):
+            continue
+        taken.append(c["pos"])
+        out.append(Item("burner-mining-drill", c["pos"], c["dir"], "ore-drill", fuel=fuel))
+        if len(out) >= max_drills:
+            break
+    return out
