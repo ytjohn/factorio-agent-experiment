@@ -53,7 +53,18 @@ require a valid Factorio account. If connecting from another machine, UDP 34197
 must be reachable through the host firewall.
 
 When running directly, press Ctrl+C to stop cleanly and save progress to the loaded save.
-It pauses while no players are connected. Each launch loads the named save.
+It keeps running with no players connected (`auto_pause: false`). Each launch loads the named save.
+
+To start from a known point, restore a baseline while the server is stopped:
+
+```bash
+scripts/baseline.sh list
+scripts/baseline.sh restore 2026-11-21-start
+systemctl --user start factorio-agent-headless.service
+```
+
+`scripts/baseline.sh save NAME "note"` records a new one. See DEVELOPMENT-HANDOFF.md.
+
 To recover from an autosave after an unclean shutdown, select it:
 
 ```bash

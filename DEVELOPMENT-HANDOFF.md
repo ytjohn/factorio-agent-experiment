@@ -1,6 +1,6 @@
 # Factorio agents: development handoff
 
-Updated 2026-11-21. Start here when opening a fresh coding session.
+Updated 2026-11-21 (repo, source and baseline revision). Start here when opening a fresh coding session.
 
 ## Purpose and priorities
 
@@ -14,7 +14,7 @@ Current development map has **enemies turned off**, as reported by the user. Pre
 
 ## Verified current setup
 
-Project/server root: `/home/ytjohn/projects/factorio-agents`.
+Project/server root: `/home/ytjohn/projects/factorio-agents`, a git repository (branch `main`). Runtime data under `data/` is ignored except the mod list, mod settings and admin list.
 
 | Item | Current value/location |
 | --- | --- |
@@ -25,14 +25,16 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`.
 | Installed user unit | `/home/ytjohn/.config/systemd/user/factorio-agent-headless.service` |
 | Unit source | `factorio-agent-headless.service` in project root |
 | Runtime data | `data/` in project root |
-| Default loaded save | `data/saves/freeplay-one-with-agents.zip` |
+| Default loaded save | `data/saves/freeplay-one-with-agents.zip` (the working save; ignored by git) |
+| Baselines | `baselines/*.zip` + `.txt` notes, tracked; managed by `scripts/baseline.sh` |
+| Mod source | `mod-source/factorio-embodied/` (imported with history) |
 | Mods | `data/mods/` |
 | Log | `data/factorio-current.log` and the user journal |
 | Admin list | `data/server-adminlist.json`, containing `soawesomejohn` |
 | Game endpoint | UDP `0.0.0.0:34197`; client can use `127.0.0.1:34197` locally |
 | Discovery/auth | LAN advertised, public listing off, account verification on |
 | Command access | `allow_commands: "admins-only"` |
-| Idle behavior | `auto_pause: true` — no humans connected means simulation pauses |
+| Idle behavior | `auto_pause: false` — the simulation keeps running with no humans connected |
 | Autosaves | Every 5 minutes, 5 slots, server only |
 | Active game mods | Base plus FV Embodied Agent 0.1.4; Space Age/quality/recycler/elevated rails disabled |
 | External control | RCON and Lua UDP are **not enabled by the current launcher/unit** |
@@ -40,9 +42,11 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`.
 The installed 0.1.4 ZIP is byte-for-byte identical to the tested release:
 `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386` (SHA256).
 
+The installed ZIP and a fresh `build.py` output from `mod-source/` have identical file lists and contents. Their SHA256 values differ only because ZIP entry timestamps differ, so compare unpacked contents, not archive hashes, when checking a rebuild against the deployment.
+
 The user confirmed visible red/green/blue agents in the graphical client, moved Agent-1, and then confirmed command access on the dedicated server after adding their username to the admin list. The exact current in-memory agent list was not queried for this handoff. Always list agents before creating more.
 
-Service configuration was inspected. Live systemd status could not be queried from the documenting session because access to the user bus was denied; run the status command below to establish current state.
+The service was running on 2026-11-21 with no players connected. It was stopped cleanly (save completed), and the result was recorded as baseline `2026-11-21-start` before the settings were changed.
 
 ## Operating the server
 
@@ -64,19 +68,25 @@ cd /home/ytjohn/projects/factorio-agents
 
 Do not run the service and a manual instance against the same port/save. Ctrl+C stops a directly launched instance. The launcher supports `FACTORIO_HOME`, `SAVE`, and `PORT` environment overrides and passes additional command-line arguments through to Factorio. It regenerates `data/config.ini` each time; persistent changes belong in the launcher/settings rather than that generated file.
 
-The service always loads the named save, **not automatically the newest autosave**. For recovery, inspect timestamps and choose explicitly, for example with `SAVE=/absolute/path/to/_autosave1.zip` for a manual launch. Make a backup of the named save while the server is stopped before development experiments that alter it. Use disposable maps for destructive tests.
+The service always loads the named save, **not automatically the newest autosave**. For recovery, inspect timestamps and choose explicitly, for example with `SAVE=/absolute/path/to/_autosave1.zip` for a manual launch. ### Baselines: starting from a known point
+
+`baselines/` holds known-good saves, tracked in git with a note and SHA256 each. Everything goes through one script, and the server must be stopped:
+
+```bash
+scripts/baseline.sh list
+systemctl --user stop factorio-agent-headless.service
+scripts/baseline.sh save NAME "what this state is"     # snapshot the working save
+scripts/baseline.sh restore NAME                       # back up working save to data/saves/backups/, copy NAME into place
+systemctl --user start factorio-agent-headless.service
+```
+
+The script refuses to run while the service, or a manual server from this directory, is active. It also refuses to overwrite an existing baseline name. Never point `SAVE=` at a file in `baselines/`: the server saves over whatever it loaded. `2026-11-21-start` is the map as handed off. Take a new baseline after each experiment that produces a state worth returning to. Use disposable maps for destructive tests.
 
 After editing the unit source, copy it to the installed location and run `systemctl --user daemon-reload`. Editing only `server-settings.json` needs a server restart, not daemon-reload. A service restart disconnects clients: coordinate it with the user.
 
-### Pausing: keep current behavior until active development needs otherwise
+### Pausing
 
-Current setting is intentional:
-
-```json
-"auto_pause": true
-```
-
-When testing agents without a human connected, stop the server, change **that existing field** to `false` in `server-settings.json`, then start the server again. Return it to `true` when desired. Do not replace the rest of the settings file.
+Idle pause is off (`"auto_pause": false`, set 2026-11-21) so agents can act with no human connected. While the server runs, the world advances and autosaves into the working save. Stop the service when it isn't needed, and restore a baseline to get back to a known state. To re-enable pausing, change only that field and restart; don't replace the rest of the settings file.
 
 Use the installed version's `data/server-settings.example.json` as authority. Its key is `auto_pause`; older web advice mentioning `--no-auto-pause` is not the configuration to copy here. The separate `auto_pause_when_players_connect` setting concerns joining players, not empty servers.
 
@@ -84,9 +94,16 @@ Embodied agents are Lua character entities, not connected multiplayer players. T
 
 ## Source and release locations
 
-The server project currently contains deployment files and the packaged mod; it is not itself the unpacked mod source repository.
+The mod source lives at `mod-source/factorio-embodied/`. It was imported with `git subtree add` from the rescue session's `factorio-2.1` branch, so commits `f8cdced` and `485b18f` are part of this repo's history. Edit, build and test there:
 
-Artifacts from the rescue session are in:
+```bash
+cd mod-source/factorio-embodied
+python3 build.py ./dist          # dist/ is gitignored
+```
+
+To deploy, stop the server, copy the built ZIP into `data/mods/` (replacing the old version, with no extracted duplicates), restart, and update the client's mod to the same version.
+
+The original rescue artifacts remain as a read-only historical reference. They are no longer the working copy:
 
 `/home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/outputs/`
 
@@ -104,7 +121,7 @@ Branch: `factorio-2.1`.
 - `f8cdced`: original 0.1.3 archive import.
 - `485b18f`: 2.1 port and independent persistent agents.
 
-For durable development, unpack the source archive into a deliberate source directory (for example the server project's `mod-source/`, with `factorio-embodied/` inside), then choose that as the working repo. Do not accidentally edit one checkout and deploy an unrelated ZIP. No GitHub fork or mod portal release has been published.
+Do not edit the old fork; it is superseded by `mod-source/`. No GitHub fork or mod portal release has been published.
 
 ### What was changed in 0.1.4
 
@@ -189,7 +206,7 @@ The optional `admin` interface provides `add_items`, `clear_inventory`, `unlock_
 
 ## Verification and development workflow
 
-From the unpacked source repository:
+From `mod-source/factorio-embodied/`:
 
 ```bash
 python3 build.py ./dist
@@ -250,4 +267,4 @@ Prefer the installed engine version's bundled documentation and source over snip
 
 ## First actions for a fresh coding session
 
-Read this handoff and the project README. Inspect service status, current settings and recent logs. Locate or unpack the source Git repository and read its README, tests and remote-interface registry. List existing agents through an authorized client before creating more. Agree on one small experiment, decide whether it needs idle pause disabled, and use a disposable test map when appropriate. Do not assume RCON, UDP, Spindle or chat already exists.
+Read this handoff and the project README. Inspect service status, current settings and recent logs. Locate or unpack the source Git repository and read its README, tests and remote-interface registry. List existing agents through an authorized client before creating more. Agree on one small experiment, note which baseline it starts from, and use a disposable test map when appropriate. Do not assume RCON, UDP, Spindle or chat already exists.

@@ -1,0 +1,4 @@
+Freeplay map as handed off: enemies off (per user), red/green/blue agents created earlier; agent list not yet queried
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-21T20:15:38-05:00
+sha256: 744fa8eb125b6c8a8d7bdc14dde182dd39c6c229fa9b6c965a0439993ebe034b
