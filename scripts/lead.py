@@ -19,6 +19,8 @@ import time
 import anthropic
 
 from driver import Driver
+import actions as A
+import behaviors as B
 from explore_leg import explore_leg
 from explorers import SharedWorld
 
@@ -42,8 +44,26 @@ the mission needs stone.
 Each `explore` call has a short `note` that is shown to the human watching in game chat. Write it \
 as a brief, plain sentence about why (e.g. "Nothing charted past 300 tiles south-east yet").
 
-Work within the explore budget you are given. When the mission is met or the budget is spent and \
-all agents have reported, call `finish` with a short summary of what was found and where."""
+Building and production (measured in this world):
+- Agents hand-mine at about 2 s per item and must stand on the patch; `gather` walks there and mines.
+  `gather` with resource "wood" chops trees (4 wood each).
+- burner-mining-drill = 3 iron-plate + 3 iron-gear-wheel + 1 stone-furnace (9 plates + 5 stone in total).
+  iron-gear-wheel = 2 iron-plate; stone-furnace = 5 stone; wooden-chest = 2 wood; iron-chest = 8 iron-plate.
+  `craft` makes intermediates automatically only if you ask for them; craft gears and furnaces first.
+- Plates can only be made in a placed, fuelled furnace: `smelt` uses an idle furnace near the agent or places
+  one from the agent's inventory. About 0.075 coal per plate.
+- A burner drill stops after dropping one item unless something is at its output, so `build_drill` always
+  places a chest (any patch) or a furnace (iron/copper ore: it smelts plates directly) at the drill's output.
+  A drill burns about 1 coal per 27 s; fuel lasts a few minutes, so refuel or have coal on hand.
+  On coal, output "pair" places two drills facing each other (needs 2 drills): each feeds the other's fuel,
+  so they keep running with no refuelling. A pair stockpiles coal in its own fuel slots; collect coal from
+  a chest drill instead.
+- `collect` takes items from a chest or furnace output; `refuel` adds coal to a drill or furnace.
+- Behaviors fail with a clear error (e.g. missing items); read it, fix the cause, and try again.
+- Agents carry their own inventories; one agent can't use another's items. Plan who carries what.
+
+Each action call takes a short `note` shown in game chat. Work within the action budget. When the mission is \
+met or the budget is spent and all agents have reported, call `finish` with a short summary."""
 
 TOOLS = [
     {"name": "list_agents", "description": "List agents: position, whether busy, and their latest report summary.",
@@ -77,6 +97,40 @@ TOOLS = [
      "strict": True},
 ]
 
+def _action_tool(name, desc, props, required):
+    props = {"agent": {"type": "string", "description": "Agent interface name, e.g. agent_1"}, **props,
+             "note": {"type": "string", "description": "One short sentence shown in game chat."}}
+    return {"name": name, "description": desc + " Runs in the background; the report comes via wait_for_reports.",
+            "input_schema": {"type": "object", "additionalProperties": False,
+                             "required": ["agent", *required, "note"], "properties": props}, "strict": True}
+
+
+POS = {"type": "object", "additionalProperties": False, "required": ["x", "y"],
+       "properties": {"x": {"type": "number"}, "y": {"type": "number"}}}
+TOOLS += [
+    _action_tool("gather", "Walk to a patch and hand-mine items (iron-ore, copper-ore, coal, stone, or wood from trees).",
+                 {"resource": {"type": "string", "enum": ["iron-ore", "copper-ore", "coal", "stone", "wood"]},
+                  "count": {"type": "integer", "description": "Items to mine, 1-100"},
+                  "patch_id": {"type": ["integer", "null"], "description": "Patch id, or null for the nearest"}},
+                 ["resource", "count", "patch_id"]),
+    _action_tool("craft", "Hand-craft items from the agent's own inventory.",
+                 {"recipe": {"type": "string"}, "count": {"type": "integer"}}, ["recipe", "count"]),
+    _action_tool("smelt", "Smelt ore from the agent's inventory into plates and take them back (max 50).",
+                 {"ore": {"type": "string", "enum": ["iron-ore", "copper-ore"]}, "count": {"type": "integer"}},
+                 ["ore", "count"]),
+    _action_tool("build_drill", "Place a burner mining drill on a patch with a chest or furnace at its output, and fuel it. "
+                                "output 'pair' (coal patches only) needs 2 drills and feeds them into each other. "
+                                "Otherwise needs a burner-mining-drill, the output item (wooden-chest/iron-chest or stone-furnace) and coal.",
+                 {"patch_id": {"type": "integer"}, "output": {"type": "string", "enum": ["chest", "furnace", "pair"]},
+                  "fuel": {"type": "integer", "description": "Coal for the drill, 2-10"}},
+                 ["patch_id", "output", "fuel"]),
+    _action_tool("collect", "Take items from the chest or furnace output at a position (count null = all).",
+                 {"position": POS, "item": {"type": "string"}, "count": {"type": ["integer", "null"]}},
+                 ["position", "item", "count"]),
+    _action_tool("refuel", "Put coal from the agent's inventory into a drill or furnace.",
+                 {"position": POS, "coal": {"type": "integer"}}, ["position", "coal"]),
+]
+
 
 def compact(r: dict) -> dict:
     """Report as the LLM sees it: outcome and findings, not the leg-by-leg trace."""
@@ -103,7 +157,7 @@ class Fleet:
         self.latest: dict[str, dict] = {}
         self.reports: queue.Queue = queue.Queue()
         self.agents = agents
-        self.explores = 0
+        self.explores = 0  # counts every started behavior (explore or action)
 
     def say(self, text: str) -> None:
         msg = text.replace("]==]", "] ==]").replace("\n", " ")
@@ -116,6 +170,7 @@ class Fleet:
     def list_agents(self) -> dict:
         pos = self.positions()
         return {"agents": [{"agent": a, "tag": f"Agent-{a.split('_')[1]}", "position": pos.get(a),
+                            "inventory": A.inventory(self.d, a),
                             "busy": a in self.busy,
                             **({"busy_with": self.busy[a]} if a in self.busy else {}),
                             "latest_report": self.latest.get(a)} for a in self.agents]}
@@ -135,6 +190,7 @@ class Fleet:
                 "patches": [{"id": p["id"], "name": p["name"], "tiles": p["tiles"], "center": p["center"],
                              "distance_from_spawn": int(math.hypot(p["center"]["x"], p["center"]["y"]))}
                             for p in patches],
+                "structures": B.structures(self.d),
                 "agents": self.positions()}
 
     def explore(self, agent: str, heading_deg: float, max_distance: float, stop_on: list, note: str,
@@ -170,6 +226,35 @@ class Fleet:
         threading.Thread(target=run, name=agent, daemon=True).start()
         return {"started": True, "agent": agent, "explores_used": self.explores, "explores_left": budget - self.explores}
 
+    def start(self, kind: str, agent: str, params: dict, note: str, fn, budget: int) -> dict:
+        """Run a blocking behavior for an idle agent in a background thread."""
+        if agent not in self.agents:
+            return {"error": f"unknown agent {agent}"}
+        if agent in self.busy:
+            return {"error": f"{agent} is busy", "busy_with": self.busy[agent]}
+        if self.explores >= budget:
+            return {"error": "action budget spent"}
+        self.explores += 1
+        self.busy[agent] = {"action": kind, **params}
+        self.say(f"Agent-{agent.split('_')[1]}: {note}")
+
+        def run():
+            t0 = time.time()
+            try:
+                r = {"agent": agent, "action": kind, "ok": True, **fn()}
+            except Exception as exc:
+                r = {"agent": agent, "action": kind, "ok": False, "error": str(exc)[:400],
+                     "inventory": A.inventory(self.d, agent)}
+            r["secs"] = round(time.time() - t0)
+            self.latest[agent] = r
+            self.busy.pop(agent, None)
+            self.reports.put(r)
+            self.say(f"Agent-{agent.split('_')[1]} {kind}: " + ("done" if r["ok"] else "failed: " + r["error"][:120]))
+
+        threading.Thread(target=run, name=agent, daemon=True).start()
+        return {"started": True, "agent": agent, "action": kind, "actions_used": self.explores,
+                "actions_left": budget - self.explores}
+
     def wait_for_reports(self, timeout_s: float) -> dict:
         if not self.busy and self.reports.empty():
             return {"reports": [], "note": "no behaviors running"}
@@ -188,7 +273,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mission", default="Find new iron, copper, coal and oil patches in directions that are "
                                          "not yet charted, using all three agents.")
-    ap.add_argument("--max-explores", type=int, default=9)
+    ap.add_argument("--max-explores", "--max-actions", dest="max_explores", type=int, default=9)
     ap.add_argument("--max-turns", type=int, default=30)
     ap.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
     a = ap.parse_args()
@@ -197,8 +282,8 @@ def main() -> None:
     fleet = Fleet(d)
     client = anthropic.Anthropic()
     print("transcript:", d.path, flush=True)
-    messages = [{"role": "user", "content": f"Mission: {a.mission}\nExplore budget: {a.max_explores} explore "
-                                            f"calls in total. Agents: {', '.join(fleet.agents)}. Start by looking "
+    messages = [{"role": "user", "content": f"Mission: {a.mission}\nAction budget: {a.max_explores} behavior "
+                                            f"calls (explore and build actions) in total. Agents: {', '.join(fleet.agents)}. Start by looking "
                                             f"at the world and the agents."}]
     cost = 0.0
     finished = None
@@ -242,6 +327,19 @@ def main() -> None:
             elif b.name == "explore":
                 out = fleet.explore(args["agent"], args["heading_deg"], args["max_distance"], args["stop_on"],
                                     args["note"], a.max_explores)
+            elif b.name in ("gather", "craft", "smelt", "build_drill", "collect", "refuel"):
+                ag = args["agent"]
+                params = {k: v for k, v in args.items() if k not in ("agent", "note")}
+                fn = {
+                    "gather": lambda: B.gather(d, ag, params["resource"], int(params["count"]), params["patch_id"]),
+                    "craft": lambda: B.craft(d, ag, params["recipe"], int(params["count"])),
+                    "smelt": lambda: B.smelt(d, ag, params["ore"], int(params["count"])),
+                    "build_drill": lambda: B.build_drill(d, ag, int(params["patch_id"]), params["output"],
+                                                         max(2, min(10, int(params["fuel"])))),
+                    "collect": lambda: B.collect(d, ag, params["position"], params["item"], params["count"]),
+                    "refuel": lambda: B.refuel(d, ag, params["position"], int(params["coal"])),
+                }[b.name]
+                out = fleet.start(b.name, ag, params, args["note"], fn, a.max_explores)
             elif b.name == "wait_for_reports":
                 out = fleet.wait_for_reports(args["timeout_s"])
             elif b.name == "finish":

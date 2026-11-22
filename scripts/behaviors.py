@@ -1,0 +1,323 @@
+"""Build/gather behaviors for the lead (E11), on top of actions.py.
+
+Each behavior is a blocking function (d, agent, **params) -> report dict and
+raises actions.ActionError on failure. lead.py runs them in background threads.
+Reports always include the agent's inventory at the end.
+"""
+
+import json
+import math
+import time
+
+import actions as A
+from driver import Driver
+from world import World
+
+COAL_PER_PLATE = 0.075     # stone furnace 90 kW * 3.2 s / 4 MJ
+STRUCTURES = ["burner-mining-drill", "stone-furnace", "wooden-chest", "iron-chest"]
+
+STRUCTURES_LUA = """
+local s=game.surfaces[1] local out={}
+local function inv(e,i) local ok,v=pcall(function() local x=e.get_inventory(i) if not x then return nil end
+  local o={} for _,it in pairs(x.get_contents()) do o[it.name]=(o[it.name] or 0)+it.count end return o end) if ok then return v end end
+local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
+for _,e in pairs(s.find_entities_filtered{force='player',name={'burner-mining-drill','stone-furnace','wooden-chest','iron-chest'}}) do
+  local r={name=e.name, position=e.position, status=e.status and names[e.status] or nil}
+  if e.type=='mining-drill' then r.fuel=inv(e,defines.inventory.fuel)
+    r.mining=e.mining_target and e.mining_target.name or nil
+    local dp=e.drop_position local t=nil
+    for _,c in pairs(s.find_entities_filtered{position=dp, radius=1.5, force='player', name={'stone-furnace','wooden-chest','iron-chest','burner-mining-drill'}}) do
+      if c ~= e then
+      local hw,hh=c.prototype.tile_width/2,c.prototype.tile_height/2
+      if math.abs(dp.x-c.position.x)<=hw and math.abs(dp.y-c.position.y)<=hh then t=c end end end
+    r.output_into=t and (t.name..'@'..t.position.x..','..t.position.y) or 'ground' end
+  if e.type=='furnace' then r.fuel=inv(e,defines.inventory.fuel) r.input=inv(e,defines.inventory.crafter_input) r.output=inv(e,defines.inventory.crafter_output) end
+  if e.type=='container' then r.contents=inv(e,defines.inventory.chest) end
+  out[#out+1]=r end
+rcon.print(helpers.table_to_json(out))
+"""
+
+COVER_LUA = """
+local s=game.surfaces[1] local proto=prototypes.entity[{name}] local hw,hh=proto.tile_width/2,proto.tile_height/2
+local px,py={px},{py} local best,bd=nil,1e9
+for cx=math.floor(px)-2,math.ceil(px)+2,0.5 do for cy=math.floor(py)-2,math.ceil(py)+2,0.5 do
+  if px>=cx-hw and px<=cx+hw and py>=cy-hh and py<=cy+hh
+     and (s.can_place_entity{{name={name},position={{cx,cy}},force='player'}}
+          or s.count_entities_filtered{{area={{{{cx-hw,cy-hh}},{{cx+hw,cy+hh}}}},type={{'item-entity','resource'}},invert=true}}==0) then
+    local d=(cx-px)^2+(cy-py)^2 if d<bd then bd=d best={{x=cx,y=cy}} end end end end
+rcon.print(helpers.table_to_json(best or {{}}))
+"""
+
+EAST, WEST = 4, 12  # defines.direction in 2.x (16-way)
+
+# Two adjacent drill spots (cx,cy) and (cx+2,cy), each with >=3 tiles of the resource under it.
+PAIR_SPOTS_LUA = """
+local s=game.surfaces[1] local res={res} local ax,ay={ax},{ay} local seen={{}} local list={{}}
+local function ok(cx,cy) return s.can_place_entity{{name='burner-mining-drill',position={{cx,cy}},force='player'}}
+  and s.count_entities_filtered{{name=res,area={{{{cx-1,cy-1}},{{cx+1,cy+1}}}}}}>=3 end
+for _,e in pairs(s.find_entities_filtered{{name=res,position={{ax,ay}},radius=16}}) do
+  local cx,cy=math.floor(e.position.x+0.5),math.floor(e.position.y+0.5) local k=cx..','..cy
+  if not seen[k] then seen[k]=true
+    local far=((cx-ax)^2+(cy-ay)^2>=9) and ((cx+2-ax)^2+(cy-ay)^2>=9)
+    if far and ok(cx,cy) and ok(cx+2,cy) then list[#list+1]={{x=cx,y=cy,d=(cx-ax)^2+(cy-ay)^2}} end end end
+table.sort(list,function(a,b) return a.d<b.d end)
+local top={{}} for i=1,math.min(6,#list) do top[i]=list[i] end
+rcon.print(helpers.table_to_json(top))
+"""
+
+
+def _build_pair(d: Driver, agent: str, p: dict, fuel: int) -> dict:
+    """Two coal drills facing each other: each drops coal into the other's fuel slot."""
+    here = A.position(d, agent)
+    spots = d.lua(PAIR_SPOTS_LUA.format(res=json.dumps(p["name"]), ax=f"({here['x']})", ay=f"({here['y']})")) or []
+    tried = []
+    for sp in spots:
+        a_pos, b_pos = {"x": sp["x"], "y": sp["y"]}, {"x": sp["x"] + 2, "y": sp["y"]}
+        me = A.position(d, agent)
+        if A.dist(a_pos, me) < 2.5 or A.dist(b_pos, me) < 2.5:
+            continue
+        placed = []
+        try:
+            placed.append(A.place(d, agent, "burner-mining-drill", a_pos, EAST)["position"])
+            placed.append(A.place(d, agent, "burner-mining-drill", b_pos, WEST)["position"])
+            sts = [s for s in structures(d) if s["name"] == "burner-mining-drill"
+                   and any(A.dist(s["position"], q) < 0.1 for q in placed)]
+            into = sorted(s.get("output_into") or "" for s in sts)
+            if not all(x.startswith("burner-mining-drill@") for x in into):
+                raise A.ActionError(f"drills don't feed each other: {into}")
+            break
+        except A.ActionError as exc:
+            tried.append([a_pos, str(exc)[:100]])
+            for q in placed:
+                A._ok(d.call(agent, "pickup_entity", "burner-mining-drill", q), "pick drill back up")
+    else:
+        raise A.ActionError(f"no spot for a drill pair on patch {p['id']}: {tried[:3]}")
+    for q in placed:
+        A.put(d, agent, "burner-mining-drill", q, "fuel", "coal", fuel)
+    time.sleep(3)
+    return {"pair": placed, "patch": p["id"], "statuses": [A.entity_state(d, "burner-mining-drill", q).get("status") for q in placed],
+            "spots_tried": len(tried) + 1, "inventory": A.inventory(d, agent)}
+
+
+# Drill spots on a resource: 2x2 centers on the tile grid with >=3 resource tiles under them, nearest first.
+DRILL_SPOTS_LUA = """
+local s=game.surfaces[1] local res={res} local ax,ay={ax},{ay} local out={{}}
+for _,e in pairs(s.find_entities_filtered{{name=res,position={{ax,ay}},radius=14}}) do
+  local cx,cy=math.floor(e.position.x+0.5),math.floor(e.position.y+0.5)
+  local k=cx..','..cy
+  if not out[k] and (cx-ax)^2+(cy-ay)^2>=9 and s.can_place_entity{{name='burner-mining-drill',position={{cx,cy}},force='player'}} then
+    local n=s.count_entities_filtered{{name=res,area={{{{cx-1,cy-1}},{{cx+1,cy+1}}}}}}
+    if n>=3 then out[k]={{x=cx,y=cy,d=(cx-ax)^2+(cy-ay)^2,n=n}} end end end
+local list={{}} for _,v in pairs(out) do list[#list+1]=v end
+table.sort(list,function(a,b) return a.d<b.d end)
+local top={{}} for i=1,math.min(8,#list) do top[i]=list[i] end
+rcon.print(helpers.table_to_json(top))
+"""
+
+
+def structures(d: Driver) -> list:
+    return d.lua(STRUCTURES_LUA) or []
+
+
+def _patch(world: World, resource: str, patch_id: int | None, near: dict) -> dict:
+    patches = world.patches()
+    if patch_id is not None:
+        for p in patches:
+            if p["id"] == patch_id:
+                return p
+        raise A.ActionError(f"no patch id {patch_id}")
+    cands = [p for p in patches if p["name"] == resource]
+    if not cands:
+        raise A.ActionError(f"no known {resource} patch")
+    return min(cands, key=lambda p: A.dist(p["center"], near))
+
+
+def _need(d: Driver, agent: str, items: dict) -> None:
+    inv = A.inventory(d, agent)
+    short = {k: v - inv.get(k, 0) for k, v in items.items() if inv.get(k, 0) < v}
+    if short:
+        raise A.ActionError(f"missing items: {short} (have {inv})")
+
+
+def _near(d: Driver, agent: str, pos: dict) -> None:
+    """Walk next to an entity at pos (walk_to adjusts goals inside entities to their edge)."""
+    if A.dist(A.position(d, agent), pos) > 6:
+        res = A.walk(d, agent, pos, timeout_s=180)
+        if res["status"] != "completed":
+            raise A.ActionError(f"could not reach {pos}: {res}")
+
+
+def gather(d: Driver, agent: str, resource: str, count: int, patch_id: int | None = None) -> dict:
+    """Hand-mine `count` items. resource: iron-ore, copper-ore, coal, stone, or wood (from trees)."""
+    t0 = time.time()
+    if resource in ("wood", "tree"):
+        trees = math.ceil(count / 4)
+        for _ in range(trees):
+            here = A.position(d, agent)
+            tree = d.lua(f"local s=game.surfaces[1] local best,bd=nil,1e9 for _,e in pairs(s.find_entities_filtered{{type='tree',position={{({here['x']}),({here['y']})}},radius=60}}) do "
+                         f"local dd=(e.position.x-({here['x']}))^2+(e.position.y-({here['y']}))^2 if dd<bd then bd=dd best=e end end "
+                         f"rcon.print(helpers.table_to_json(best and best.position or {{}}))")
+            if not tree:
+                raise A.ActionError("no trees within 60 tiles")
+            A.walk(d, agent, tree, timeout_s=60)
+            A.mine(d, agent, "tree", 1)
+        return {"gathered": "wood", "trees": trees, "secs": round(time.time() - t0), "inventory": A.inventory(d, agent)}
+    world = World.load()
+    p = _patch(world, resource, patch_id, A.position(d, agent))
+    target = A.nearest_resource(d, agent, resource, A.position(d, agent), radius=12) \
+        or A.nearest_resource(d, agent, resource, p["center"], radius=80)
+    if not target:
+        raise A.ActionError(f"no {resource} found at patch {p['id']}")
+    A.walk(d, agent, target, timeout_s=240)
+    r = A.mine(d, agent, resource, count)
+    return {"gathered": resource, "patch": p["id"], "mined": r["mined"], "secs": round(time.time() - t0),
+            "inventory": A.inventory(d, agent)}
+
+
+def craft(d: Driver, agent: str, recipe: str, count: int) -> dict:
+    r = A.craft(d, agent, recipe, count)
+    return {"crafted": r["products"], "inventory": A.inventory(d, agent)}
+
+
+def _free_furnace(d: Driver, near: dict) -> dict | None:
+    """Nearest furnace within 40 tiles that no drill feeds and whose input is empty."""
+    sts = structures(d)
+    fed = set()
+    for s in sts:
+        into = s.get("output_into") or ""
+        if into.startswith("stone-furnace@"):
+            x, y = into.split("@")[1].split(",")
+            fed.add((round(float(x), 2), round(float(y), 2)))
+    cands = [s for s in sts if s["name"] == "stone-furnace"
+             and (round(s["position"]["x"], 2), round(s["position"]["y"], 2)) not in fed
+             and not (s.get("input") or {}) and A.dist(s["position"], near) <= 40]
+    return min(cands, key=lambda s: A.dist(s["position"], near)) if cands else None
+
+
+def smelt(d: Driver, agent: str, ore: str, count: int) -> dict:
+    """Smelt `count` ore from the agent's inventory into plates and take them back."""
+    plate = {"iron-ore": "iron-plate", "copper-ore": "copper-plate"}.get(ore)
+    if not plate:
+        raise A.ActionError(f"can't smelt {ore}")
+    if count > 50:
+        raise A.ActionError("smelt at most 50 at a time")
+    fuel = max(1, math.ceil(count * COAL_PER_PLATE))
+    _need(d, agent, {ore: count, "coal": fuel})
+    t0 = time.time()
+    here = A.position(d, agent)
+    f = _free_furnace(d, here)
+    if f:
+        pos = f["position"]
+        _near(d, agent, pos)
+        out = (A.entity_state(d, "stone-furnace", pos).get("output") or {})
+        for item, n in out.items():  # empty leftovers first
+            A.take(d, agent, "stone-furnace", pos, "output", item, n)
+        placed = False
+    else:
+        _need(d, agent, {"stone-furnace": 1})
+        spot = A.free_spot(d, "stone-furnace", {"x": here["x"] + 3, "y": here["y"]})
+        pos = A.place(d, agent, "stone-furnace", spot)["position"]
+        placed = True
+    A.put(d, agent, "stone-furnace", pos, "fuel", "coal", fuel)
+    A.put(d, agent, "stone-furnace", pos, "input", ore, count)
+    deadline = time.time() + count * 3.3 + 30
+    while True:
+        st = A.entity_state(d, "stone-furnace", pos)
+        if (st.get("output") or {}).get(plate, 0) >= count:
+            break
+        if time.time() > deadline:
+            raise A.ActionError(f"smelting stalled: {st}")
+        time.sleep(2)
+    A.take(d, agent, "stone-furnace", pos, "output", plate, count)
+    return {"smelted": {plate: count}, "furnace": pos, "placed_new_furnace": placed, "secs": round(time.time() - t0),
+            "inventory": A.inventory(d, agent)}
+
+
+def build_drill(d: Driver, agent: str, patch_id: int, output: str, fuel: int = 3) -> dict:
+    """Place a burner drill on a patch with a chest or furnace at its output, and fuel it.
+    output='pair' (coal only): two drills facing each other that fuel one another."""
+    out_item = {"chest": None, "furnace": "stone-furnace", "pair": None}.get(output, "missing")
+    if out_item == "missing":
+        raise A.ActionError("output must be 'chest', 'furnace' or 'pair'")
+    if output == "pair":
+        _need(d, agent, {"burner-mining-drill": 2, "coal": 2 * fuel})
+        p = _patch(World.load(), "", patch_id, A.position(d, agent))
+        if p["name"] != "coal":
+            raise A.ActionError(f"a drill pair only works on coal, not {p['name']}")
+        target = A.nearest_resource(d, agent, "coal", p["center"], radius=80)
+        A.walk(d, agent, target, timeout_s=240)
+        return _build_pair(d, agent, p, fuel)
+    inv = A.inventory(d, agent)
+    if output == "chest":
+        out_item = "iron-chest" if inv.get("iron-chest") else "wooden-chest"
+    need = {"burner-mining-drill": 1, out_item: 1, "coal": fuel + (2 if output == "furnace" else 0)}
+    _need(d, agent, need)
+    world = World.load()
+    p = _patch(world, "", patch_id, A.position(d, agent))
+    if output == "furnace" and p["name"] not in ("iron-ore", "copper-ore"):
+        raise A.ActionError(f"a furnace output only makes sense on iron or copper ore, not {p['name']}")
+    t0 = time.time()
+    target = A.nearest_resource(d, agent, p["name"], p["center"], radius=80)
+    A.walk(d, agent, target, timeout_s=240)
+    here = A.position(d, agent)
+    spots = d.lua(DRILL_SPOTS_LUA.format(res=json.dumps(p["name"]), ax=f"({here['x']})", ay=f"({here['y']})")) or []
+    tried = []
+    for spot in spots:
+        pos = {"x": spot["x"], "y": spot["y"]}
+        if A.dist(pos, A.position(d, agent)) < 2.5:
+            continue  # don't build on top of ourselves
+        try:
+            drill = A.place(d, agent, "burner-mining-drill", pos)["position"]
+        except A.ActionError as exc:
+            tried.append([pos, str(exc)[:80]])
+            continue
+        st = A.entity_state(d, "burner-mining-drill", drill)
+        cover = d.lua(COVER_LUA.format(name=json.dumps(out_item), px=f"({st['drop_position']['x']})",
+                                       py=f"({st['drop_position']['y']})"))
+        if cover:
+            try:
+                out_pos = A.clear_and_place(d, agent, out_item, cover, st["drop_position"])["position"]
+                break
+            except A.ActionError as exc:
+                tried.append([pos, str(exc)[:80]])
+        else:
+            tried.append([pos, "no room for output"])
+        A._ok(d.call(agent, "pickup_entity", "burner-mining-drill", drill), "pick drill back up")
+    else:
+        raise A.ActionError(f"no workable drill spot on patch {patch_id}: {tried[:4]}")
+    A.put(d, agent, "burner-mining-drill", drill, "fuel", "coal", fuel)
+    if output == "furnace":
+        A.put(d, agent, out_item, out_pos, "fuel", "coal", 2)
+    time.sleep(3)
+    st = A.entity_state(d, "burner-mining-drill", drill)
+    return {"drill": drill, "patch": p["id"], "resource": p["name"], output: out_pos, "output_item": out_item,
+            "drill_status": st.get("status"), "spots_tried": len(tried) + 1, "secs": round(time.time() - t0),
+            "inventory": A.inventory(d, agent)}
+
+
+def collect(d: Driver, agent: str, position: dict, item: str, count: int | None = None) -> dict:
+    """Take items from the chest or furnace output at position (count None = all)."""
+    s = next((s for s in structures(d) if A.dist(s["position"], position) < 0.6 and s["name"] != "burner-mining-drill"), None)
+    if not s:
+        raise A.ActionError(f"no chest or furnace at {position}")
+    _near(d, agent, s["position"])
+    inv_name = "chest" if s["name"].endswith("chest") else "output"
+    st = A.entity_state(d, s["name"], s["position"])
+    have = ((st.get("chest") if inv_name == "chest" else st.get("output")) or {}).get(item, 0)
+    n = have if count is None else min(count, have)
+    if n <= 0:
+        raise A.ActionError(f"no {item} in {s['name']} at {s['position']}")
+    A.take(d, agent, s["name"], s["position"], inv_name, item, n)
+    return {"collected": {item: n}, "from": s["name"], "at": s["position"], "inventory": A.inventory(d, agent)}
+
+
+def refuel(d: Driver, agent: str, position: dict, coal: int) -> dict:
+    s = next((s for s in structures(d) if A.dist(s["position"], position) < 0.6
+              and s["name"] in ("burner-mining-drill", "stone-furnace")), None)
+    if not s:
+        raise A.ActionError(f"no drill or furnace at {position}")
+    _need(d, agent, {"coal": coal})
+    _near(d, agent, s["position"])
+    A.put(d, agent, s["name"], s["position"], "fuel", "coal", coal)
+    return {"refuelled": s["name"], "at": s["position"], "fuel_now": A.entity_state(d, s["name"], s["position"]).get("fuel"),
+            "inventory": A.inventory(d, agent)}
