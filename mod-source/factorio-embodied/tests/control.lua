@@ -132,6 +132,10 @@ script.on_event(defines.events.on_tick,function(e)
         storage.failures=failures
     elseif e.tick==1000 then
         failures=storage.failures
+        check('agent crafting counts in production statistics',function()
+            local n=game.forces.player.get_item_production_statistics(game.surfaces[1]).get_input_count('iron-gear-wheel')
+            assert(n>=2,'gears counted: '..n)
+        end)
         check('mining and crafting finish',function()
             local state=call('inspect_state')
             local inv=state.character.get_main_inventory()

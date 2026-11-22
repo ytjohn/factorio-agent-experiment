@@ -76,6 +76,9 @@ Building and production (measured in this world):
 - Use `deposit` + `collect` to move items between agents through a chest.
 - Fuel upkeep is constant: burner drills burn ~1 coal per 27 s. Run `upkeep` with one agent regularly (every
   few minutes, or whenever world_summary shows no_fuel) instead of many single refuels.
+- Power and research: a steam plant by the spawn lake (pump (49.5,13.5), boiler, engine) feeds a pole line to two
+  labs near (-23,8). The boiler burns coal (upkeep refuels it). Research: craft science packs, load_labs, research.
+  Agents' crafting counts for trigger research, like a player's.
 - Use `goto` to move an agent somewhere; `explore` is for discovering new map, not travel.
 - Keep every agent useful: wait_for_reports lists idle_agents; give each idle agent work that helps the
   mission (gathering coal or stone, refuelling, crafting parts) unless there is genuinely nothing to do.
@@ -134,6 +137,10 @@ TOOLS = [
                     "inserters out of coal.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["plan_id"],
                       "properties": {"plan_id": {"type": "string"}}}},
+    {"name": "research",
+     "description": "Queue a technology for research in the labs (they need power and science packs: load_labs).",
+     "input_schema": {"type": "object", "additionalProperties": False, "required": ["technology"],
+                      "properties": {"technology": {"type": "string"}}}},
     {"name": "finish", "description": "End the expedition with a short summary.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["summary"],
                       "properties": {"summary": {"type": "string"}}}},
@@ -180,6 +187,8 @@ TOOLS += [
     _action_tool("upkeep", "One maintenance round: refuel every drill, furnace and burner inserter that is low on coal, "
                            "fetching coal from the coal chest as needed. Prefer this over many single refuels.",
                  {"min_coal": {"type": "integer", "description": "Refuel entities below this (default 4)"}}, ["min_coal"]),
+    _action_tool("load_labs", "Split this agent's science packs between all labs.",
+                 {"pack": {"type": "string", "description": "e.g. automation-science-pack"}}, ["pack"]),
     _action_tool("collect", "Take items from the chest or furnace output at a position (count null = all).",
                  {"position": POS, "item": {"type": "string"}, "count": {"type": ["integer", "null"]}},
                  ["position", "item", "count"]),
@@ -435,7 +444,7 @@ def main() -> None:
                     except Exception as exc:
                         out = {"error": str(exc)[:300]}
                 elif name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel",
-                                "build_plan", "load_plan", "deposit", "upkeep"):
+                                "build_plan", "load_plan", "deposit", "upkeep", "load_labs"):
                     ag = args["agent"]
                     params = {k: v for k, v in args.items() if k not in ("agent", "note")}
                     fn = {
@@ -451,10 +460,13 @@ def main() -> None:
                         "load_plan": lambda: PL.load_plan(d, ag, params["plan_id"], ore_per_side=int(params["ore_per_side"])),
                         "deposit": lambda: B.deposit(d, ag, params["position"], params["item"], int(params["count"])),
                         "upkeep": lambda: B.upkeep(d, ag, int(params.get("min_coal") or 4)),
+                        "load_labs": lambda: B.load_labs(d, ag, params["pack"]),
                     }[name]
                     out = fleet.start(name, ag, params, args["note"], fn, a.max_explores)
                 elif name == "wait_for_reports":
                     out = fleet.wait_for_reports(args["timeout_s"])
+                elif name == "research":
+                    out = d.call(fleet.agents[0], "enqueue_research", args["technology"]).get("result")
                 elif name == "recipe":
                     out = B.recipe(d, args["name"])
                 elif name == "finish":

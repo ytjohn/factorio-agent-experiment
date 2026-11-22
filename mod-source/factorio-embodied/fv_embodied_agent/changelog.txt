@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.9
+Date: 2026-11-21
+  Bugfixes:
+    - Agent hand-crafting now counts in force production statistics, and craft-item trigger technologies (e.g. automation-science-pack from crafting a lab) complete when their prerequisites are researched, as they do for players.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.8
 Date: 2026-11-21
   Features:

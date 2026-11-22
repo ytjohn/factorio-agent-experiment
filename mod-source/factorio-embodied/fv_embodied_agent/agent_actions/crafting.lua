@@ -10,6 +10,33 @@ local valid_recipe_categories = {
     ["smelting"] = true,
 }
 
+
+--- Agents' hand-crafting doesn't reach force production statistics (the engine only counts
+--- real players' crafts), so research triggers like "craft a lab" never fire for agents.
+--- Record the products and complete craft-item trigger technologies the way the engine
+--- does for players: prerequisites researched and the force has crafted enough.
+local function record_agent_crafts(character, items)
+    if not (character and character.valid) or not next(items) then return end
+    local force, surface = character.force, character.surface
+    local stats = force.get_item_production_statistics(surface)
+    for name, count in pairs(items) do
+        stats.on_flow(name, count)
+    end
+    for _, tech in pairs(force.technologies) do
+        local tr = (not tech.researched) and tech.enabled and tech.prototype.research_trigger
+        if tr and tr.type == "craft-item" and tr.item and items[tr.item.name] then
+            local ready = true
+            for _, pre in pairs(tech.prerequisites) do
+                if not pre.researched then ready = false end
+            end
+            if ready and stats.get_input_count(tr.item.name) >= (tr.count or 1) then
+                tech.researched = true
+                game.print({ "", "[Agent] Research completed by crafting: ", tech.localised_name })
+            end
+        end
+    end
+end
+
 function CraftingActions.get_recipes(self, category)
     if category and not valid_recipe_categories[category] then
         local categories = {}
@@ -317,6 +344,8 @@ CraftingActions.process_crafting = function(self)
                 actual_products[item_name] = delta
             end
         end
+
+        record_agent_crafts(self.character, actual_products)
 
         -- Estimate count_crafted from product deltas
         local count_crafted = 0

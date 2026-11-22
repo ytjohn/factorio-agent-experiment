@@ -406,7 +406,7 @@ def deposit(d: Driver, agent: str, position: dict, item: str, count: int) -> dic
 
 LOW_FUEL_LUA = """
 local s=game.surfaces[1] local out={}
-for _,e in pairs(s.find_entities_filtered{force='player',name={'burner-mining-drill','stone-furnace','burner-inserter'}}) do
+for _,e in pairs(s.find_entities_filtered{force='player',name={'burner-mining-drill','stone-furnace','burner-inserter','boiler'}}) do
   local inv=e.get_fuel_inventory() if inv then local n=inv.get_item_count('coal')
     if n < (e.name=='burner-inserter' and 2 or %d) then out[#out+1]={name=e.name,position=e.position,coal=n} end end end
 rcon.print(helpers.table_to_json(out))
@@ -477,3 +477,21 @@ def upkeep(d: Driver, agent: str, min_coal: int = 4, fill_to: int = 10, coal_sou
             skipped.append(f"{e['name']}@{e['position']}: {str(exc)[:60]}")
     return {"refuelled": len(done), "needed_coal": total_need, "coal_fetched": fetched, "details": done[:12],
             "skipped": skipped[:6], "inventory": A.inventory(d, agent)}
+
+
+def load_labs(d: Driver, agent: str, pack: str = "automation-science-pack") -> dict:
+    """Split the agent's science packs between all labs."""
+    labs = d.lua("local o={} for _,e in pairs(game.surfaces[1].find_entities_filtered{name='lab',force='player'}) do o[#o+1]=e.position end rcon.print(helpers.table_to_json(o))") or []
+    have = A.inventory(d, agent).get(pack, 0)
+    if not labs or not have:
+        raise A.ActionError(f"labs={len(labs)}, {pack} in inventory={have}")
+    per = max(1, have // len(labs))
+    loaded = 0
+    for lp in labs:
+        n = min(per, A.inventory(d, agent).get(pack, 0))
+        if n <= 0:
+            break
+        _near(d, agent, lp)
+        A.put(d, agent, "lab", lp, "lab", pack, n)
+        loaded += n
+    return {"loaded": loaded, "labs": len(labs), "inventory": A.inventory(d, agent)}

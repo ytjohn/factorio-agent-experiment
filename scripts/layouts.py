@@ -13,6 +13,7 @@ Inserter direction = the side it picks up from.
 """
 
 import json
+import math
 from dataclasses import dataclass
 
 from belts import E, N, S, W
@@ -163,3 +164,69 @@ def drills_along(d, belt: list[Item], ore: str, max_drills: int, fuel: int = 10)
         if len(out) >= max_drills:
             break
     return out
+
+
+# ---------------------------------------------------------------------------
+# Steam power (E13): offshore pump -> boiler -> steam engine, solved from fluidbox geometry.
+# Prototype connections for direction north (verified from prototypes 2026-11-21):
+#   offshore-pump 1x1: output at (0,0) pointing south
+#   boiler 3x2: water at (-1,0.5) west and (1,0.5) east; steam at (0,-0.5) north
+#   steam-engine 3x5: steam at (0,2) south and (0,-2) north
+
+UNIT = {N: (0, -1), E: (1, 0), S: (0, 1), W: (-1, 0)}
+
+
+def _rot(off, d):
+    x, y = off
+    return {N: (x, y), E: (-y, x), S: (-x, -y), W: (y, -x)}[d]
+
+
+def steam_chain(pump: dict, pump_dir: int, boiler_side: str = "west") -> list[Item]:
+    """Boiler and engine positions/directions that connect to an offshore pump at `pump` facing `pump_dir`."""
+    out_dir = (8 + pump_dir) % 16
+    ux, uy = UNIT[out_dir]
+    target = (pump["x"] + ux, pump["y"] + uy)          # tile the pump feeds
+    if boiler_side == "west":                            # boiler's west water port faces the pump
+        db = (pump_dir + 4) % 16
+        off = _rot((-1, 0.5), db)
+    else:
+        db = (pump_dir + 12) % 16
+        off = _rot((1, 0.5), db)
+    boiler = {"x": target[0] - off[0], "y": target[1] - off[1]}
+    so = _rot((0, -0.5), db)
+    steam_tile = (boiler["x"] + so[0], boiler["y"] + so[1])
+    sx, sy = UNIT[db]
+    engine_port = (steam_tile[0] + sx, steam_tile[1] + sy)
+    eo = _rot((0, 2), db)
+    engine = {"x": engine_port[0] - eo[0], "y": engine_port[1] - eo[1]}
+    # pole beside the engine's far end
+    po = _rot((2, -2), db)
+    pole = {"x": engine["x"] + po[0], "y": engine["y"] + po[1]}
+    pole = {"x": math.floor(pole["x"]) + 0.5, "y": math.floor(pole["y"]) + 0.5}
+    return [Item("offshore-pump", pump, pump_dir, "pump"),
+            Item("boiler", boiler, db, "boiler", fuel=20),
+            Item("steam-engine", engine, db, "engine"),
+            Item("small-electric-pole", pole, None, "pole")]
+
+
+PUMP_SPOTS_LUA = """
+local s=game.surfaces[1] local out={{}}
+for x={x0},{x1} do for y={y0},{y1} do for _,dir in pairs({{0,4,8,12}}) do
+  local p={{x=x+0.5,y=y+0.5}}
+  if s.can_place_entity{{name='offshore-pump',position=p,direction=dir,force='player',build_check_type=defines.build_check_type.manual}} then
+    out[#out+1]={{x=p.x,y=p.y,dir=dir}} end end end end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def find_steam_site(d, near: dict, x0: int, y0: int, x1: int, y1: int) -> dict | None:
+    """Nearest pump spot (to `near`) whose whole chain can be placed off ore."""
+    spots = d.lua(PUMP_SPOTS_LUA.format(x0=x0, y0=y0, x1=x1, y1=y1)) or []
+    spots.sort(key=lambda p: math.hypot(p["x"] - near["x"], p["y"] - near["y"]))
+    for sp in spots[:200]:
+        for side in ("west", "east"):
+            chain = steam_chain({"x": sp["x"], "y": sp["y"]}, sp["dir"], side)
+            if not dry_run(d, chain[1:]):
+                return {"pump": {"x": sp["x"], "y": sp["y"]}, "pump_dir": sp["dir"], "boiler_side": side,
+                        "items": chain, "candidates": len(spots)}
+    return None

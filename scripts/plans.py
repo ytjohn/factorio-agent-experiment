@@ -80,6 +80,17 @@ def plan_layout(d: Driver, ghost_agent: str, layout: str, origin: dict, n: int, 
                     f"inserters burn ~1 coal per 15-20 plates; keep them fuelled."}
 
 
+def _normalise_directions(d: Driver, payload: list[dict]) -> None:
+    """Symmetric entities (e.g. steam engines) store a normalised direction; build to what the ghost says."""
+    q = [{"pos": it["pos"]} for it in payload]
+    dirs = d.lua("local out={} for _,it in pairs(helpers.json_to_table([==[" + json.dumps(q) + "]==])) do "
+                 "local g=game.surfaces[1].find_entities_filtered{name='entity-ghost',position=it.pos,radius=0.3}[1] "
+                 "out[#out+1]=g and g.direction or -1 end rcon.print(helpers.table_to_json(out))") or []
+    for it, gd in zip(payload, dirs):
+        if gd is not None and gd >= 0 and it["direction"] is not None:
+            it["direction"] = gd
+
+
 def register_plan(d: Driver, ghost_agent: str, name: str, items: list, extra: dict | None = None) -> dict:
     """Ghost an arbitrary item list (layouts.Item) as a plan."""
     payload = [{"name": it.name, "pos": it.pos, "direction": it.direction, "role": it.role, "fuel": it.fuel}
@@ -89,7 +100,9 @@ def register_plan(d: Driver, ghost_agent: str, name: str, items: list, extra: di
     if blocked:
         raise A.ActionError(f"{len(blocked)} positions blocked, e.g. {[payload[i - 1]['role'] + str(payload[i - 1]['pos']) for i in blocked[:3]]}")
     for it in payload:
-        A._ok(d.call(ghost_agent, "place_entity", it["name"], it["pos"], it["direction"], True), f"ghost {it['role']}")
+        r = A._ok(d.call(ghost_agent, "place_entity", it["name"], it["pos"], it["direction"], True), f"ghost {it['role']}")
+        it["pos"] = r.get("position") or it["pos"]
+    _normalise_directions(d, payload)
     plans = _load()
     pid = f"{name}-{len(plans) + 1}"
     plans[pid] = {"id": pid, "layout": name, "n": 0, "ore": (extra or {}).get("ore", "iron-ore"),

@@ -473,9 +473,55 @@ from agent-made materials". **Built and running: 58 turns, 52 actions, $0.80.**
   burned). Automate: more coal drills (pairs + chest), ore from drills onto
   the feed belts instead of hand-loaded hoppers, then power (E13).
 
-**E13 Power** — `queued`. Offshore pump → boiler → steam engine → poles near
-the spawn lake; network status; electric inserters; a powered lab
-(automation-science-pack triggers on crafting a lab).
+Unattended round 2 (2026-11-21, "proceed through E13"):
+- **Coal**: agent_1 built 3 more coal drills with chests from agent-made parts
+  (scripted). `upkeep` now refuels coal drills first, draws from coal chests
+  and the self-feeding pair's fuel banks (keeps 10), never plan hoppers, and
+  covers boilers. Rounds of 16 entities / 142 coal are routine.
+- **Belt-fed column** (`scripts/e12_ore_line.py`, render `renders/base.png`):
+  route search found crash-site wreckage blocking every lane (manual build
+  checks treat wrecks as obstacles); agent_2 mined 8 wrecks (1 plate). Route
+  x −30.5 → y 2.5 → x −39.5: 43 belts, 6 burner drills facing the belt on
+  the iron patch, 2 burner inserters lifting ore into the two ore hoppers. All
+  agent-made, ghosts first, built by two agents in parallel. **129 plates in
+  3 min** at the collector with no hand-fed ore. Limit now: the single burner
+  collector inserter (~0.7/s).
+- Mod **0.1.8**: `lab`/`lab_input` inventory name; agents trapped by entities:
+  building moves overlapped agent characters to a free spot (engine's
+  move_stuck_players only covers players); walk_to frees an overlapping
+  character, and when merely wedged in a gap (pathfinder can't start) starts
+  the path from the nearest free spot. 31/31 base + Space Age. (Live case:
+  agent_3 wedged 0.09/0.12 tiles between a furnace and a drill the lead built.)
+- Mod **0.1.9**: agent hand-crafting didn't reach force production statistics
+  (0 gears, 0 labs counted; only furnace output), so craft-item trigger
+  research could never fire for agents. Crafts are now recorded and
+  craft-item triggers complete when prerequisites are done, as for players.
+  32/32. Live: crafting a lab completed automation-science-pack.
+
+**E13 Power** — `done` 2026-11-21 (`scripts/e13_power.py`, `e13_resume.py`,
+render `renders/e13-power.png`).
+- Fluid geometry read from prototypes (pump 1×1 output behind; boiler 3×2
+  water at both short ends, steam out front; engine 3×5 steam at both ends);
+  `layouts.steam_chain` solves boiler/engine positions from a pump spot by
+  rotating the port offsets; `find_steam_site` brute-forces valid offshore
+  pump spots (engine check) — the mod's `get_placement_cues` returned none.
+  Site: pump (49.5, 13.5) facing east on the spawn lake, boiler (47.5, 14),
+  engine (47.5, 17.5).
+- Build issues fixed on the way: pole spots must be tile centres (the mod
+  snapped them and exact placement rejected it); a symmetric steam engine's
+  ghost stores direction 0 for 8, so plans now read back ghost directions;
+  leftover snapped ghosts needed a wider cleanup radius; a `.format` Lua
+  template called raw turned a filter into a nested table and listed every
+  entity on the map.
+- Result: pump working, boiler full_output, engine running, 10-pole line over
+  ~70 tiles, **two powered labs**; agents crafted 20 red science, loaded the
+  labs and **researched automation in ~60 s** (0.3 → 0.6 → 0.9 → done).
+- Lead tools added: `research`, `load_labs`, `upkeep` (22 tools).
+- Open: iron furnaces fill to 100 plates and their drills stop
+  (`waiting_for_space`) — collect or add output inserters/chests; collector
+  inserter throughput; electric inserters now possible (power is on);
+  `logistics` (splitters, undergrounds) next; coal stays tight.
+
 
 ### Parked
 
@@ -498,6 +544,7 @@ notification contract (see handoff risks).
 - 2026-11-21: E10 first LLM lead run (Opus 5.5, $0.09, 3 patches).
 - 2026-11-21: Walking recovery fix; E11 first agent-built drills, all transfer types; mod 0.1.6.
 - 2026-11-21: E11 lead build tools, drill pair, drill on every near patch ($0.39 run); render_map.py.
+- 2026-11-21 (unattended 2): coal drills, belt-fed column, mods 0.1.8/0.1.9, E13 power + automation researched.
 - 2026-11-21 (unattended): E12 checks, mod 0.1.7 (ghost revive, stall nudging), smelting column template + ghost plans, column built by the lead from agent-made parts ($0.80), upkeep behavior.
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in

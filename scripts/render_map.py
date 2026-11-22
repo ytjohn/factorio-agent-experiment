@@ -64,6 +64,18 @@ rcon.print(helpers.table_to_json({{res=res,trees=trees}}))
 """
 
 
+POWER_ENTS_LUA = """
+local out={{}} local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
+for _,e in pairs(game.surfaces[1].find_entities_filtered{{area={{{{{x0},{y0}}},{{{x1},{y1}}}}},name={{'offshore-pump','boiler','steam-engine','lab','small-electric-pole'}}}}) do
+  local b=e.bounding_box local wires={{}}
+  if e.name=='small-electric-pole' then
+    local ok,conns=pcall(function() return e.get_wire_connector(defines.wire_connector_id.pole_copper,false).connections end)
+    if ok and conns then for _,c in pairs(conns) do wires[#wires+1]=c.target.owner.position end end end
+  out[#out+1]={{name=e.name,x=e.position.x,y=e.position.y,w=b.right_bottom.x-b.left_top.x,h=b.right_bottom.y-b.left_top.y,
+    status=e.status and names[e.status] or nil, wires=wires}} end
+rcon.print(helpers.table_to_json(out))
+"""
+
 LOGISTICS_LUA = """
 local out={{}}
 for _,e in pairs(game.surfaces[1].find_entities_filtered{{area={{{{{x0},{y0}}},{{{x1},{y1}}}}},type={{'transport-belt','inserter','entity-ghost'}}}}) do
@@ -201,6 +213,27 @@ def render(d: Driver, x0: int, y0: int, x1: int, y1: int, step: int, scale: int,
             else:  # inserter: arm points from pickup side to drop side
                 draw.ellipse([x - h * 0.45, y - h * 0.45, x + h * 0.45, y + h * 0.45], fill=(230, 180, 40))
                 draw.line([x + dx * h, y + dy * h, x - dx * h, y - dy * h], fill=(255, 230, 120), width=2)
+
+    # Power entities: pump, boiler, engine, labs (boxes), poles (dots + copper wires)
+    if cell_px >= 3:
+        pw = d.lua(POWER_ENTS_LUA.format(x0=x0, y0=y0, x1=x1, y1=y1)) or []
+        for e in pw:
+            if e["name"] != "small-electric-pole":
+                continue
+            x, y = to_px(e["x"], e["y"])
+            for w in e["wires"]:
+                wx, wy = to_px(w["x"], w["y"])
+                draw.line([x, y, wx, wy], fill=(200, 120, 60, 200), width=1)
+        col = {"offshore-pump": (70, 150, 230), "boiler": (150, 150, 150), "steam-engine": (120, 120, 130), "lab": (90, 200, 230)}
+        for e in pw:
+            x, y = to_px(e["x"], e["y"])
+            if e["name"] == "small-electric-pole":
+                r = max(2, cell_px / step * 0.25)
+                draw.ellipse([x - r, y - r, x + r, y + r], fill=(160, 100, 50), outline=(0, 0, 0))
+                continue
+            hw, hh = e["w"] / 2 / step * cell_px, e["h"] / 2 / step * cell_px
+            outline = STATUS_COLORS.get(e.get("status"), (230, 230, 230))
+            draw.rectangle([x - hw, y - hh, x + hw, y + hh], fill=col[e["name"]], outline=outline, width=2)
 
     # Agents
     for a in d.call("agent", "list_agents", log=False)["result"]:
