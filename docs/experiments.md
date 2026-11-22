@@ -672,6 +672,19 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   compaction) per block, and a "verify by status" rule: a fix is done when the stall report
   says so.
 - Replay recorder (docs/viewer.md) on from the gateway start after session 5.
+- Session 6 (45 min; fresh lead sessions with a fac_reports handoff, each lead keeps a body,
+  "fixed means the status says so"; lead-a $0.44 / 131 calls, lead-b $0.28 / 100, reviewer
+  $0.38 / 13; total $1.10 vs $2.29): **recovery**. Iron 45.6/min at the end (51.9 at the last
+  review), copper 34.5/min (met), carrying down to one job. lead-b automated the west copper row
+  (belt + inserters draining the backed-up furnaces) and checked it by status. Still open: 11 of
+  12 electric iron drills on `waiting_for_space` (the belt end at (52.5,-84.5), now 3 sessions),
+  the furnace row split 8 full / 8 starved, red science 0 at the end (labs missing packs).
+  Context per call now starts at ~12k and grows to 100–134k by the end of a session.
+- The user's read of the builds: agents struggle to connect machines (belts, inserters,
+  assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
+  chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report
+  "placed N". Plan: a connection check after every build job, then a template library
+  (named, tested layouts with marked input/output points).
 
 ### Parked
 
