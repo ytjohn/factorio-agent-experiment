@@ -376,3 +376,14 @@ def technology(d: Driver) -> dict:
 
 def recipe(d: Driver, name: str) -> dict:
     return d.lua(RECIPE_LUA.format(name=json.dumps(name)))
+
+
+def deposit(d: Driver, agent: str, position: dict, item: str, count: int) -> dict:
+    """Put items from the agent's inventory into the chest at position (a handoff point for other agents)."""
+    s = next((s for s in structures(d) if A.dist(s["position"], position) < 0.6 and s["name"].endswith("chest")), None)
+    if not s:
+        raise A.ActionError(f"no chest at {position}")
+    _need(d, agent, {item: count})
+    _near(d, agent, s["position"])
+    A.put(d, agent, s["name"], s["position"], "chest", item, count)
+    return {"deposited": {item: count}, "into": s["name"], "at": s["position"], "inventory": A.inventory(d, agent)}

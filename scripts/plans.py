@@ -1,0 +1,175 @@
+"""Layout plans as ghosts: plan once, any agent fills, status from the world (E12 F/G).
+
+Plans persist in state/plans.json. Ghosts in the world are the shared to-do list:
+several agents can run build_plan on the same plan; each fills the ghosts it has
+items for, nearest first, and skips ghosts that are already built.
+"""
+
+import json
+import math
+import time
+from pathlib import Path
+
+import actions as A
+import belts as Bt
+import layouts as L
+from driver import ROOT, Driver
+
+PLANS = ROOT / "state" / "plans.json"
+LAYOUTS = {"smelting_column": L.smelting_column}
+START_COAL_PER_FURNACE = 6  # input inserter tops a furnace up to 5 and keeps 1 itself
+
+
+def _load() -> dict:
+    return json.loads(PLANS.read_text()) if PLANS.exists() else {}
+
+
+def _save(plans: dict) -> None:
+    PLANS.parent.mkdir(exist_ok=True)
+    PLANS.write_text(json.dumps(plans, indent=1))
+
+
+def _items(plan: dict) -> list[dict]:
+    return plan["items"]
+
+
+def _build(layout: str, origin: dict, n: int, flow: int, ore: str) -> dict:
+    col = LAYOUTS[layout](origin, n, flow, ore)
+    items = [{"name": it.name, "pos": it.pos, "direction": it.direction, "role": it.role, "fuel": it.fuel}
+             for it in col["items"]]
+    return {"col": col, "items": items}
+
+
+def find_site(d: Driver, layout: str, n: int, near: dict, flow: int = Bt.N, ore: str = "iron-ore",
+              max_radius: int = 60) -> dict:
+    """Nearest origin (spiralling out from `near`) where the whole layout can be placed off ore."""
+    tried = 0
+    for r in range(0, max_radius + 1, 4):
+        ring = [(dx, dy) for dx in range(-r, r + 1, 4) for dy in range(-r, r + 1, 4) if max(abs(dx), abs(dy)) == r]
+        for dx, dy in sorted(ring, key=lambda p: math.hypot(*p)):
+            origin = {"x": math.floor(near["x"]) + dx, "y": math.floor(near["y"]) + dy}
+            col = LAYOUTS[layout](origin, n, flow, ore)
+            tried += 1
+            if not L.dry_run(d, col["items"]):
+                xs = [it.pos["x"] for it in col["items"]]
+                ys = [it.pos["y"] for it in col["items"]]
+                return {"origin": origin, "flow": flow, "bbox": [[min(xs), min(ys)], [max(xs), max(ys)]],
+                        "distance_from_near": round(math.hypot(dx, dy)), "candidates_checked": tried}
+    raise A.ActionError(f"no site for {layout} n={n} within {max_radius} of {near}")
+
+
+def plan_layout(d: Driver, ghost_agent: str, layout: str, origin: dict, n: int, flow: int = Bt.N,
+                ore: str = "iron-ore") -> dict:
+    """Dry-run, place every entity as a ghost, and record the plan."""
+    b = _build(layout, origin, n, flow, ore)
+    bad = L.dry_run(d, b["col"]["items"])
+    if bad:
+        raise A.ActionError(f"layout doesn't fit at {origin}: {len(bad)} blocked positions (use find_site)")
+    for it in b["items"]:
+        A._ok(d.call(ghost_agent, "place_entity", it["name"], it["pos"], it["direction"], True), f"ghost {it['role']}")
+    plans = _load()
+    pid = f"{layout}-{len(plans) + 1}"
+    furnaces = sum(1 for it in b["items"] if it["name"] == "stone-furnace")
+    plans[pid] = {"id": pid, "layout": layout, "origin": origin, "n": n, "flow": flow, "ore": ore,
+                  "items": b["items"], "created_tick": d.tick()}
+    _save(plans)
+    start_coal = sum(it["fuel"] for it in b["items"]) + START_COAL_PER_FURNACE * furnaces
+    return {"plan_id": pid, "ghosts": len(b["items"]), "bill_of_materials": b["col"]["bom"],
+            "start_coal": start_coal, "plate_rate_per_s": b["col"]["plate_rate_per_s"],
+            "note": f"Hoppers: per side {START_COAL_PER_FURNACE * n}+ coal and ore. Output and collector "
+                    f"inserters burn ~1 coal per 15-20 plates; keep them fuelled."}
+
+
+def plan_status(d: Driver, plan_id: str) -> dict:
+    plan = _load().get(plan_id)
+    if not plan:
+        raise A.ActionError(f"no plan {plan_id}")
+    payload = [{"name": it["name"], "pos": it["pos"], "role": it["role"]} for it in plan["items"]]
+    st = d.lua(STATUS_LUA.format(items=json.dumps(payload)))
+    return {"plan_id": plan_id, **st}
+
+
+STATUS_LUA = """
+local s=game.surfaces[1] local missing={{}} local built=0 local fstat={{}} local hoppers={{}} local collector={{}} local inserter_fuel={{low=0,total=0}}
+local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
+local function contents(inv) local o={{}} if inv then for _,it in pairs(inv.get_contents()) do o[it.name]=(o[it.name] or 0)+it.count end end return o end
+for _,it in pairs(helpers.json_to_table([==[{items}]==])) do
+  local e=s.find_entities_filtered{{name=it.name,position=it.pos,radius=0.3}}[1]
+  if not e then missing[it.name]=(missing[it.name] or 0)+1 else built=built+1
+    if it.name=='stone-furnace' then local k=names[e.status] or '?' fstat[k]=(fstat[k] or 0)+1 end
+    if it.name=='wooden-chest' then local c=contents(e.get_inventory(defines.inventory.chest))
+      if it.role=='collector-chest' then collector=c else hoppers[it.role]=c end end
+    if it.name=='burner-inserter' then inserter_fuel.total=inserter_fuel.total+1
+      local f=contents(e.get_fuel_inventory()) if (f.coal or 0)==0 then inserter_fuel.low=inserter_fuel.low+1 end end end end
+rcon.print(helpers.table_to_json({{built=built, missing=missing, furnaces=fstat, hoppers=hoppers, collector=collector,
+  inserters_without_coal=inserter_fuel.low, inserters=inserter_fuel.total}}))
+"""
+
+
+def build_plan(d: Driver, agent: str, plan_id: str) -> dict:
+    """Fill the plan's ghosts the agent has items for, nearest first; skip ones already built."""
+    plan = _load().get(plan_id)
+    if not plan:
+        raise A.ActionError(f"no plan {plan_id}")
+    built, skipped, errors = 0, 0, []
+    todo = list(plan["items"])
+    while todo:
+        inv = A.inventory(d, agent)
+        here = A.position(d, agent)
+        todo = [it for it in todo if inv.get(it["name"], 0) > 0]
+        if not todo:
+            break
+        todo.sort(key=lambda it: A.dist(here, it["pos"]))
+        it = todo.pop(0)
+        ghost = d.lua(f"rcon.print(game.surfaces[1].count_entities_filtered{{name='entity-ghost',ghost_name={json.dumps(it['name'])},"
+                      f"position={{({it['pos']['x']}),({it['pos']['y']})}},radius=0.3}})")
+        if not ghost:
+            skipped += 1
+            continue
+        try:
+            Bt.place_one(d, agent, it["name"], it["pos"], it["direction"], [])
+            built += 1
+        except Exception as exc:
+            errors.append(f"{it['role']}@{it['pos']}: {str(exc)[:80]}")
+            if len(errors) > 5:
+                break
+    st = plan_status(d, plan_id)
+    return {"plan_id": plan_id, "built_now": built, "already_built_skipped": skipped, "errors": errors[:5],
+            "still_missing": st["missing"], "inventory": A.inventory(d, agent)}
+
+
+def load_plan(d: Driver, agent: str, plan_id: str, coal_per_side: int | None = None, ore_per_side: int = 0) -> dict:
+    """Fuel unfuelled inserters (1 coal input, 10 coal output/collector) and stock hoppers from the agent's inventory."""
+    plan = _load().get(plan_id)
+    if not plan:
+        raise A.ActionError(f"no plan {plan_id}")
+    coal_per_side = coal_per_side if coal_per_side is not None else START_COAL_PER_FURNACE * plan["n"]
+    done = {"inserters_fuelled": 0, "coal_hoppers": 0, "ore_hoppers": 0}
+    for it in sorted(plan["items"], key=lambda it: (it["pos"]["y"], it["pos"]["x"])):
+        inv = A.inventory(d, agent)
+        want = 0
+        if it["name"] == "burner-inserter":
+            fuel = (Bt.inserter_state(d, it["pos"]).get("fuel") or {}).get("coal", 0)
+            want = max(0, it["fuel"] - fuel)
+            want = min(want, inv.get("coal", 0))
+            if want:
+                _go(d, agent, it["pos"])
+                A.put(d, agent, "burner-inserter", it["pos"], "fuel", "coal", want)
+                done["inserters_fuelled"] += 1
+        elif it["role"].endswith("coal-hopper") and inv.get("coal", 0) > 0 and coal_per_side:
+            n = min(coal_per_side, inv["coal"])
+            _go(d, agent, it["pos"])
+            A.put(d, agent, "wooden-chest", it["pos"], "chest", "coal", n)
+            done["coal_hoppers"] += 1
+        elif it["role"].endswith("ore-hopper") and ore_per_side and inv.get(plan["ore"], 0) > 0:
+            n = min(ore_per_side, inv[plan["ore"]])
+            _go(d, agent, it["pos"])
+            A.put(d, agent, "wooden-chest", it["pos"], "chest", plan["ore"], n)
+            done["ore_hoppers"] += 1
+    return {"plan_id": plan_id, **done, "status": plan_status(d, plan_id), "inventory": A.inventory(d, agent)}
+
+
+def _go(d: Driver, agent: str, pos: dict) -> None:
+    if A.dist(A.position(d, agent), pos) > 7:
+        spot = A.free_spot(d, "character", {"x": pos["x"], "y": pos["y"] + 1.5}, 4) or pos
+        A.walk(d, agent, spot, 90)

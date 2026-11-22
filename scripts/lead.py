@@ -21,6 +21,7 @@ import anthropic
 from driver import Driver
 import actions as A
 import behaviors as B
+import plans as PL
 from explore_leg import explore_leg
 from explorers import SharedWorld
 
@@ -65,6 +66,14 @@ Building and production (measured in this world):
   lab triggers automation-science-pack). world_summary shows researched technology, what comes next and how;
   wait_for_reports announces research_completed with the recipes it unlocked. Use `recipe` to look up anything
   not listed above before planning to make it.
+- Layouts: find_site -> plan_layout (ghosts appear in game) -> agents craft the bill of materials -> build_plan
+  (several agents in parallel) -> load_plan -> plan_status. A smelting_column with n furnaces per side needs
+  2n stone furnaces, 4n+5 burner inserters, 4n+10 belts (2n+6 per feed side + 2n output) and 5 wooden chests,
+  i.e. roughly (8n+18) gears and plates' worth of iron, 10n stone and 10 wood, plus ~6 coal per furnace and
+  10 per output/hopper inserter to start. Hoppers are fed by agents (load_plan, deposit). Output inserters
+  and ore-hopper inserters can't refuel themselves: watch inserters_without_coal in plan_status.
+  Use recipe() for exact costs (transport-belt and burner-inserter each = 1 plate + 1 gear).
+- Use `deposit` + `collect` to move items between agents through a chest.
 - Use `goto` to move an agent somewhere; `explore` is for discovering new map, not travel.
 - Keep every agent useful: wait_for_reports lists idle_agents; give each idle agent work that helps the
   mission (gathering coal or stone, refuelling, crafting parts) unless there is genuinely nothing to do.
@@ -104,6 +113,31 @@ TOOLS = [
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["name"],
                       "properties": {"name": {"type": "string", "description": "Recipe name, e.g. lab, electronic-circuit"}}},
      "strict": True},
+    {"name": "find_site",
+     "description": "Find the nearest place (spiralling out from `near`) where a layout fits: clear ground, no ore under it. "
+                    "Returns an origin to pass to plan_layout.",
+     "input_schema": {"type": "object", "additionalProperties": False, "required": ["layout", "n_per_side", "near"],
+                      "properties": {"layout": {"type": "string", "enum": ["smelting_column"]},
+                                     "n_per_side": {"type": "integer", "description": "Furnaces per side, 1-12"},
+                                     "near": {"type": "object", "additionalProperties": False, "required": ["x", "y"],
+                                              "properties": {"x": {"type": "number"}, "y": {"type": "number"}}}}},
+     "strict": True},
+    {"name": "plan_layout",
+     "description": "Place a layout as ghosts (a visible plan in game) and record it. Returns plan_id, bill of materials "
+                    "and the coal needed to start it. Agents then fill it with build_plan.",
+     "input_schema": {"type": "object", "additionalProperties": False, "required": ["layout", "origin", "n_per_side", "ore"],
+                      "properties": {"layout": {"type": "string", "enum": ["smelting_column"]},
+                                     "origin": {"type": "object", "additionalProperties": False, "required": ["x", "y"],
+                                                "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
+                                     "n_per_side": {"type": "integer"},
+                                     "ore": {"type": "string", "enum": ["iron-ore", "copper-ore"]}}},
+     "strict": True},
+    {"name": "plan_status",
+     "description": "A plan's progress: entities still missing (by item), furnace states, hopper and collector contents, "
+                    "inserters out of coal.",
+     "input_schema": {"type": "object", "additionalProperties": False, "required": ["plan_id"],
+                      "properties": {"plan_id": {"type": "string"}}},
+     "strict": True},
     {"name": "finish", "description": "End the expedition with a short summary.",
      "input_schema": {"type": "object", "additionalProperties": False, "required": ["summary"],
                       "properties": {"summary": {"type": "string"}}},
@@ -139,6 +173,15 @@ TOOLS += [
                  {"patch_id": {"type": "integer"}, "output": {"type": "string", "enum": ["chest", "furnace", "pair"]},
                   "fuel": {"type": "integer", "description": "Coal for the drill, 2-10"}},
                  ["patch_id", "output", "fuel"]),
+    _action_tool("build_plan", "Fill a plan's ghosts with entities from this agent's inventory (nearest first). "
+                               "Several agents can build the same plan at once.",
+                 {"plan_id": {"type": "string"}}, ["plan_id"]),
+    _action_tool("load_plan", "Fuel a built plan's burner inserters and stock its hoppers from this agent's inventory "
+                              "(coal per side defaults to 6 per furnace; ore per side as given).",
+                 {"plan_id": {"type": "string"}, "ore_per_side": {"type": "integer"}}, ["plan_id", "ore_per_side"]),
+    _action_tool("deposit", "Put items from this agent's inventory into the chest at a position (hand items to "
+                            "another agent, who can collect them).",
+                 {"position": POS, "item": {"type": "string"}, "count": {"type": "integer"}}, ["position", "item", "count"]),
     _action_tool("collect", "Take items from the chest or furnace output at a position (count null = all).",
                  {"position": POS, "item": {"type": "string"}, "count": {"type": ["integer", "null"]}},
                  ["position", "item", "count"]),
@@ -365,7 +408,25 @@ def main() -> None:
             elif b.name == "explore":
                 out = fleet.explore(args["agent"], args["heading_deg"], args["max_distance"], args["stop_on"],
                                     args["note"], a.max_explores)
-            elif b.name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel"):
+            elif b.name == "find_site":
+                try:
+                    out = PL.find_site(d, args["layout"], int(args["n_per_side"]), args["near"])
+                except Exception as exc:
+                    out = {"error": str(exc)[:300]}
+            elif b.name == "plan_layout":
+                try:
+                    out = PL.plan_layout(d, fleet.agents[0], args["layout"], args["origin"], int(args["n_per_side"]),
+                                         ore=args["ore"])
+                    fleet.say(f"Planned {out['plan_id']}: {out['ghosts']} ghosts at {args['origin']}")
+                except Exception as exc:
+                    out = {"error": str(exc)[:300]}
+            elif b.name == "plan_status":
+                try:
+                    out = PL.plan_status(d, args["plan_id"])
+                except Exception as exc:
+                    out = {"error": str(exc)[:300]}
+            elif b.name in ("goto", "gather", "craft", "smelt", "build_drill", "collect", "refuel",
+                            "build_plan", "load_plan", "deposit"):
                 ag = args["agent"]
                 params = {k: v for k, v in args.items() if k not in ("agent", "note")}
                 fn = {
@@ -377,6 +438,9 @@ def main() -> None:
                                                          max(2, min(10, int(params["fuel"])))),
                     "collect": lambda: B.collect(d, ag, params["position"], params["item"], params["count"]),
                     "refuel": lambda: B.refuel(d, ag, params["position"], int(params["coal"])),
+                    "build_plan": lambda: PL.build_plan(d, ag, params["plan_id"]),
+                    "load_plan": lambda: PL.load_plan(d, ag, params["plan_id"], ore_per_side=int(params["ore_per_side"])),
+                    "deposit": lambda: B.deposit(d, ag, params["position"], params["item"], int(params["count"])),
                 }[b.name]
                 out = fleet.start(b.name, ag, params, args["note"], fn, a.max_explores)
             elif b.name == "wait_for_reports":

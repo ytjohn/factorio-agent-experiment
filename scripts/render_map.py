@@ -64,6 +64,14 @@ rcon.print(helpers.table_to_json({{res=res,trees=trees}}))
 """
 
 
+LOGISTICS_LUA = """
+local out={{}}
+for _,e in pairs(game.surfaces[1].find_entities_filtered{{area={{{{{x0},{y0}}},{{{x1},{y1}}}}},type={{'transport-belt','inserter','entity-ghost'}}}}) do
+  out[#out+1]={{kind=(e.type=='transport-belt' and 'belt') or (e.type=='inserter' and 'inserter') or 'ghost', x=e.position.x, y=e.position.y, dir=e.direction}} end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
 def charted_bounds(world: World, pad: int = 32) -> tuple[int, int, int, int]:
     xs = [c[0] for c in world.charted]
     ys = [c[1] for c in world.charted]
@@ -177,6 +185,22 @@ def render(d: Driver, x0: int, y0: int, x1: int, y1: int, step: int, scale: int,
             draw.ellipse(box, fill=(240, 120, 40), outline=col, width=2)
         else:
             draw.rectangle(box, fill=(150, 110, 60), outline=(0, 0, 0))
+
+    # Belts and inserters (only worth drawing in close-ups)
+    if cell_px >= 6:
+        small = d.lua(LOGISTICS_LUA.format(x0=x0, y0=y0, x1=x1, y1=y1)) or []
+        for e in small:
+            x, y = to_px(e["x"], e["y"])
+            h = cell_px / step / 2
+            dx, dy = {0: (0, -1), 4: (1, 0), 8: (0, 1), 12: (-1, 0)}.get(e["dir"], (0, 0))
+            if e["kind"] == "belt":
+                draw.rectangle([x - h, y - h, x + h, y + h], fill=(90, 90, 90), outline=(40, 40, 40))
+                draw.line([x - dx * h * 0.6, y - dy * h * 0.6, x + dx * h * 0.6, y + dy * h * 0.6], fill=(240, 200, 60), width=2)
+            elif e["kind"] == "ghost":
+                draw.rectangle([x - h, y - h, x + h, y + h], outline=(120, 200, 255), width=1)
+            else:  # inserter: arm points from pickup side to drop side
+                draw.ellipse([x - h * 0.45, y - h * 0.45, x + h * 0.45, y + h * 0.45], fill=(230, 180, 40))
+                draw.line([x + dx * h, y + dy * h, x - dx * h, y - dy * h], fill=(255, 230, 120), width=2)
 
     # Agents
     for a in d.call("agent", "list_agents", log=False)["result"]:
