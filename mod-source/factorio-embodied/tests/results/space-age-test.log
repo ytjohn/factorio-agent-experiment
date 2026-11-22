@@ -1,0 +1,90 @@
+   0.000 2026-11-21 19:02:34; Factorio 2.1.24 (build 87808, linux64, headless, space-age)
+   0.006 Operating system: Linux (Ubuntu 26.04)
+   0.006 Program arguments: "/home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/engine/factorio/bin/x64/factorio" "--config" "/home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/release-space/config.ini" "--mod-directory" "/home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/release-space/mods" "--test-scenario" "regression" 
+   0.006 Config path: /home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/release-space/config.ini
+   0.006 Read data path: /home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/engine/factorio/data
+   0.006 Write data path: /home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/release-space [277070/1875626MB]
+   0.006 Binaries path: /home/ytjohn/Documents/Codex/2026-11-21/referenced-chatgpt-conversation-this-is-an/work/engine/factorio/bin
+   0.011 System info: [CPU: AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 32 cores, RAM: 118220 MB]
+   0.011 Environment: DISPLAY=:0 WAYLAND_DISPLAY=wayland-1 DESKTOP_SESSION=niri XDG_SESSION_DESKTOP=niri XDG_CURRENT_DESKTOP=niri SDL_VIDEO_DRIVER=<unset> SDL_ENABLE_STEAM_SCREEN_KEYBOARD=<unset> SteamDeck=<unset> __GL_FSAA_MODE=<unset> __GL_LOG_MAX_ANISO=<unset> __GL_SYNC_TO_VBLANK=<unset> __GL_SORT_FBCONFIGS=<unset> __GL_YIELD=<unset>
+   0.014 Running in headless mode
+   0.014 Audio is disabled
+   0.021 Info ModManager.cpp:455: FeatureFlag: expansion, expansion-shaders, freezing, quality, rail-bridges, segmented-units, space-travel, spoiling
+   0.022 Loading mod settings fv_embodied_agent 0.1.4 (settings.lua)
+   0.023 Loading mod core 0.0.0 (data.lua)
+   0.030 Loading mod base 2.1.24 (data.lua)
+   0.113 Loading mod elevated-rails 2.1.24 (data.lua)
+   0.123 Loading mod recycler 2.1.24 (data.lua)
+   0.128 Loading mod quality 2.1.24 (data.lua)
+   0.132 Loading mod space-age 2.1.24 (data.lua)
+   0.245 Loading mod base 2.1.24 (data-updates.lua)
+   0.252 Loading mod recycler 2.1.24 (data-updates.lua)
+   0.264 Loading mod quality 2.1.24 (data-updates.lua)
+   0.270 Loading mod space-age 2.1.24 (data-updates.lua)
+   0.341 Checksum for core: 3668028660
+   0.341 Checksum of base: 3864816957
+   0.341 Checksum of elevated-rails: 1429039930
+   0.341 Checksum of fv_embodied_agent: 1094101529
+   0.341 Checksum of recycler: 3293728126
+   0.341 Checksum of quality: 4220722184
+   0.341 Checksum of space-age: 3636981730
+   0.604 Prototype list checksum: 1446647465
+   0.659 Info PlayerData.cpp:580: Local player-data.json available
+   0.660 Info GlobalContext.cpp:1347: Resetting config.
+   0.660 Factorio initialised
+   0.667 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   0.853 Loading level.dat: 620120 bytes.
+   0.853 Info Scenario.cpp:152: Map version 2.1.24-1
+   0.861 Blueprint storage "blueprint-storage-2.dat" was not found, trying to load previous version storage "blueprint-storage.dat"
+   0.862 Checksum for script __level__/control.lua: 2726414989
+   0.864 Script @__fv_embodied_agent__/utils/custom_events.lua:66: Custom events module initialized
+   0.866 Script @__fv_embodied_agent__/game_state/EntityInterface.lua:53: EntityInterface: Generated custom event 'entity_configuration_changed': 248
+   0.866 Script @__fv_embodied_agent__/game_state/EntityInterface.lua:57: EntityInterface: Generated custom event 'entity_rotated': 249
+   0.868 Script @__fv_embodied_agent__/control.lua:190: Registering 'agent' interface with 9 methods
+   0.868 Script @__fv_embodied_agent__/control.lua:207: Registering 'custom_events' interface with 1 method(s)
+   0.868 Script @__fv_embodied_agent__/control.lua:266: Registering 'factorio_verse_docs' interface
+   0.868 Script @__fv_embodied_agent__/control.lua:165: [Admin API] Enabled - registered 5 methods
+   0.868 Checksum for script __fv_embodied_agent__/control.lua: 289602057
+   0.876 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 1
+   0.877 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 2
+   0.877 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 3
+   0.877 Script @__level__/control.lua:5: PASS: three independent single creations
+   0.879 Script @__level__/control.lua:5: PASS: recipe enumeration
+   0.879 Script @__level__/control.lua:5: PASS: machine recipe configuration
+   0.879 Script @__level__/control.lua:5: PASS: machine inventory transfer
+   0.880 Script @__level__/control.lua:5: PASS: machine and pipe observation
+   0.880 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 4
+   0.880 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 5
+   0.880 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 6
+   0.880 Script @__level__/control.lua:5: PASS: batch creation API
+   0.880 Script @__level__/control.lua:5: PASS: invalid batch leaves agents unchanged
+   0.880 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 7
+   0.881 Script @__level__/control.lua:5: PASS: deletion reports success and preserves other agents
+   0.881 Script @__level__/control.lua:5: PASS: invalid inventory batch is atomic
+   0.881 Script @__fv_embodied_agent__/game_state/Agents.lua:172: Creating agent 8
+   0.881 Script @__level__/control.lua:5: PASS: named options preserve omitted arguments
+   0.881 Script @__fv_embodied_agent__/control.lua:314: hello from fv_embodied_agent on_init
+   0.881 Script @__fv_embodied_agent__/utils/custom_events.lua:42: Custom events storage initialized
+   0.881 Script @__fv_embodied_agent__/control.lua:332: Initialized fv_embodied_agent game state modules
+   0.881 Script @__fv_embodied_agent__/control.lua:185: Removing existing 'agent' interface
+   0.881 Script @__fv_embodied_agent__/control.lua:190: Registering 'agent' interface with 9 methods
+   0.881 Script @__fv_embodied_agent__/control.lua:202: Removing existing 'custom_events' interface
+   0.881 Script @__fv_embodied_agent__/control.lua:207: Registering 'custom_events' interface with 1 method(s)
+   0.881 Script @__fv_embodied_agent__/control.lua:263: Removing existing 'factorio_verse_docs' interface
+   0.881 Script @__fv_embodied_agent__/control.lua:266: Registering 'factorio_verse_docs' interface
+   0.881 Script @__fv_embodied_agent__/control.lua:165: [Admin API] Enabled - registered 5 methods
+   0.881 Script @__fv_embodied_agent__/control.lua:121: Event dispatcher initialized: registered 8 defined events and 0 nth_tick event groups
+   0.882 Script @__level__/control.lua:5: PASS: walking starts
+   1.038 Script @__level__/control.lua:5: PASS: walking arrives
+   1.038 Script @__level__/control.lua:5: PASS: other agents walk independently
+   1.038 Script @__level__/control.lua:5: PASS: mining starts
+   1.038 Script @__level__/control.lua:5: PASS: crafting starts
+   1.114 Script @__level__/control.lua:5: PASS: mining and crafting finish
+   1.114 Script @__level__/control.lua:5: PASS: placement preserves requested direction
+   1.114 Script @__level__/control.lua:5: PASS: placement and pickup conserve inventory
+   1.114 Script @__level__/control.lua:5: PASS: unreachable walking starts
+   1.114 Script @__level__/control.lua:5: PASS: pending path tolerates character death
+   1.232 Script @__level__/control.lua:5: PASS: failed path clears pending action
+   1.247 Info RunTest.cpp:105: Test passed at tick 1651
+   1.247 Info GlobalContext.cpp:763: Deleting active scenario.
+   1.322 Goodbye

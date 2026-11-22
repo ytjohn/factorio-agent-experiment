@@ -1,0 +1,59 @@
+FV Embodied Agent 0.1.4 — verification, 2026-11-21
+Engine: Factorio headless 2.1.24
+Release SHA256: a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386
+
+base / test.log: 21 checks passed
+  three independent single creations
+  recipe enumeration
+  machine recipe configuration
+  machine inventory transfer
+  machine and pipe observation
+  batch creation API
+  invalid batch leaves agents unchanged
+  deletion reports success and preserves other agents
+  invalid inventory batch is atomic
+  named options preserve omitted arguments
+  walking starts
+  walking arrives
+  other agents walk independently
+  mining starts
+  crafting starts
+  mining and crafting finish
+  placement preserves requested direction
+  placement and pickup conserve inventory
+  unreachable walking starts
+  pending path tolerates character death
+  failed path clears pending action
+base / server-test.log: 21 checks passed
+base / reload-test.log: 2 checks passed
+  three agents survive save/reload
+  ID allocator survives save/reload
+space-age / test.log: 21 checks passed
+  three independent single creations
+  recipe enumeration
+  machine recipe configuration
+  machine inventory transfer
+  machine and pipe observation
+  batch creation API
+  invalid batch leaves agents unchanged
+  deletion reports success and preserves other agents
+  invalid inventory batch is atomic
+  named options preserve omitted arguments
+  walking starts
+  walking arrives
+  other agents walk independently
+  mining starts
+  crafting starts
+  mining and crafting finish
+  placement preserves requested direction
+  placement and pickup conserve inventory
+  unreachable walking starts
+  pending path tolerates character death
+  failed path clears pending action
+space-age / server-test.log: 21 checks passed
+space-age / reload-test.log: 2 checks passed
+  three agents survive save/reload
+  ID allocator survives save/reload
+
+All release runs exited successfully. Server saves reloaded in a separate process.
+No graphical client or human multiplayer joining tested. No Spindle/chat integration.

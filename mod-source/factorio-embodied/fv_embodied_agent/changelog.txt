@@ -1,0 +1,12 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.1.4
+Date: 2026-11-21
+  Changes:
+    - Local Factorio 2.1.24+ compatibility fork of 0.1.3.
+    - Updated crafter inventories, recipe categories, pipe neighbour inspection and mining probabilities.
+    - Added create_agents(count) and persistent unique IDs for independent agents.
+  Bugfixes:
+    - Preserve omitted optional parameters in named lifecycle calls.
+    - Validate starting inventory before creation and roll back failed batches.
+    - Report deletion results correctly and clear failed path requests safely.
+    - Preserve the requested direction when placing an entity.

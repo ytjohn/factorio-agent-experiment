@@ -1,0 +1,176 @@
+local serialize = require("__fv_embodied_agent__.utils.serialize")
+local failures = {}
+local function check(name, fn)
+    local ok, err = pcall(fn)
+    if ok then log('PASS: ' .. name)
+    else failures[#failures+1] = name .. ': ' .. tostring(err); log('FAIL: ' .. failures[#failures]) end
+end
+local function call(method, ...) return remote.call('agent_1', method, ...) end
+script.on_init(function()
+    game.speed=20
+    local s = game.surfaces[1]
+    s.request_to_generate_chunks({0,0}, 2); s.force_generate_chunk_requests()
+    for _, e in pairs(s.find_entities_filtered{area={{-40,-40},{40,40}}}) do
+        if e.type ~= 'character' then e.destroy() end
+    end
+    local tiles = {}
+    for x=-40,40 do for y=-40,40 do tiles[#tiles+1]={name='grass-1',position={x,y}} end end
+    s.set_tiles(tiles)
+    check('three independent single creations', function()
+        local ids={}
+        for i=1,3 do
+            local a=remote.call('agent','create_agent')
+            assert(not ids[a.agent_id], 'reused agent ID '..a.agent_id)
+            ids[a.agent_id]=true
+        end
+        assert(#remote.call('agent','list_agents') == 3)
+    end)
+    -- Continue compatibility checks even when multi-agent creation fails.
+    check('recipe enumeration', function()
+        local recipes=call('get_recipes','crafting'); assert(#recipes>0)
+    end)
+    local assembler=s.create_entity{name='assembling-machine-1',position={4,0},force='player'}
+    s.create_entity{name='pipe',position={0,4},force='player'}
+    s.create_entity{name='pipe',position={1,4},force='player'}
+    check('machine recipe configuration', function()
+        call('set_entity_recipe','assembling-machine-1',{x=4,y=0},'iron-gear-wheel')
+        assert(assembler.get_recipe().name=='iron-gear-wheel')
+    end)
+    check('machine inventory transfer',function()
+        remote.call('admin','add_items',1,{['iron-plate']=4})
+        call('put_inventory_item','assembling-machine-1',assembler.position,'input','iron-plate',4)
+        assert(assembler.get_inventory(defines.inventory.crafter_input).get_item_count('iron-plate')==4)
+        call('take_inventory_item','assembling-machine-1',assembler.position,'input','iron-plate',4)
+        assert(assembler.get_inventory(defines.inventory.crafter_input).get_item_count('iron-plate')==0)
+    end)
+    check('machine and pipe observation', function()
+        local result=call('get_reachable'); assert(result)
+        assert(#helpers.table_to_json(result)>2)
+        local pipes=0
+        for _, e in pairs(result.entities) do if e.name=="pipe" then pipes=pipes+1; assert(serialize.serialize_entity(game.surfaces[1].find_entity("pipe",e.position)).pipe_data.pipe_neighbours) end end
+        assert(pipes==2,"pipe observations missing")
+    end)
+    check('batch creation API', function()
+        local before=#remote.call('agent','list_agents')
+        local created=remote.call('agent','create_agents',3)
+        assert(#created==3)
+        assert(#remote.call('agent','list_agents')==before+3)
+    end)
+    check('invalid batch leaves agents unchanged', function()
+        local before=#remote.call('agent','list_agents')
+        assert(not pcall(remote.call,'agent','create_agents',0))
+        assert(#remote.call('agent','list_agents')==before)
+    end)
+    check('deletion reports success and preserves other agents', function()
+        local a=remote.call('agent','create_agent')
+        local result=remote.call('agent','destroy_agents',{a.agent_id})
+        assert(#result.destroyed==1 and #result.errors==0)
+        assert(remote.interfaces.agent_1)
+    end)
+    check('invalid inventory batch is atomic',function()
+        local before=#remote.call('agent','list_agents')
+        local ok=pcall(remote.call,'agent','create_agents',2,nil,false,nil,{['not-a-real-item']=1})
+        assert(not ok)
+        assert(#remote.call('agent','list_agents')==before,'failed batch leaked agent')
+    end)
+    check('named options preserve omitted arguments',function()
+        local a=remote.call('agent','create_agent',{initial_inventory={['iron-plate']=3}})
+        assert(remote.call(a.interface_name,'inspect_state').character.get_main_inventory().get_item_count('iron-plate')==3)
+        remote.call('agent','destroy_agents',{a.agent_id})
+    end)
+    storage.failures=failures
+    storage.stage=0
+end)
+script.on_event(defines.events.on_tick,function(e)
+    if script.test_arg == 'reload' then
+        check('three agents survive save/reload',function()
+            local agents=remote.call('agent','list_agents')
+            assert(#agents==3)
+            for i=1,3 do
+                assert(agents[i].id==i and agents[i].entity_valid)
+                assert(remote.interfaces['agent_'..i])
+                local state=remote.call('agent_'..i,'inspect',true)
+                assert(state.position)
+            end
+            assert(call('inspect_state').character.get_main_inventory().get_item_count('iron-gear-wheel')==2)
+        end)
+        check('ID allocator survives save/reload',function()
+            local a=remote.call('agent','create_agent')
+            assert(a.agent_id>7)
+            local result=remote.call('agent','destroy_agents',{a.agent_id})
+            assert(#result.destroyed==1)
+        end)
+        script.finish_test(#failures==0)
+        return
+    end
+    if e.tick==2 then
+        failures=storage.failures
+        check('walking starts',function() assert(call('walk_to',{x=-10,y=-10},true).queued)
+            assert(remote.call('agent_2','walk_to',{x=10,y=-10},true).queued)
+            assert(remote.call('agent_3','walk_to',{x=-10,y=10},true).queued) end)
+        storage.failures=failures
+    elseif e.tick==600 then
+        failures=storage.failures
+        check('walking arrives',function()
+            local state=call('inspect',true)
+            assert(math.abs(state.position.x+10)<1 and math.abs(state.position.y+10)<1,helpers.table_to_json(state))
+        end)
+        check('other agents walk independently',function()
+            local a=remote.call('agent_2','inspect',true)
+            local b=remote.call('agent_3','inspect',true)
+            assert(math.abs(a.position.x-10)<1 and math.abs(a.position.y+10)<1)
+            assert(math.abs(b.position.x+10)<1 and math.abs(b.position.y-10)<1)
+        end)
+        check('mining starts',function()
+            game.surfaces[1].create_entity{name='iron-ore',position={-8,-10},amount=100}
+            assert(call('mine_resource','iron-ore',2).queued)
+        end)
+        check('crafting starts',function()
+            remote.call('admin','add_items',1,{['iron-plate']=10,['transport-belt']=1,['wooden-chest']=1})
+            assert(call('craft_enqueue','iron-gear-wheel',2).queued)
+        end)
+        storage.failures=failures
+    elseif e.tick==1000 then
+        failures=storage.failures
+        check('mining and crafting finish',function()
+            local state=call('inspect_state')
+            local inv=state.character.get_main_inventory()
+            assert(inv.get_item_count('iron-ore')>=2,'mining incomplete')
+            assert(inv.get_item_count('iron-gear-wheel')==2,'crafting incomplete')
+        end)
+        check('placement preserves requested direction',function()
+            local placed=call('place_entity','transport-belt',{x=-10,y=-8},defines.direction.west)
+            local belt=game.surfaces[1].find_entity('transport-belt',placed.position)
+            assert(belt and belt.direction==defines.direction.west)
+        end)
+        check('placement and pickup conserve inventory',function()
+            local placed=call('place_entity','wooden-chest',{x=-12,y=-10})
+            call('pickup_entity','wooden-chest',placed.position)
+            assert(call('inspect_state').character.get_main_inventory().get_item_count('wooden-chest')==1)
+        end)
+        check('unreachable walking starts',function()
+            local tiles={}
+            for x=25,35 do for y=25,35 do tiles[#tiles+1]={name='water',position={x,y}} end end
+            game.surfaces[1].set_tiles(tiles)
+            assert(call('walk_to',{x=30,y=30},true).queued)
+        end)
+        check('pending path tolerates character death',function()
+            assert(remote.call('agent_6','walk_to',{x=30,y=30},true).queued)
+            remote.call('agent_6','inspect_state').character.destroy()
+        end)
+        storage.failures=failures
+    elseif e.tick==1600 then
+        failures=storage.failures
+        check('failed path clears pending action',function()
+            local state=call('inspect_state')
+            assert(not state.walking.path_id and not state.walking.action_id,'path remains pending')
+        end)
+        for _, f in ipairs(failures) do log('FAILURE: '..f) end
+        if #failures>0 then script.finish_test(false); return end
+        remote.call('agent','destroy_agents',{4,5,6})
+        storage.failures=failures
+        game.server_save('fv-three-agents')
+    elseif e.tick==1650 then
+        script.finish_test(true)
+    end
+end)
