@@ -176,21 +176,52 @@ only player characters and radars give live vision; script charting is a
 snapshot, like artillery reveal. Options: periodic re-chart around idle
 agents (mod change; still drawn fogged), or agents building radars (E11).
 
-**E8 Perimeter sweep** — `queued`. Expanding square spiral (east, north,
-west, south, each side longer) around base until a radius target or a
-stop condition. Built from `explore_leg` + memory. Terrain detours come
-from E6's sidestep handling; record which sides closed early.
+**E8 Perimeter sweep** — `parked`. A spiral mostly re-proves pathfinding
+(E4). Parallel explorers (E9) cover ground faster and are more useful.
 
-**E9 Three explorers** — `queued`. One agent per sector, running in parallel,
-sharing the memory file. Check independent failures and that discoveries
-don't double-report. This is the first "join and watch them work" demo.
+**E9 Three explorers** — `done` 2026-11-21, user watching.
+`scripts/explorers.py agent_1:90 agent_2:270 agent_3:0 [--max D] [--stop-on ...]`.
+One process, one thread per agent, one shared RCON connection (Driver
+lock) and one shared world memory (`SharedWorld`, lock + single save).
+Any agent's update may scan chunks another agent charted, so each discovery
+is credited to the **nearest still-exploring agent**, which then stops;
+discoveries pending for an agent that already stopped pass to the nearest
+active one. Each report keeps the single-agent shape; the summary adds
+`credits` (patch, credited_to, scanned_by).
+- Run 1 (`runs/20261121T212719-explorers.jsonl`): agent_2 stone (credited
+  from agent_1's scan), agent_1 stone after 442 tiles, **agent_3 timed out**
+  after 92 tiles: caught on a water-tile corner at (440.07, 355.93). The mod
+  steers at waypoints with no stuck detection, so it pushed for 36 s.
+- Fix (driver side, `explore_leg.walk`): stall = no movement for 2 s while
+  walking with a path → stop, back off 3 tiles diagonally (alternating
+  sides), re-path; after 2 tries report `stuck` (new stop reason). Repro by
+  teleporting to the same start: stuck at exactly the same spot (deterministic),
+  1 unstick, completed.
+- Run 2 (`runs/20261121T213002-explorers.jsonl`): all three in parallel,
+  82 s wall: agent_2 stone 748 (credited from agent_3's scan), agent_1 stone
+  258, agent_3 completed 500 tiles; no stalls. Memory: 844 charted chunks,
+  18 patches.
+- Notes: stone is common, so `stop_on any` stops early; the caller should
+  pick `stop_on`. Stuck detection belongs in the mod eventually (tick-level,
+  no RCON polling).
 
 ### Phase 3 — decisions
 
-**E10 LLM checkpoint loop** — `queued`. An LLM chooses a behavior + params,
-gets the report, chooses again. Step budget, readable trace. Starts as a
-plain script calling the API; becomes a Spindle tool surface once the
-behavior contract settles.
+**E10 LLM checkpoint loop** — `next`. **One mind, many bodies** (user,
+2026-11-21): a single LLM session directs several embodied agents rather than
+one session per agent. A role such as "expedition lead" sees the world
+memory and every agent's latest report and hands out behaviors. Shape:
+- Tools take an agent id: `list_agents`, `world_summary` (known patches,
+  charted extent, where each agent is), `explore(agent, heading, max,
+  stop_on)`, later `gather`, `build`.
+- Behaviors start and return immediately (a handle); reports arrive as
+  events that wake the session, so one slow agent never blocks decisions for
+  the others. The coordinator (`explorers.py` pattern) owns RCON and memory.
+- Step budget, readable trace of decisions vs outcomes.
+- Starts as a plain script calling the API; becomes a Spindle agent once
+  the tool contract settles. Per-body identity (name, colour, in-game chat)
+  can stay even with one mind; splitting into several minds by role
+  (explorer lead, builder) is a later choice.
 
 **E11 Gather and build** — `queued`. Bounded production task (e.g. place a
 burner drill on coal feeding a chest) as behaviors + checkpoints.
@@ -212,6 +243,7 @@ notification contract (see handoff risks).
 - 2026-11-21: E1 survey run over RCON; queue written.
 - 2026-11-21: E3, mod 0.1.5, E4 done (user watching via /watch).
 - 2026-11-21: E6 explore_leg + E7 minimal memory; 5 new patches found.
+- 2026-11-21: E9 parallel explorers with stuck recovery; E8 parked.
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.

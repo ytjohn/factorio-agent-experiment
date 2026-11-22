@@ -2,6 +2,7 @@
 
 import json
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -19,15 +20,18 @@ class Driver:
         stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
         self.path = runs / f"{stamp}-{experiment}.jsonl"
         self.log_file = self.path.open("a")
+        self.lock = threading.RLock()  # one RCON connection shared by explorer threads
 
     def log(self, kind: str, **fields) -> None:
-        rec = {"t": round(time.time(), 3), "kind": kind, **fields}
-        self.log_file.write(json.dumps(rec) + "\n")
-        self.log_file.flush()
+        rec = {"t": round(time.time(), 3), "thread": threading.current_thread().name, "kind": kind, **fields}
+        with self.lock:
+            self.log_file.write(json.dumps(rec) + "\n")
+            self.log_file.flush()
 
     def lua(self, body: str):
         """Run Lua that must rcon.print exactly one JSON value; return it decoded."""
-        out = self.rcon.command("/sc " + body).strip()
+        with self.lock:
+            out = self.rcon.command("/sc " + body).strip()
         try:
             return json.loads(out) if out else None
         except json.JSONDecodeError:

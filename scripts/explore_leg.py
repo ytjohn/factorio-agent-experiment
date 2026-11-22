@@ -26,31 +26,96 @@ rcon.print(helpers.table_to_json({{generated=true, pos=p}}))
 """
 
 
-def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
-    """walk_to + poll last_results. Returns {'status', 'reason', 'pos', 'ticks'}."""
+BACKOFF_LUA = """
+local s=game.surfaces[1] local p={{x={x},y={y}}}
+local c=s.find_non_colliding_position('character',p,4,0.5)
+rcon.print(helpers.table_to_json(c or {{}}))
+"""
+STALL_S = 2.0
+MAX_UNSTICKS = 2
+
+
+def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
+    """walk_to + poll last_results; stops early and returns status 'stalled' if the
+    agent stops moving for STALL_S while still walking."""
     resp = d.call(agent, "walk_to", goal)
     if not resp.get("ok") or not resp["result"].get("queued"):
         return {"status": "error", "reason": str(resp.get("result")), "pos": None, "ticks": 0}
     aid = resp["result"]["action_id"]
     t0 = time.time()
+    last_pos, last_move = None, time.time()
     while True:
         time.sleep(0.25)
         s = d.call(agent, "inspect", True, log=False)["result"]
         last = (s.get("last_results") or {}).get("walking") or {}
+        base = {"pos": s["position"], "ticks": s["tick"] - resp["tick"]}
         if last.get("action_id") == aid and last.get("status") in ("completed", "failed", "cancelled"):
-            return {"status": last["status"], "reason": last.get("reason"), "pos": s["position"],
-                    "ticks": s["tick"] - resp["tick"]}
+            return {"status": last["status"], "reason": last.get("reason"), **base}
+        p = s["position"]
+        if last_pos is None or math.hypot(p["x"] - last_pos["x"], p["y"] - last_pos["y"]) > 0.05:
+            last_pos, last_move = p, time.time()
+        elif s["state"]["walking"]["active"] and not s["state"]["walking"].get("path_id") \
+                and time.time() - last_move > STALL_S:
+            d.call(agent, "stop_walking")
+            return {"status": "stalled", "reason": None, **base}
         if time.time() - t0 > timeout_s:
             d.call(agent, "stop_walking")
-            return {"status": "timeout", "reason": None, "pos": s["position"], "ticks": s["tick"] - resp["tick"]}
+            return {"status": "timeout", "reason": None, **base}
 
 
-def explore_leg(d: Driver, agent: str, heading: float, max_dist: float, step: float, stop_on: set | None) -> dict:
-    world = World.load()
-    pre = world.update(d)  # absorb anything charted since the last run, silently
-    world.save()
+def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
+    """Walk to goal, recovering from getting caught on terrain: on a stall, back off a
+    few tiles away from the goal and re-path, up to MAX_UNSTICKS times."""
+    t0 = time.time()
+    unsticks = 0
+    total_ticks = 0
+    while True:
+        res = _walk_once(d, agent, goal, max(5.0, timeout_s - (time.time() - t0)))
+        total_ticks += res.get("ticks") or 0
+        if res["status"] != "stalled":
+            break
+        if unsticks >= MAX_UNSTICKS:
+            res = {**res, "status": "failed", "reason": "stuck"}
+            break
+        unsticks += 1
+        p = res["pos"]
+        dx, dy = goal["x"] - p["x"], goal["y"] - p["y"]
+        n = math.hypot(dx, dy) or 1.0
+        side = 1 if unsticks == 1 else -1  # back off diagonally, alternating sides
+        bx, by = p["x"] - dx / n * 3 - dy / n * 2 * side, p["y"] - dy / n * 3 + dx / n * 2 * side
+        back = d.lua(BACKOFF_LUA.format(x=bx, y=by))
+        d.log("unstick", agent=agent, at=p, backoff=back, attempt=unsticks)
+        if back:
+            _walk_once(d, agent, back, 8.0)
+    res["ticks"] = total_ticks
+    if unsticks:
+        res["unsticks"] = unsticks
+    return res
 
+
+class SoloWorld:
+    """World access for a single explorer: load, update, save."""
+
+    def __init__(self, d: Driver):
+        self.d, self.world = d, World.load()
+
+    def update(self, agent: str, pos: dict) -> dict:
+        upd = self.world.update(self.d)
+        self.world.save()
+        return upd
+
+    def finish(self, agent: str) -> None:
+        pass
+
+
+def explore_leg(d: Driver, agent: str, heading: float, max_dist: float, step: float, stop_on: set | None,
+                world=None) -> dict:
+    """Run one explore_leg. `world` needs update(agent, pos) -> {new_chunks, discoveries,
+    ignored_small_patches, enemies} and finish(agent); default is a standalone SoloWorld."""
+    world = world or SoloWorld(d)
     start = d.call(agent, "inspect", True, log=False)["result"]
+    pre = world.update(agent, start["position"])  # absorb anything charted since the last run, silently
+
     pos, t_start = start["position"], start["tick"]
     report = {"behavior": "explore_leg", "agent": agent,
               "params": {"heading_deg": heading, "max_distance": max_dist, "step": step,
@@ -86,25 +151,29 @@ def explore_leg(d: Driver, agent: str, heading: float, max_dist: float, step: fl
             res = walk(d, agent, land["pos"], timeout_s=leg_len / 4 + 20)
             leg = {"turn": turn, "goal": land["pos"], "result": res}
             tried.append([turn, res["status"] if res["status"] != "failed" else res.get("reason") or "failed"])
+            if res.get("reason") == "stuck":
+                break  # a stuck agent should not try other headings blindly
             if res["status"] == "completed":
                 break
             if res["status"] not in ("failed",):
                 break  # timeout/error/cancelled: don't keep turning
         leg["tried"] = tried
+        if leg["result"].get("unsticks"):
+            report["unsticks"] = report.get("unsticks", 0) + leg["result"]["unsticks"]
         report["legs"].append(leg)
         d.log("leg", **leg)
         res = leg["result"]
         if res.get("pos"):
             pos = res["pos"]
         if res["status"] != "completed":
-            report["stop_reason"] = {"failed": "blocked", "timeout": "timeout", "cancelled": "cancelled"}.get(res["status"], "error")
+            report["stop_reason"] = ("stuck" if res.get("reason") == "stuck" else
+                                     {"failed": "blocked", "timeout": "timeout", "cancelled": "cancelled"}.get(res["status"], "error"))
             if res["status"] == "error":
                 report["errors"].append(res.get("reason"))
             break
 
         time.sleep(0.5)  # let chart requests for freshly generated chunks land
-        upd = world.update(d)
-        world.save()
+        upd = world.update(agent, pos)
         found = [p for p in upd["discoveries"] if not stop_on or p["name"] in stop_on]
         report["chunks_scanned"] += upd["new_chunks"]
         report["ignored_small_patches"] += upd["ignored_small_patches"]
@@ -124,6 +193,7 @@ def explore_leg(d: Driver, agent: str, heading: float, max_dist: float, step: fl
                        **({"tried": l["tried"]} if len(l["tried"]) > 1 else {})} for l in report["legs"]]
     for p in report["discoveries"]:
         p["distance_from_agent"] = round(math.hypot(p["center"]["x"] - pos["x"], p["center"]["y"] - pos["y"]), 1)
+    world.finish(agent)
     d.log("report", **report)
     return report
 
