@@ -81,11 +81,37 @@ server-side: camera tracked agent_2 through a 4×20-tile loop; the player's
 own character stayed put; return restores the character controller. In-game
 `/watch` command is a candidate for the next mod release.
 
-**E4 Terrain and pathfinder limits** — `queued` (after mod 0.1.5). From known points, request
-paths across: a lake, a cliff line, dense forest, and increasing distances
-(50, 100, 200, 400, 800 tiles). Record success/failure, path length vs straight
-line, request latency in ticks, walking time. *Gives:* the maximum safe leg
-length and how failures look, so behaviors can split long walks into legs.
+**E4 Terrain and pathfinder limits** — `done` 2026-11-21, user watching.
+Scripts `scripts/e4_paths.py` (pathfinder-only probes, teleport reset) and
+`scripts/e4_walks.py` (real out-and-back walks). Transcripts
+`runs/20261121T210508-e4-paths.jsonl`, `runs/20261121T210554-e4-walks.jsonl`.
+
+Terrain near spawn: no cliffs within ~320 tiles (nearest (−114, −301); 1,164
+in the generated area); a small lake at spawn's east; large water west of
+x≈−200 and to the south beyond ~y 380; moderate trees, no dense forest.
+
+- 58 probes, 8 directions × 50/100/200/400/550 tiles (+`long_path` variants)
+  + 2 beyond the generated edge. Every path in generated land came back in
+  **≤40 ticks, mostly ≤5** (polling resolution), even 550 tiles past cliffs.
+  Detour ratio 1.0–1.16, worst 1.36 around the spawn lake (E100). Path end
+  within ≤1 tile of goal (default goal radius 1).
+- All failures were goals in water/on islands or in ungenerated chunks, and
+  all reported `failed/no_path` **in the request tick**. No slow failures.
+- `pathfind_flags.long_path` made no measurable difference at this scale.
+- Real walks (agent_1): E100 lake detour, NW400 through the most trees and
+  26 cliffs, E550 to the generated edge; out and back, all `completed`, no
+  stalls, end gap ≤1 tile. Effective speed 6.5 tiles/s around the lake,
+  ~8 tiles/s otherwise (≈55 s per 400 tiles).
+- Walking **charts and generates ahead**: the NW400 and E550 walks charted
+  48 and 94 new chunks, and E550 pushed the generated edge out (chunks to
+  x≈20+). So the frontier moves with the explorer.
+
+*Implications for E6:* legs don't need to be short for pathfinding's sake.
+Split by *observation* needs instead (check discoveries every ~64 tiles =
+2 chunks, the chart radius). A leg goal must be on generated land; aim for
+the farthest generated land point in the heading, and treat an immediate
+`no_path` as "blocked here": rotate the heading ±30°/±60° before reporting
+`blocked`. Target in water → `find_non_colliding_position` first.
 
 **E5 Inventory loop** — `queued`. Give measured plates via admin fixture;
 mine 2 ore, craft 2 gears, place a chest, put/take. Verify conservation at
@@ -152,6 +178,7 @@ notification contract (see handoff risks).
 ## Log
 
 - 2026-11-21: E1 survey run over RCON; queue written.
+- 2026-11-21: E3, mod 0.1.5, E4 done (user watching via /watch).
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.
