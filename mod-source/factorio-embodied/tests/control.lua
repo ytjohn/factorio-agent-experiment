@@ -148,6 +148,15 @@ script.on_event(defines.events.on_tick,function(e)
             call('pickup_entity','wooden-chest',placed.position)
             assert(call('inspect_state').character.get_main_inventory().get_item_count('wooden-chest')==1)
         end)
+        check('hand-mining a tree yields wood',function()
+            local p=call('get_position')
+            local s=game.surfaces[1]
+            local pos=s.find_non_colliding_position('tree-01',{p.x+1.5,p.y+1.5},2,0.5)
+            assert(pos,'no room for tree')
+            local tree=s.create_entity{name='tree-01',position=pos}
+            assert(tree and tree.valid,'tree not created')
+            assert(call('mine_resource','tree',1).queued)
+        end)
         check('unreachable walking starts',function()
             local tiles={}
             for x=25,35 do for y=25,35 do tiles[#tiles+1]={name='water',position={x,y}} end end
@@ -171,6 +180,10 @@ script.on_event(defines.events.on_tick,function(e)
         check('failed path clears pending action',function()
             local state=call('inspect_state')
             assert(not state.walking.path_id and not state.walking.action_id,'path remains pending')
+        end)
+        check('tree mining finished with wood',function()
+            local inv=call('inspect_state').character.get_main_inventory()
+            assert(inv.get_item_count('wood')>=4,'wood '..inv.get_item_count('wood'))
         end)
         check('failed path is visible in last_results',function()
             local lr=call('inspect',true).last_results.walking

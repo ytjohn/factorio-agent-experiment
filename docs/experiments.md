@@ -252,8 +252,59 @@ as `[Lead] ...`), `wait_for_reports`, `finish`. Transcript
   Back-off should check it actually moved and try a different direction.
 
 
-**E11 Gather and build** — `queued`. Bounded production task (e.g. place a
-burner drill on coal feeding a chest) as behaviors + checkpoints.
+**E11 Gather and build** — `in progress` 2026-11-21.
+Goal (user): gather coal, build burner drills, put one on each resource
+patch. Radar is locked in the tech tree; burner drill, stone furnace, gears,
+wooden/iron chest, burner inserter, belts are available.
+
+Facts measured on the live map:
+| Item | Recipe | Notes |
+|---|---|---|
+| burner-mining-drill | 3 iron-plate + 3 iron-gear-wheel + 1 stone-furnace, 2 s | = 9 plates + 5 stone |
+| stone-furnace | 5 stone, 0.5 s | |
+| iron-gear-wheel | 2 iron-plate, 0.5 s | |
+| iron-plate | 1 iron-ore, 3.2 s, **smelting only** | needs a placed, fuelled furnace |
+| wooden-chest | 2 wood, 0.5 s | a tree gives 4 wood |
+- Hand mining: 2 s per ore (stone/coal/iron: 10 stone = 1,210 ticks); a
+  tree ~1 s. Character must stand within **2.7 tiles** (resource reach);
+  build distance 10.
+- First drill from an empty inventory (agent_1, `scripts/e11_first_drill.py`
+  + resume): about 3 min of game time plus walking. Furnace placed at
+  (−23, −34) by the iron patch; drill on coal at (−15, −52).
+- A burner drill drops output on the ground in front and **blocks after one
+  item** (`waiting_for_space_in_destination`). It needs a chest, a
+  furnace or another entity at its drop point.
+
+Transfers (`scripts/e11_transfers.py` + follow-ups), all verified by inventory
+counts:
+| Transfer | Call | Result |
+|---|---|---|
+| agent → furnace fuel / input | `put_inventory_item(..., "fuel"/"input", ...)` | ok |
+| furnace output → agent | `take_inventory_item(..., "output", ...)` | ok (9 plates) |
+| agent ↔ drill fuel | put/take `"fuel"` | ok (1 → 0 → 3) |
+| ground item → agent | `pickup_entity("item-on-ground", drop_position)` | ok; drill resumes |
+| drill → chest | chest placed on the drop point | 8 coal in 30 s (0.25/s) |
+| chest → agent | `take_inventory_item(..., "chest", ...)` | ok (8 coal) |
+| drill → furnace | furnace placed on the drop point | 7 plates in ~30 s |
+- Placing on a drop point: use the entity's **tile footprint**, not its
+  collision box (a furnace's box is ±0.7 and misses the drop point by
+  0.004). Clear ground items and place **in the same tick**
+  (`actions.clear_and_place`); a working drill refills the spot within a
+  second, and the mod then silently placed the chest one tile away.
+  `actions.place` now rejects any placement the mod moved.
+- `drop_target` reads nil even when feeding a furnace; check the target's
+  inventory instead.
+- Mod 0.1.6: hand-mining trees crashed (2.1 `shared_probability` is a
+  `{min,max}` range). Fixed, regression test added (28/28), deployed after
+  baseline `2026-11-21-first-drills`.
+- Driver fixes: Lua `x--37.8` became a comment (parenthesise negatives);
+  Lua errors now raise; inventory is a list of {name, quality, count}.
+- Primitives in `scripts/actions.py`: goto_resource, mine, craft, place,
+  clear_and_place, put, take, entity_state, free_spot.
+
+Next: wrap these as lead behaviors (`gather`, `smelt`, `craft`,
+`build_drill` with output = chest | furnace) with inventory checks, then the
+mission: gather coal, build drills, one per patch.
 
 ### Parked
 
@@ -274,6 +325,7 @@ notification contract (see handoff risks).
 - 2026-11-21: E6 explore_leg + E7 minimal memory; 5 new patches found.
 - 2026-11-21: E9 parallel explorers with stuck recovery; E8 parked.
 - 2026-11-21: E10 first LLM lead run (Opus 5.5, $0.09, 3 patches).
+- 2026-11-21: Walking recovery fix; E11 first agent-built drills, all transfer types; mod 0.1.6.
 - 2026-11-21: E2 run with user joined from another machine (needed manual
   mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
   `scripts/driver.py`.

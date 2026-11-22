@@ -32,6 +32,9 @@ class Driver:
         """Run Lua that must rcon.print exactly one JSON value; return it decoded."""
         with self.lock:
             out = self.rcon.command("/sc " + body).strip()
+        if out.startswith("Cannot execute command"):
+            self.log("lua_error", error=out, body=body[:500])
+            raise RuntimeError(out)
         try:
             return json.loads(out) if out else None
         except json.JSONDecodeError:

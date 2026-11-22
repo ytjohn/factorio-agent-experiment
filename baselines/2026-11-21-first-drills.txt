@@ -1,0 +1,4 @@
+Agent-built coal drill (-15,-52), iron drill (-25,-29) feeding furnace (-25,-31), smelter (-23,-34); before mod 0.1.6
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-21T21:59:14-05:00
+sha256: 7e5603d38cde2e96f709a67b0010ba08782688ed0b6acf4f12c791719e8e62dd

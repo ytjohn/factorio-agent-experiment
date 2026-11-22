@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.6
+Date: 2026-11-21
+  Bugfixes:
+    - mine_resource on trees (and other entities with ranged shared_probability products) no longer errors: 2.1 reports shared_probability as a {min, max} range.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.5
 Date: 2026-11-21
   Features:

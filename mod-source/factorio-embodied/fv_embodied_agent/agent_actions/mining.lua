@@ -83,6 +83,21 @@ end
 --- Get expected products for a mineable entity (deterministic only)
 --- @param entity LuaEntity Entity being mined
 --- @return table {item_name = amount, ...}
+--- True when a product always drops. In 2.1 shared_probability is a
+--- {min, max} range (the product drops when a shared roll lands inside it),
+--- while independent_probability is still a number.
+local function is_certain(product)
+    local ip = product.independent_probability or 1
+    local sp = product.shared_probability
+    local span = 1
+    if type(sp) == "table" then
+        span = (sp.max or 1) - (sp.min or 0)
+    elseif type(sp) == "number" then
+        span = sp
+    end
+    return ip >= 1 and span >= 1
+end
+
 local function get_expected_products(entity)
     local proto = entity.prototype
     local mineable_props = proto.mineable_properties
@@ -94,8 +109,7 @@ local function get_expected_products(entity)
     local products = {}
     for _, product in pairs(mineable_props.products) do
         -- Products can have probability < 1.0 (skip those) or amount/amount_min/amount_max
-        if (product.independent_probability or 1) >= 1
-            and (product.shared_probability or 1) >= 1 then
+        if is_certain(product) then
             local amount = product.amount or product.amount_min or 1
             products[product.name] = (products[product.name] or 0) + amount
         end
