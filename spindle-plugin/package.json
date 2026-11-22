@@ -1,0 +1,10 @@
+{
+  "name": "factorio-spindle-plugin",
+  "private": true,
+  "description": "The Factorio gateway channel and its pi extension, loaded by spindle-next as a plugin.",
+  "scripts": {
+    "setup": "ln -sfn \"${SPINDLE_DIR:-../../spindle-next}/node_modules\" node_modules",
+    "test": "bun --bun run vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -523,6 +523,34 @@ render `renders/e13-power.png`).
   `logistics` (splitters, undergrounds) next; coal stays tight.
 
 
+### E14 — spindle-next controller through the gateway (2026-11-22)
+
+Setup: `scripts/gateway.py --world dev`, controller `agents/lead-a` (spindle-next, Sonnet 5,
+plugin `spindle-plugin/`), started with `scripts/run_controller.sh lead-a`. lead-a held
+agent_1 and agent_2 and took agent_3 from the pool itself.
+
+- Run 1 (7 min): **$13.19 against a $5/day cap, 314 model calls.** No gateway event ever
+  reached the model. Events were sent as pi follow-ups; one queued during the turn that
+  called `fac_wait` made pi `continue()` after the stop, which resumes from the tool result
+  *without* delivering the queued message. Blind run → `fac_wait` → stop → blind run, while
+  the agent polled `fac_jobs` for results it never saw. Context grew to 419k tokens.
+  The spend cap only held new events, so it could not stop a run already going.
+- Fixes: events are always delivered as steering (injected before the next model call),
+  plus `setQueuedHandler` keeping queued messages so spindle turns them into steering; the
+  spend cap stops the run (`requestStopAfterTurn`) and refuses every tool once over budget.
+  Debug trail in `agents/<name>/.pi/factorio-debug.log`.
+- Agents hand-mined while stores were full (user observation; at the time 347 stone,
+  1643 iron plates and 799 coal sat in chests). New gateway tools: `stocks` (stored items,
+  nearest first, plan hoppers excluded) and `fetch` (collect from stores, hand-mine only the
+  shortfall). Shared rules (`agents/shared/FACTORIO.md`) tell controllers to use them.
+- Run 3 (4 min, fresh session): 14 runs, 16 events delivered, **$0.34**, context 37k at the
+  end. Bodies fetched 150 iron plates, 30 copper and 30 stone from stores (nothing
+  hand-mined), and lead-a crafted 4 assembling machines, belts and inserters toward M1.
+- Open: `fetch` of an item with no stores (electronic-circuit) "succeeds" with `got: 0`;
+  should be reported as short more loudly. Turn cap and loop guards from gothmud not ported
+  yet. lead-b not yet run alongside.
+
+
 ### Parked
 
 **Enemies.** Off now. When relevant: avoidance (keep explore legs outside a
@@ -537,6 +565,7 @@ notification contract (see handoff risks).
 
 ## Log
 
+- 2026-11-22: mod 0.2.0 deployed (fleet, building verbs), 1.0.0 in source (deconstruct, requests); gateway (core, websocket server, client, tokens); spindle-next plugin and two controller dirs; E14 smoke runs, event-delivery loop and spend cap fixed, stocks/fetch.
 - 2026-11-21: E1 survey run over RCON; queue written.
 - 2026-11-21: E3, mod 0.1.5, E4 done (user watching via /watch).
 - 2026-11-21: E6 explore_leg + E7 minimal memory; 5 new patches found.

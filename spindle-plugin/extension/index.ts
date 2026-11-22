@@ -1,0 +1,178 @@
+/**
+ * The factorio pi extension: fac_* tools from the gateway's tool list, fac_wait,
+ * event delivery, and a daily spend cap.
+ *
+ * - Every gateway tool becomes `fac_<name>`, its JSON Schema passed straight to pi
+ *   (pi-ai validates plain JSON Schema). Job tools return a job id at once; the result
+ *   comes back later as a wake event.
+ * - fac_wait ends the run cleanly after this turn (requestStopAfterTurn, the mud_wait
+ *   pattern). The next wake event starts the next run; if nothing comes within the wait
+ *   (capped by wait_cap_minutes), a "nothing happened" note does.
+ * - Spend cap: assistant message costs are summed per day in .pi/factorio-spend.json.
+ *   Over budget_usd_per_day, wake events are held (no new turns start) and the operator
+ *   is told once; holding resumes delivery on the next day.
+ */
+
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getFactorioChannel } from "../channel/binding";
+import { GatewayCallError, type GatewayEvent } from "../channel/channel";
+import { deliver, hasDestination, isMainSession, origin, requestStopAfterTurn, sendUserMessageFrom, setQueuedHandler } from "../spindle-api";
+import { renderBatch } from "./render";
+
+type ToolResult = { content: { type: "text"; text: string }[]; details: Record<string, unknown> };
+
+const text = (t: string, details: Record<string, unknown> = {}): ToolResult => ({ content: [{ type: "text", text: t }], details });
+
+function day(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export default function factorioExtension(pi: ExtensionAPI): void {
+  if (!isMainSession()) return;               // daydream / scheduler sessions do not act in the world
+  const ch = getFactorioChannel();
+  if (!ch) {
+    console.warn("[factorio] extension loaded without a channel (channels.factorio missing?)");
+    return;
+  }
+  const me = ch.cfg.controller;
+  const spendFile = resolve(ch.agentDir, ".pi", "factorio-spend.json");
+  let spend: { day: string; usd: number; warned: boolean } = existsSync(spendFile)
+    ? JSON.parse(readFileSync(spendFile, "utf8"))
+    : { day: day(), usd: 0, warned: false };
+  const heldAmbient: string[] = [];
+  const heldWake: GatewayEvent[] = [];
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
+  const debugFile = resolve(ch.agentDir, ".pi", "factorio-debug.log");
+  const dbg = (line: string) => {
+    try { appendFileSync(debugFile, `${new Date().toISOString()} ${line}\n`); } catch { /* best effort */ }
+  };
+  dbg("extension registered");
+
+  const overBudget = (): boolean => {
+    if (spend.day !== day()) spend = { day: day(), usd: 0, warned: false };
+    return spend.usd >= ch.cfg.budget_usd_per_day;
+  };
+
+  // Always steer. A followUp queued during a run is not delivered by pi's continue()
+  // after fac_wait stops the run: the model gets a blind run, waits again, and loops
+  // (smoke test 2026-11-22: 314 model calls in 7 minutes). Steering is injected before
+  // the next model call; when the agent is idle it starts a run like any prompt.
+  // The queued handler is the backstop: anything still queued when a stop fires is
+  // kept, and spindle turns kept messages into steering instead of stopping.
+  setQueuedHandler((queued: unknown[]) => queued);
+  const send = (msg: string, _steer: boolean, actor: { kind: "human" | "agent" | "schedule" | "system"; id: string }) => {
+    dbg(`send steer ${msg.length} chars: ${msg.slice(0, 120).replace(/\n/g, " | ")}`);
+    void sendUserMessageFrom(pi, msg, origin("factorio", actor), { deliverAs: "steer" })
+      .then(() => dbg("send ok"))
+      .catch((e: Error) => {
+        dbg(`send FAILED: ${e?.message ?? e}`);
+        console.warn(`[factorio] event not delivered: ${e?.message ?? e}`);
+      });
+  };
+
+  const deliverEvents = (events: GatewayEvent[]) => {
+    dbg(`events ${events.length}: ${events.map((e) => `${e.class}/${e.kind}`).join(",")}`);
+    if (overBudget()) {
+      heldWake.push(...events.filter((e) => e.class === "wake"));
+      if (!spend.warned) {
+        spend.warned = true;
+        saveSpend();
+        const note = `[factorio] ${me} reached its daily budget ($${spend.usd.toFixed(2)} of $${ch.cfg.budget_usd_per_day}); holding events until tomorrow.`;
+        console.warn(note);
+        try {
+          if (hasDestination("telegram")) {
+            void deliver({ kind: "text", text: note, from: { session: null, label: `factorio:${me}` } }).catch(() => {});
+          }
+        } catch { /* optional */ }
+      }
+      return;
+    }
+    const all = heldWake.length ? [...heldWake.splice(0), ...events] : events;
+    const batch = renderBatch(all, me, heldAmbient);
+    if (!batch) return;
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+    const from = all.find((e) => e.class === "wake" && e.kind === "message")?.message as { from?: string } | undefined;
+    send(batch.text, batch.steer, from?.from ? { kind: "agent", id: from.from } : { kind: "system", id: "gateway" });
+  };
+  ch.setEventHandler(deliverEvents);
+
+  function saveSpend(): void {
+    try { writeFileSync(spendFile, JSON.stringify(spend)); } catch { /* best effort */ }
+  }
+
+  pi.on("message_end", (ev) => {
+    const m = ev.message as { role?: string; usage?: { cost?: { total?: number } } };
+    const c = m?.role === "assistant" ? m.usage?.cost?.total ?? 0 : 0;
+    if (c > 0) {
+      overBudget();
+      spend.usd += c;
+      saveSpend();
+      if (overBudget()) {
+        dbg(`budget reached ($${spend.usd.toFixed(2)}): stopping the run`);
+        requestStopAfterTurn("factorio-budget");
+      }
+    }
+  });
+  for (const evName of ["agent_start", "agent_end", "input"]) {
+    pi.on(evName as never, (() => dbg(`pi ${evName}`)) as never);
+  }
+
+  // ── gateway tools ─────────────────────────────────────────────────
+  for (const t of ch.tools) {
+    const isJob = t.kind === "job";
+    pi.registerTool({
+      name: `fac_${t.name}`,
+      label: t.name,
+      description: t.description + (isJob ? " Returns a job id immediately. Call fac_wait when you have nothing else to do; you will be woken with the result." : ""),
+      parameters: t.input_schema as never,
+      async execute(_id, params) {
+        if (overBudget()) {
+          requestStopAfterTurn("factorio-budget");
+          return text(`error budget: ${me} has spent its daily budget ($${ch.cfg.budget_usd_per_day}). Stop now.`, { error: "budget" });
+        }
+        try {
+          const res = await ch.call(t.name, (params ?? {}) as Record<string, unknown>);
+          const out = JSON.stringify(res);
+          return text(out.length > 8000 ? out.slice(0, 8000) + "…(truncated)" : out, { tool: t.name });
+        } catch (e) {
+          const err = e instanceof GatewayCallError ? e : new GatewayCallError("error", String((e as Error)?.message ?? e));
+          return text(`error ${err.message}`, { tool: t.name, error: err.code });
+        }
+      },
+    });
+  }
+
+  // ── fac_wait ──────────────────────────────────────────────────────
+  pi.registerTool({
+    name: "fac_wait",
+    label: "Wait",
+    description:
+      "End your turn and wait. You are woken when one of your jobs finishes, a message or lease offer " +
+      "arrives, research completes or a mission changes, or after `minutes` (default and cap " +
+      `${ch.cfg.wait_cap_minutes}). Use it whenever your bodies are busy and there is nothing to decide.`,
+    parameters: {
+      type: "object",
+      properties: {
+        minutes: { type: "number", description: "Longest wait in minutes" },
+        reason: { type: "string", description: "What you are waiting for (private note)" },
+      },
+      additionalProperties: false,
+    } as never,
+    async execute(_id, params) {
+      const p = (params ?? {}) as { minutes?: number; reason?: string };
+      const mins = Math.max(0.5, Math.min(ch.cfg.wait_cap_minutes, Number(p.minutes ?? ch.cfg.wait_cap_minutes)));
+      if (waitTimer) clearTimeout(waitTimer);
+      waitTimer = setTimeout(() => {
+        waitTimer = null;
+        if (overBudget()) return;
+        const bg = heldAmbient.splice(0);
+        send(`[factorio] ${mins} minutes passed with no events${p.reason ? ` (you were waiting for: ${p.reason})` : ""}.` +
+          (bg.length ? `\n[background: ${bg.slice(-12).join("; ")}]` : ""), false, { kind: "schedule", id: "fac_wait" });
+      }, mins * 60_000);
+      const stopped = requestStopAfterTurn("fac_wait");
+      return text(`Waiting up to ${mins} minutes.${stopped ? "" : " (no stop hook: the run may continue)"}`);
+    },
+  });
+}

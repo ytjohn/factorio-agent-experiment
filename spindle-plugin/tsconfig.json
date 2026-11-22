@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["bun-types"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "spindle/api": ["../../spindle-next/src/api.ts"]
+    },
+    "esModuleInterop": true
+  },
+  "include": ["plugin.ts", "spindle-api.ts", "channel", "extension", "tests"]
+}

@@ -495,3 +495,76 @@ def load_labs(d: Driver, agent: str, pack: str = "automation-science-pack") -> d
         A.put(d, agent, "lab", lp, "lab", pack, n)
         loaded += n
     return {"loaded": loaded, "labs": len(labs), "inventory": A.inventory(d, agent)}
+
+
+# ---------------------------------------------------------------- stocks and fetch
+STOCKS_LUA = """
+local s=game.surfaces[1] local out={}
+local function add(e, inv, kind)
+  if not inv then return end
+  for _,it in pairs(inv.get_contents()) do
+    out[#out+1]={item=it.name, count=it.count, name=e.name, kind=kind, pos={x=e.position.x,y=e.position.y}} end end
+for _,e in pairs(s.find_entities_filtered{force='player', type={'container','logistic-container'}}) do
+  add(e, e.get_inventory(defines.inventory.chest), 'chest') end
+for _,e in pairs(s.find_entities_filtered{force='player', type='furnace'}) do
+  add(e, e.get_inventory(defines.inventory.crafter_output or defines.inventory.furnace_result), 'furnace-output') end
+rcon.print(helpers.table_to_json(out))
+"""
+RAW = {"iron-ore", "copper-ore", "coal", "stone", "wood"}
+
+
+def _hopper_positions() -> list[dict]:
+    import plans
+    return [it["pos"] for p in plans._load().values() for it in p["items"] if it["role"].endswith("hopper")]
+
+
+def stocks(d: Driver, item: str | None = None, near: dict | None = None, top: int = 5) -> dict:
+    """What is already stored (chests, furnace outputs), excluding plan hoppers.
+    Per item: total and the nearest/largest stores (position, count, kind)."""
+    rows = d.lua(STOCKS_LUA) or []
+    hoppers = _hopper_positions()
+    rows = [r for r in rows if not any(A.dist(r["pos"], h) < 0.6 for h in hoppers)]
+    if item:
+        rows = [r for r in rows if r["item"] == item]
+    by: dict = {}
+    for r in rows:
+        by.setdefault(r["item"], []).append(r)
+    out = {}
+    for it, rs in sorted(by.items()):
+        if near:
+            for r in rs:
+                r["distance"] = round(A.dist(r["pos"], near))
+            rs.sort(key=lambda r: (r["distance"], -r["count"]))
+        else:
+            rs.sort(key=lambda r: -r["count"])
+        out[it] = {"total": sum(r["count"] for r in rs), "stores": len(rs),
+                   "where": [{k: r[k] for k in ("pos", "count", "kind", "name", "distance") if k in r} for r in rs[:top]]}
+    return {"stocks": out, "note": "plan hoppers excluded"}
+
+
+def fetch(d: Driver, agent: str, item: str, count: int, max_stores: int = 6, mine_rest: bool = True) -> dict:
+    """Get `count` of `item` into the agent's inventory: collect from the nearest stores first,
+    then (for raw resources) hand-mine only the shortfall."""
+    start = A.inventory(d, agent).get(item, 0)
+    target = start + count
+    taken, visits = 0, []
+    here = A.position(d, agent)
+    for r in stocks(d, item, here, top=max_stores)["stocks"].get(item, {}).get("where", []):
+        need = target - A.inventory(d, agent).get(item, 0)
+        if need <= 0:
+            break
+        try:
+            res = collect(d, agent, r["pos"], item, min(need, r["count"]))
+            n = res["collected"][item]
+            taken += n
+            visits.append({"at": r["pos"], "took": n, "from": r["name"]})
+        except A.ActionError as exc:
+            visits.append({"at": r["pos"], "error": str(exc)[:80]})
+    short = target - A.inventory(d, agent).get(item, 0)
+    mined = 0
+    if short > 0 and mine_rest and item in RAW:
+        g = gather(d, agent, item, short, None)
+        mined = g.get("mined", short) if isinstance(g, dict) else short
+    have = A.inventory(d, agent).get(item, 0)
+    return {"item": item, "wanted": count, "got": have - start, "from_stores": taken, "hand_mined": mined,
+            "short": max(0, target - have), "visits": visits, "inventory": A.inventory(d, agent)}

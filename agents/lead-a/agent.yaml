@@ -1,0 +1,34 @@
+agent:
+  id: factorio-lead-a
+  name: lead-a
+
+spindle:
+  repl: false
+  state_file:
+    enabled: true
+  telemetry:
+    enabled: true
+  on_start_prompt: "[factorio] You are online. Check fac_progress and fac_list_bodies, coordinate with the other controller, start jobs, then fac_wait."
+
+plugins:
+  - module: ../../spindle-plugin/plugin.ts
+
+channels:
+  factorio:
+    controller: lead-a
+    gateway_url: ws://127.0.0.1:27100
+    coalesce_ms: 3000
+    budget_usd_per_day: 5
+    wait_cap_minutes: 15
+
+pi:
+  # pi knows claude-opus-5 / claude-sonnet-5 out of the box; claude-opus-5-5 needs an entry in
+  # ~/.pi/agent/models.json. ANTHROPIC_API_KEY comes from doppler (see docs/roadmap.md).
+  provider: anthropic
+  model: claude-sonnet-5
+  thinking_level: low
+  extensions: false
+  skills: false
+  tools: []
+  context_files: [AGENTS.md, ../shared/FACTORIO.md]
+  continue_session: true

@@ -475,6 +475,13 @@ def _progress(g, c, a):
     return {"missions": ms}
 
 
+@_t("stocks", "read", "Items already stored in chests and furnace outputs (plan hoppers excluded): totals and "
+    "the nearest stores. Check this before hand-mining or smelting: collecting is much faster.",
+    {"item": {"type": "string", "description": "Optional: one item"}, "near": POS})
+def _stocks(g, c, a):
+    return B.stocks(g.d, a.get("item"), a.get("near"))
+
+
 @_t("plan_status", "read", "A plan's progress: missing entities, furnace states, hopper/collector contents.",
     {"plan_id": {"type": "string"}}, ["plan_id"])
 def _plan_status(g, c, a):
@@ -621,7 +628,17 @@ def _goto(g, c, a):
     return lambda: B.goto(g.d, a["body"], float(a["x"]), float(a["y"]))
 
 
-@_job("gather", "Walk to a patch and hand-mine (iron-ore, copper-ore, coal, stone, wood).",
+@_job("fetch", "Get items into this body's inventory: collect from the nearest chests and furnace outputs first, "
+      "then hand-mine only the shortfall (raw resources). Prefer this over gather.",
+      {"item": {"type": "string"}, "count": {"type": "integer"},
+       "mine_rest": {"type": "boolean", "description": "Hand-mine what stores can't cover (default true)"}},
+      ["item", "count"])
+def _fetch(g, c, a):
+    return lambda: B.fetch(g.d, a["body"], a["item"], int(a["count"]), mine_rest=a.get("mine_rest", True) is not False)
+
+
+@_job("gather", "Walk to a patch and hand-mine (iron-ore, copper-ore, coal, stone, wood). Slow: use fetch, "
+      "which collects from stores first, unless you know nothing is stored.",
       {"resource": {"type": "string", "enum": ["iron-ore", "copper-ore", "coal", "stone", "wood"]},
        "count": {"type": "integer"}, "patch_id": {"type": ["integer", "null"]}}, ["resource", "count"])
 def _gather(g, c, a):

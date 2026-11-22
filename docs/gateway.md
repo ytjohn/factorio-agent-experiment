@@ -1,6 +1,6 @@
 # Gateway: one service between Factorio and the spindle-agents
 
-Status: design, 2026-11-22. Reference runtime: **spindle-next** (`~/projects/spindle-next`,
+Status: built 2026-11-22 (`scripts/gateway.py`, `gateway_core.py`, `gateway_client.py`, `spindle-plugin/`); see E14 in experiments.md. Reference runtime: **spindle-next** (`~/projects/spindle-next`,
 public surface `src/api.ts`, channel plugins per `docs/plugins.md`). The gothmud plugin is the
 precedent for the spindle side. See `roadmap.md` for phases and `mod-api-v1.md` for the mod.
 
@@ -72,8 +72,9 @@ The gateway never forwards raw game state. Each event has a class:
 - **Coalescing:** wake events for one controller are batched over `coalesce_ms` (default 3000)
   into one delivery, so ten jobs ending together are one turn. The plugin renders a batch as a
   short list, newest last, each line stamped with game time and body.
-- **Steer vs follow-up:** messages from the other controller and lease requests go in as
-  `steer` (they can change the current plan); job results as `followUp`.
+- **Always steer:** the plugin delivers every batch as steering. Follow-ups queued during the
+  turn that calls `fac_wait` are not delivered by pi's `continue()` after the stop and caused a
+  blind-run loop (E14), so they are not used.
 - Human chat in Factorio that names a controller (`@lead-a`) is a `wake` message from a human,
   with provenance `human:<player>`.
 
@@ -117,6 +118,7 @@ two local tools:
   `requestStopAfterTurn` (spindle-next `src/agent/stop-after-turn.ts`), the `mud_wait` pattern.
   The next `wake` event starts the next run. If nothing arrives in `max_wait` (default 15 min),
   the gateway sends a `wake` `idle` event so an agent is never parked forever.
+- `fac_stocks` / `fac_fetch` (gateway tools): what is already stored, and collect-before-mine.
 - `fac_progress`: shortcut for `progress` with a compact rendering.
 
 Starting tool set: the 22 tools in `scripts/lead.py` plus `progress`, `claim_mission`,

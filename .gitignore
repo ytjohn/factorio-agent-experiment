@@ -25,3 +25,4 @@ state/
 
 # Map renders
 renders/
+spindle-plugin/node_modules
