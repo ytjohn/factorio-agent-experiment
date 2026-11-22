@@ -86,10 +86,15 @@ Experiments still run on the dev server alongside every phase, as in `docs/exper
   12 burner drills had no fuel and 5 furnaces were full. M1's "self-sustaining" bar is there
   for that reason.
 
+## Decisions
+
+- **Play world starts fresh and is regenerable** (2026-11-22). Map generation, body spawn and
+  gateway state are scripted so a new world can be made at any time; nothing in the gateway or
+  missions may assume coordinates from a previous map. World memory and plans are keyed by world.
+
 ## Open questions
 
 - Gateway interface: MCP, HTTP, or spindle extension calling Python directly.
-- Play world: continue the current save or start fresh with 10 bodies.
 - How much of the plan a controller may edit (adding missions, changing criteria) versus
   only claiming and reporting.
 - Budget per controller per mission (API spend so far: about $1.30 total).
