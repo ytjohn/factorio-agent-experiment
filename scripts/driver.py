@@ -11,6 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rcon import ROOT, Rcon, load_env  # noqa: E402
 
 
+class JobCancelled(RuntimeError):
+    """Raised inside a gateway job thread whose job was cancelled, at its next game call."""
+
+
 class Driver:
     def __init__(self, experiment: str):
         env = load_env()
@@ -30,6 +34,8 @@ class Driver:
 
     def lua(self, body: str):
         """Run Lua that must rcon.print exactly one JSON value; return it decoded."""
+        if getattr(threading.current_thread(), "fac_cancelled", False):
+            raise JobCancelled("job cancelled")
         with self.lock:
             out = self.rcon.command("/sc " + body).strip()
         if out.startswith("Cannot execute command"):

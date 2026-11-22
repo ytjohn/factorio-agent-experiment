@@ -1,0 +1,713 @@
+"""Gateway core: tools, jobs, leases, events, messages and mission claims (docs/gateway.md).
+
+Transport-free so it can be driven in-process (tests, lead.py) or by the websocket server in
+gateway.py. One Driver (one RCON connection) is shared by everything; behaviours run as jobs in
+threads, one per body. Events go to listeners registered per controller; events for a
+controller with no listener are kept (bounded) and handed over when it reconnects.
+"""
+
+import json
+import math
+import threading
+import time
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+import actions as A
+import behaviors as B
+import plans as PL
+import progress as PG
+import world as W
+from driver import ROOT, Driver, JobCancelled
+
+LEASE_TTL_S = 600
+POLL_S = 20
+SUMMARY_S = 300
+MAX_RESULT_CHARS = 3000
+EVENT_BACKLOG = 200
+SUMMARY_ITEMS = ["iron-plate", "copper-plate", "steel-plate", "coal", "stone", "iron-gear-wheel",
+                 "electronic-circuit", "automation-science-pack", "logistic-science-pack"]
+
+
+class ToolError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass
+class Tool:
+    name: str
+    kind: str                     # read | instant | job
+    description: str
+    properties: dict
+    required: list
+    fn: Callable                  # (core, controller, args) -> result  (job: -> callable)
+    body: bool = False            # takes a `body` argument that must be leased by the caller
+
+
+@dataclass
+class Job:
+    id: str
+    body: str
+    tool: str
+    args: dict
+    controller: str
+    state: str = "running"        # running | done | failed | interrupted
+    result: dict | None = None
+    started: float = field(default_factory=time.time)
+    ended: float | None = None
+    thread: threading.Thread | None = None
+
+    def view(self) -> dict:
+        return {"id": self.id, "body": self.body, "tool": self.tool, "args": self.args, "state": self.state,
+                "controller": self.controller, "secs": round((self.ended or time.time()) - self.started),
+                **({"result": self.result} if self.result is not None else {})}
+
+
+def _shrink(obj, limit: int = MAX_RESULT_CHARS):
+    s = json.dumps(obj, default=str)
+    if len(s) <= limit:
+        return obj
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            vs = json.dumps(v, default=str)
+            out[k] = v if len(vs) < limit // 4 else (vs[: limit // 4] + "…")
+        return out
+    return s[:limit] + "…"
+
+
+class Gateway:
+    def __init__(self, d: Driver, world_id: str, state_root: Path | None = None, start_poller: bool = True):
+        self.d = d
+        self.world_id = world_id
+        self.dir = (state_root or ROOT / "state") / world_id
+        self.dir.mkdir(parents=True, exist_ok=True)
+        # Per-world state files for the existing modules
+        W.STATE = self.dir / "world.json"
+        PL.PLANS = self.dir / "plans.json"
+        self.lock = threading.RLock()
+        self.listeners: dict[str, Callable[[dict], None]] = {}
+        self.backlog: dict[str, deque] = {}
+        self.last_seen: dict[str, float] = {}
+        self.jobs: dict[str, Job] = {}
+        self.running: dict[str, Job] = {}          # body -> job
+        self.messages: deque = deque(maxlen=50)
+        self.offers: dict[str, dict] = {}
+        self.world_cfg = self._load_json("world.json.meta", {})
+        self.leases: dict[str, str | None] = self._load_json("leases.json", {})
+        self.claims: dict[str, str] = self._load_json("claims.json", {})
+        self._check_world()
+        self.bodies = self._discover_bodies()
+        for b in self.bodies:
+            self.leases.setdefault(b, None)
+        for ctrl, bodies in (self.world_cfg.get("bodies") or {}).items():
+            for b in bodies:
+                if b in self.leases and self.leases[b] is None:
+                    self.leases[b] = ctrl
+        self._save_json("leases.json", self.leases)
+        from explorers import SharedWorld
+        self.shared_world = SharedWorld(d, self.bodies)
+        self.shared_world.active = set()
+        self.tools = {t.name: t for t in build_tools()}
+        self._known_tech = None
+        self._mission_states = None
+        self._last_summary = time.time()
+        self._stop = threading.Event()
+        if start_poller:
+            threading.Thread(target=self._poll_loop, name="gateway-poll", daemon=True).start()
+
+    # ------------------------------------------------------------------ persistence
+    def _load_json(self, name: str, default):
+        p = self.dir / name
+        return json.loads(p.read_text()) if p.exists() else default
+
+    def _save_json(self, name: str, obj) -> None:
+        p = self.dir / name
+        tmp = p.with_suffix(p.suffix + ".tmp")
+        tmp.write_text(json.dumps(obj, indent=1, default=str))
+        tmp.replace(p)
+
+    def _append_log(self, name: str, rec: dict) -> None:
+        with (self.dir / name).open("a") as f:
+            f.write(json.dumps({"t": round(time.time(), 3), **rec}, default=str) + "\n")
+
+    def _check_world(self) -> None:
+        seed = self.d.lua("rcon.print(game.surfaces[1].map_gen_settings.seed)")
+        if not self.world_cfg:
+            self.world_cfg = {"world_id": self.world_id, "seed": seed, "created": time.time(), "bodies": {}}
+            self._save_json("world.json.meta", self.world_cfg)
+        elif self.world_cfg.get("seed") != seed:
+            raise ToolError("world_changed", f"map seed {seed} does not match world {self.world_id} "
+                                             f"(seed {self.world_cfg.get('seed')})")
+
+    def _discover_bodies(self) -> list[str]:
+        res = self.d.call("agent", "list_agent_meta", log=False)
+        if not res or not res.get("ok"):
+            raise ToolError("game_error", f"list_agent_meta failed: {res}")
+        return [m["interface_name"] for m in res["result"]]
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    # ------------------------------------------------------------------ controllers + events
+    def connect(self, controller: str, listener: Callable[[dict], None]) -> dict:
+        with self.lock:
+            self.listeners[controller] = listener
+            self.last_seen[controller] = time.time()
+            late = list(self.backlog.pop(controller, []))
+        for ev in late:
+            listener({**ev, "late": True})
+        return {"world_id": self.world_id, "tick": self.d.tick(), "bodies": self.my_bodies(controller),
+                "mod_version": self.mod_version(),
+                "backlog_delivered": len(late)}
+
+    def mod_version(self) -> str:
+        v = self.d.lua("rcon.print(script.active_mods['fv_embodied_agent'])")
+        return v.get("_raw") if isinstance(v, dict) else str(v)
+
+    def disconnect(self, controller: str) -> None:
+        with self.lock:
+            self.listeners.pop(controller, None)
+            self.last_seen[controller] = time.time()
+
+    def touch(self, controller: str) -> None:
+        self.last_seen[controller] = time.time()
+
+    def emit(self, to: str | list, cls: str, kind: str, **payload) -> None:
+        targets = list(self.listeners) + [c for c in set(self.leases.values()) | set(self.last_seen) if c] \
+            if to == "all" else ([to] if isinstance(to, str) else to)
+        ev = {"type": "event", "class": cls, "kind": kind, "tick": None, "t": round(time.time(), 3), **payload}
+        try:
+            ev["tick"] = self.d.tick()
+        except Exception:
+            pass
+        for c in dict.fromkeys(targets):
+            with self.lock:
+                fn = self.listeners.get(c)
+                if not fn:
+                    self.backlog.setdefault(c, deque(maxlen=EVENT_BACKLOG)).append(ev)
+                    continue
+            try:
+                fn(ev)
+            except Exception:
+                pass
+
+    def controllers(self) -> set:
+        return {c for c in self.leases.values() if c} | set(self.listeners) | set(self.last_seen)
+
+    # ------------------------------------------------------------------ leases
+    def my_bodies(self, controller: str) -> list[str]:
+        return sorted(b for b, h in self.leases.items() if h == controller)
+
+    def require_lease(self, controller: str, body: str) -> None:
+        if body not in self.leases:
+            raise ToolError("bad_args", f"unknown body {body}; bodies: {sorted(self.leases)}")
+        holder = self.leases[body]
+        if holder != controller:
+            raise ToolError("not_leased", f"{body} is " + (f"leased to {holder}" if holder else "in the pool (lease_take it)"))
+
+    def set_lease(self, body: str, holder: str | None, reason: str) -> None:
+        prev = self.leases.get(body)
+        self.leases[body] = holder
+        self._save_json("leases.json", self.leases)
+        try:
+            if holder:
+                self.d.call(body, "set_meta", {"owner": holder}, log=False)
+            else:
+                self.d.call(body, "clear_meta", ["owner"], log=False)
+        except Exception:
+            pass
+        self._append_log("leases.jsonl", {"body": body, "from": prev, "to": holder, "reason": reason})
+        for c in {prev, holder} - {None}:
+            self.emit(c, "wake", "lease", body=body, previous=prev, holder=holder, reason=reason)
+
+    def expire_leases(self) -> None:
+        now = time.time()
+        for body, holder in list(self.leases.items()):
+            if holder and holder not in self.listeners and now - self.last_seen.get(holder, now) > LEASE_TTL_S:
+                if body not in self.running:
+                    self.set_lease(body, None, f"{holder} disconnected for over {LEASE_TTL_S}s")
+
+    # ------------------------------------------------------------------ calls
+    def tool_list(self) -> list[dict]:
+        out = []
+        for t in self.tools.values():
+            props = dict(t.properties)
+            req = list(t.required)
+            if t.body:
+                props = {"body": {"type": "string", "description": "Body id, e.g. agent_3 (must be leased to you)"}, **props}
+                req = ["body", *req]
+            if t.kind == "job":
+                props["note"] = {"type": "string", "description": "Optional short line the body says in game chat"}
+            out.append({"name": t.name, "kind": t.kind, "description": t.description,
+                        "input_schema": {"type": "object", "properties": props, "required": req,
+                                         "additionalProperties": False}})
+        return out
+
+    def call(self, controller: str, tool: str, args: dict | None = None) -> dict:
+        """Run one tool for a controller. Returns the result or raises ToolError."""
+        args = dict(args or {})
+        self.touch(controller)
+        t = self.tools.get(tool)
+        if not t:
+            raise ToolError("unknown_tool", f"unknown tool {tool}")
+        missing = [k for k in (["body"] if t.body else []) + t.required if args.get(k) is None and k not in args]
+        if missing:
+            raise ToolError("bad_args", f"missing fields: {missing}")
+        if t.body:
+            self.require_lease(controller, args["body"])
+        try:
+            if t.kind != "job":
+                return t.fn(self, controller, args)
+            return self.start_job(controller, t, args)
+        except ToolError:
+            raise
+        except Exception as exc:
+            raise ToolError("game_error", f"{type(exc).__name__}: {str(exc)[:400]}")
+
+    # ------------------------------------------------------------------ jobs
+    def start_job(self, controller: str, t: Tool, args: dict) -> dict:
+        body = args["body"]
+        with self.lock:
+            if body in self.running:
+                j = self.running[body]
+                raise ToolError("busy", f"{body} is running {j.tool} ({j.id}); cancel_job it or wait")
+            job = Job(id="j" + uuid.uuid4().hex[:8], body=body, tool=t.name,
+                      args={k: v for k, v in args.items() if k not in ("body", "note")}, controller=controller)
+            work = t.fn(self, controller, args)           # validate args before the thread starts
+            self.jobs[job.id] = job
+            self.running[body] = job
+        note = args.get("note")
+        if note:
+            try:
+                self.d.call(body, "say", str(note)[:300], log=False)
+            except Exception:
+                pass
+
+        def run():
+            try:
+                res = work()
+                job.state, job.result = "done", _shrink(res if isinstance(res, dict) else {"result": res})
+            except JobCancelled:
+                job.state, job.result = "interrupted", {"reason": "cancelled"}
+            except Exception as exc:
+                job.state = "failed"
+                job.result = {"error": f"{type(exc).__name__}: {str(exc)[:400]}"}
+                try:
+                    job.result["inventory"] = A.inventory(self.d, body)
+                except Exception:
+                    pass
+            job.ended = time.time()
+            if getattr(job.thread, "fac_cancelled", False) and job.state == "done":
+                job.state = "interrupted"
+            with self.lock:
+                self.running.pop(body, None)
+            self._append_log("jobs.jsonl", job.view())
+            view = job.view()
+            self.emit(job.controller, "wake", "job", job=view)
+            others = self.controllers() - {job.controller}
+            if others:
+                self.emit(sorted(others), "ambient", "job", job={k: view[k] for k in ("id", "body", "tool", "state", "controller", "secs")})
+
+        th = threading.Thread(target=run, name=f"job-{body}-{job.id}", daemon=True)
+        job.thread = th
+        th.start()
+        return {"job_id": job.id, "body": body, "tool": t.name, "state": "running"}
+
+    def cancel_job(self, controller: str, job_id: str) -> dict:
+        job = self.jobs.get(job_id)
+        if not job:
+            raise ToolError("bad_args", f"no job {job_id}")
+        self.require_lease(controller, job.body)
+        if job.state != "running":
+            return {"job_id": job_id, "state": job.state}
+        job.thread.fac_cancelled = True
+        for m in ("stop_walking", "stop_mining"):
+            try:
+                self.d.call(job.body, m, log=False)
+            except Exception:
+                pass
+        return {"job_id": job_id, "state": "cancelling"}
+
+    # ------------------------------------------------------------------ messages
+    def message(self, sender: str, to: str, text: str) -> dict:
+        text = str(text)[:1000]
+        rec = {"from": sender, "to": to, "text": text, "t": round(time.time(), 3)}
+        self.messages.append(rec)
+        self._append_log("messages.jsonl", rec)
+        chat = text.replace("]==]", "] ==]").replace("\n", " ")
+        try:
+            self.d.lua(f"game.print('[{sender} → {to}] ' .. [==[{chat}]==], {{color={{r=0.6,g=0.9,b=1}}}}) rcon.print('1')")
+        except Exception:
+            pass
+        targets = sorted(self.controllers() - {sender}) if to == "all" else [to]
+        self.emit(targets, "wake", "message", message=rec, steer=True)
+        return {"delivered_to": targets}
+
+    # ------------------------------------------------------------------ background poll
+    def _poll_loop(self) -> None:
+        while not self._stop.wait(POLL_S):
+            try:
+                self.poll_once()
+            except Exception as exc:
+                self._append_log("errors.jsonl", {"where": "poll", "error": repr(exc)[:400]})
+
+    def poll_once(self) -> None:
+        self.expire_leases()
+        tech = B.technology(self.d)
+        now = {x["name"]: x for x in tech["researched"]}
+        if self._known_tech is not None:
+            for name in sorted(set(now) - self._known_tech):
+                self.emit("all", "wake", "research", technology=name, unlocks=now[name]["unlocks"])
+        self._known_tech = set(now)
+        missions = PG.evaluate(self.d)
+        states = {m["id"]: (m["state"], tuple(c["ok"] for c in m["criteria"])) for m in missions}
+        if self._mission_states is not None:
+            for m in missions:
+                if states[m["id"]] != self._mission_states.get(m["id"]):
+                    self.emit("all", "wake", "mission", mission=self._mission_view(m))
+        self._mission_states = states
+        if time.time() - self._last_summary >= SUMMARY_S:
+            self._last_summary = time.time()
+            self.emit("all", "ambient", "production", rates_per_min=self.rates())
+
+    def rates(self) -> dict:
+        lua = ("local st=game.forces.player.get_item_production_statistics(game.surfaces[1]) local o={} "
+               "for _,n in pairs(helpers.json_to_table([==[" + json.dumps(SUMMARY_ITEMS) + "]==])) do "
+               "o[n]=st.get_flow_count{name=n,category='input',precision_index=defines.flow_precision_index.ten_minutes} end "
+               "rcon.print(helpers.table_to_json(o))")
+        return {k: round(v, 1) for k, v in (self.d.lua(lua) or {}).items() if v}
+
+    def _mission_view(self, m: dict) -> dict:
+        return {**m, "claimed_by": self.claims.get(m["id"])}
+
+
+# ====================================================================== tools
+
+POS = {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}}, "required": ["x", "y"]}
+
+
+def _t(name, kind, desc, props=None, required=None, body=False):
+    def deco(fn):
+        _TOOLS.append(Tool(name, kind, desc, props or {}, required or [], fn, body))
+        return fn
+    return deco
+
+
+_TOOLS: list[Tool] = []
+
+
+def build_tools() -> list[Tool]:
+    return list(_TOOLS)
+
+
+def _any_body(g: Gateway, controller: str) -> str:
+    mine = g.my_bodies(controller)
+    if not mine:
+        raise ToolError("not_leased", "you hold no bodies")
+    return mine[0]
+
+
+# ---- reads -----------------------------------------------------------------
+
+@_t("tools", "read", "This tool list with schemas.")
+def _tools(g, c, a):
+    return {"tools": g.tool_list()}
+
+
+@_t("list_bodies", "read", "Every body: label, holder, position, busy job, inventory (inventory only for your bodies).")
+def _list_bodies(g, c, a):
+    metas = g.d.call("agent", "list_agent_meta", log=False)["result"]
+    out = []
+    for m in metas:
+        b = m["interface_name"]
+        job = g.running.get(b)
+        row = {"body": b, "label": m["label"], "holder": g.leases.get(b),
+               "position": {k: round(v, 1) for k, v in (m.get("position") or {}).items()},
+               "busy": job.view() if job else None}
+        if g.leases.get(b) == c:
+            row["inventory"] = A.inventory(g.d, b)
+        out.append(row)
+    return {"bodies": out, "you": c}
+
+
+@_t("world_summary", "read", "Known resource patches, charted reach from spawn, structures and technology.")
+def _world_summary(g, c, a):
+    with g.shared_world.lock:
+        patches = g.shared_world.world.patches()
+        charted = list(g.shared_world.world.charted)
+    names = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+    reach = {}
+    for cx, cy in charted:
+        x, y = cx * 32 + 16, cy * 32 + 16
+        bn = names[int(((math.degrees(math.atan2(y, x)) + 22.5) % 360) // 45)]
+        reach[bn] = max(reach.get(bn, 0), int(math.hypot(x, y)))
+    t = B.technology(g.d)
+    return {"charted_chunks": len(charted), "charted_reach_from_spawn_tiles": reach,
+            "patches": [{"id": p["id"], "name": p["name"], "tiles": p["tiles"], "center": p["center"],
+                         "distance_from_spawn": int(math.hypot(p["center"]["x"], p["center"]["y"]))} for p in patches],
+            "structures": B.structures(g.d),
+            "technology": {"researched": [x["name"] for x in t["researched"]], "current": t["current"], "next": t["next"]}}
+
+
+@_t("recipe", "read", "Recipe ingredients, craft time, whether unlocked/hand-craftable, which tech unlocks it.",
+    {"name": {"type": "string"}}, ["name"])
+def _recipe(g, c, a):
+    return B.recipe(g.d, a["name"])
+
+
+@_t("technology", "read", "Researched technologies, current research and what can be researched next.")
+def _technology(g, c, a):
+    return B.technology(g.d)
+
+
+@_t("progress", "read", "Mission ladder (docs/missions.toml) evaluated against the live game, with claims.",
+    {"mission": {"type": "string", "description": "Optional mission id"}})
+def _progress(g, c, a):
+    ms = [g._mission_view(m) for m in PG.evaluate(g.d)]
+    if a.get("mission"):
+        ms = [m for m in ms if m["id"] == a["mission"]]
+    return {"missions": ms}
+
+
+@_t("plan_status", "read", "A plan's progress: missing entities, furnace states, hopper/collector contents.",
+    {"plan_id": {"type": "string"}}, ["plan_id"])
+def _plan_status(g, c, a):
+    return PL.plan_status(g.d, a["plan_id"])
+
+
+@_t("find_site", "read", "Nearest origin where a layout fits on clear ground off ore.",
+    {"layout": {"type": "string", "enum": ["smelting_column"]}, "n_per_side": {"type": "integer"}, "near": POS},
+    ["layout", "n_per_side", "near"])
+def _find_site(g, c, a):
+    return PL.find_site(g.d, a["layout"], int(a["n_per_side"]), a["near"])
+
+
+@_t("jobs", "read", "Running jobs (all controllers) and your recent finished jobs.")
+def _jobs(g, c, a):
+    running = [j.view() for j in g.running.values()]
+    recent = [j.view() for j in list(g.jobs.values())[-30:] if j.controller == c and j.state != "running"]
+    return {"running": running, "recent": recent[-10:]}
+
+
+@_t("messages", "read", "Recent controller messages (last 50).", {"since": {"type": "number", "description": "Unix time"}})
+def _messages(g, c, a):
+    since = a.get("since") or 0
+    return {"messages": [m for m in g.messages if m["t"] > since]}
+
+
+# ---- instant ---------------------------------------------------------------
+
+@_t("research", "instant", "Queue a technology in the labs.", {"technology": {"type": "string"}}, ["technology"])
+def _research(g, c, a):
+    b = _any_body(g, c)
+    return g.d.call(b, "enqueue_research", a["technology"]).get("result")
+
+
+@_t("plan_layout", "instant", "Place a layout as ghosts and record it as a plan; any body can then build_plan it.",
+    {"layout": {"type": "string", "enum": ["smelting_column"]}, "origin": POS, "n_per_side": {"type": "integer"},
+     "ore": {"type": "string", "enum": ["iron-ore", "copper-ore"]}}, ["layout", "origin", "n_per_side", "ore"])
+def _plan_layout(g, c, a):
+    return PL.plan_layout(g.d, _any_body(g, c), a["layout"], a["origin"], int(a["n_per_side"]), ore=a["ore"])
+
+
+@_t("say", "instant", "Make a body say something in game chat.", {"text": {"type": "string"}}, ["text"], body=True)
+def _say(g, c, a):
+    return g.d.call(a["body"], "say", str(a["text"])[:500]).get("result")
+
+
+@_t("set_label", "instant", "Rename a body's display label (its id stays the same).", {"label": {"type": "string"}},
+    ["label"], body=True)
+def _set_label(g, c, a):
+    return g.d.call(a["body"], "set_label", str(a["label"])[:40]).get("result")
+
+
+@_t("cancel_job", "instant", "Cancel a running job on one of your bodies (it stops at its next game call).",
+    {"job_id": {"type": "string"}}, ["job_id"])
+def _cancel_job(g, c, a):
+    return g.cancel_job(c, a["job_id"])
+
+
+@_t("message", "instant", "Send a message to another controller (or 'all'); it wakes them and shows in game chat.",
+    {"to": {"type": "string"}, "text": {"type": "string"}}, ["to", "text"])
+def _message(g, c, a):
+    return g.message(c, a["to"], a["text"])
+
+
+@_t("claim_mission", "instant", "Claim a mission so the other controller knows you are working it.",
+    {"mission": {"type": "string"}}, ["mission"])
+def _claim(g, c, a):
+    holder = g.claims.get(a["mission"])
+    if holder and holder != c:
+        raise ToolError("claimed", f"{a['mission']} is claimed by {holder}")
+    g.claims[a["mission"]] = c
+    g._save_json("claims.json", g.claims)
+    g.emit(sorted(g.controllers() - {c}), "ambient", "claim", mission=a["mission"], claimed_by=c)
+    return {"mission": a["mission"], "claimed_by": c}
+
+
+@_t("release_mission", "instant", "Release a mission you claimed.", {"mission": {"type": "string"}}, ["mission"])
+def _release(g, c, a):
+    if g.claims.get(a["mission"]) == c:
+        g.claims.pop(a["mission"])
+        g._save_json("claims.json", g.claims)
+    return {"mission": a["mission"], "claimed_by": g.claims.get(a["mission"])}
+
+
+@_t("lease_offer", "instant", "Offer one of your bodies to another controller (they lease_accept it).",
+    {"to": {"type": "string"}, "reason": {"type": "string"}}, ["to"], body=True)
+def _lease_offer(g, c, a):
+    if a["body"] in g.running:
+        raise ToolError("busy", f"{a['body']} is running a job; wait or cancel_job first")
+    oid = "o" + uuid.uuid4().hex[:6]
+    g.offers[oid] = {"offer_id": oid, "body": a["body"], "from": c, "to": a["to"], "reason": a.get("reason", "")}
+    g.emit(a["to"], "wake", "lease_offer", offer=g.offers[oid], steer=True)
+    return g.offers[oid]
+
+
+@_t("lease_accept", "instant", "Accept a lease offer made to you.", {"offer_id": {"type": "string"}}, ["offer_id"])
+def _lease_accept(g, c, a):
+    off = g.offers.get(a["offer_id"])
+    if not off or off["to"] != c:
+        raise ToolError("bad_args", "no such offer for you")
+    if g.leases.get(off["body"]) != off["from"]:
+        g.offers.pop(a["offer_id"], None)
+        raise ToolError("not_leased", f"{off['from']} no longer holds {off['body']}")
+    g.offers.pop(a["offer_id"])
+    g.set_lease(off["body"], c, f"offer from {off['from']}: {off['reason']}")
+    return {"body": off["body"], "holder": c}
+
+
+@_t("lease_request", "instant", "Ask another controller (or 'all') for bodies; they get a wake event.",
+    {"from": {"type": "string"}, "count": {"type": "integer"}, "reason": {"type": "string"}}, ["from", "count", "reason"])
+def _lease_request(g, c, a):
+    targets = sorted(g.controllers() - {c}) if a["from"] == "all" else [a["from"]]
+    g.emit(targets, "wake", "lease_request", request={"by": c, "count": a["count"], "reason": a["reason"]}, steer=True)
+    return {"asked": targets}
+
+
+@_t("lease_release", "instant", "Put one of your bodies back in the pool.", {}, [], body=True)
+def _lease_release(g, c, a):
+    if a["body"] in g.running:
+        raise ToolError("busy", f"{a['body']} is running a job")
+    g.set_lease(a["body"], None, f"released by {c}")
+    return {"body": a["body"], "holder": None}
+
+
+@_t("lease_take", "instant", "Take a body from the pool (holder null).", {"target": {"type": "string"}}, ["target"])
+def _lease_take(g, c, a):
+    b = a["target"]
+    if b not in g.leases:
+        raise ToolError("bad_args", f"unknown body {b}")
+    if g.leases[b] is not None:
+        raise ToolError("not_leased", f"{b} is leased to {g.leases[b]}")
+    g.set_lease(b, c, "taken from pool")
+    return {"body": b, "holder": c}
+
+
+# ---- jobs (return a callable run in the body's job thread) ------------------
+
+def _job(name, desc, props=None, required=None):
+    return _t(name, "job", desc + " Runs as a job; the result arrives as a job event.", props, required, body=True)
+
+
+@_job("goto", "Walk to a position.", {"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"])
+def _goto(g, c, a):
+    return lambda: B.goto(g.d, a["body"], float(a["x"]), float(a["y"]))
+
+
+@_job("gather", "Walk to a patch and hand-mine (iron-ore, copper-ore, coal, stone, wood).",
+      {"resource": {"type": "string", "enum": ["iron-ore", "copper-ore", "coal", "stone", "wood"]},
+       "count": {"type": "integer"}, "patch_id": {"type": ["integer", "null"]}}, ["resource", "count"])
+def _gather(g, c, a):
+    return lambda: B.gather(g.d, a["body"], a["resource"], int(a["count"]), a.get("patch_id"))
+
+
+@_job("craft", "Hand-craft from the body's inventory.", {"recipe": {"type": "string"}, "count": {"type": "integer"}},
+      ["recipe", "count"])
+def _craft(g, c, a):
+    return lambda: B.craft(g.d, a["body"], a["recipe"], int(a["count"]))
+
+
+@_job("smelt", "Smelt ore from inventory in a nearby furnace and take the plates (max 50).",
+      {"ore": {"type": "string", "enum": ["iron-ore", "copper-ore"]}, "count": {"type": "integer"}}, ["ore", "count"])
+def _smelt(g, c, a):
+    return lambda: B.smelt(g.d, a["body"], a["ore"], int(a["count"]))
+
+
+@_job("build_drill", "Burner drill on a patch with a chest/furnace output, or a coal 'pair'.",
+      {"patch_id": {"type": "integer"}, "output": {"type": "string", "enum": ["chest", "furnace", "pair"]},
+       "fuel": {"type": "integer"}}, ["patch_id", "output", "fuel"])
+def _build_drill(g, c, a):
+    return lambda: B.build_drill(g.d, a["body"], int(a["patch_id"]), a["output"], max(2, min(10, int(a["fuel"]))))
+
+
+@_job("build_plan", "Fill a plan's ghosts from this body's inventory, nearest first.", {"plan_id": {"type": "string"}},
+      ["plan_id"])
+def _build_plan(g, c, a):
+    return lambda: PL.build_plan(g.d, a["body"], a["plan_id"])
+
+
+@_job("load_plan", "Fuel a plan's burner inserters and stock its hoppers.",
+      {"plan_id": {"type": "string"}, "ore_per_side": {"type": "integer"}}, ["plan_id"])
+def _load_plan(g, c, a):
+    return lambda: PL.load_plan(g.d, a["body"], a["plan_id"], ore_per_side=int(a.get("ore_per_side") or 0))
+
+
+@_job("deposit", "Put items into the chest at a position.",
+      {"position": POS, "item": {"type": "string"}, "count": {"type": "integer"}}, ["position", "item", "count"])
+def _deposit(g, c, a):
+    return lambda: B.deposit(g.d, a["body"], a["position"], a["item"], int(a["count"]))
+
+
+@_job("collect", "Take items from a chest or furnace output (count null = all).",
+      {"position": POS, "item": {"type": "string"}, "count": {"type": ["integer", "null"]}}, ["position", "item"])
+def _collect(g, c, a):
+    return lambda: B.collect(g.d, a["body"], a["position"], a["item"], a.get("count"))
+
+
+@_job("refuel", "Put coal from inventory into a drill or furnace.", {"position": POS, "coal": {"type": "integer"}},
+      ["position", "coal"])
+def _refuel(g, c, a):
+    return lambda: B.refuel(g.d, a["body"], a["position"], int(a["coal"]))
+
+
+@_job("upkeep", "One maintenance round: refuel everything low on coal, fetching coal as needed.",
+      {"min_coal": {"type": "integer"}})
+def _upkeep(g, c, a):
+    return lambda: B.upkeep(g.d, a["body"], int(a.get("min_coal") or 4))
+
+
+@_job("load_labs", "Split this body's science packs between all labs.", {"pack": {"type": "string"}}, ["pack"])
+def _load_labs(g, c, a):
+    return lambda: B.load_labs(g.d, a["body"], a["pack"])
+
+
+@_job("explore", "Walk a heading charting the map; stops on newly found resources.",
+      {"heading_deg": {"type": "number", "description": "0=east, 90=south, 180=west, 270=north"},
+       "max_distance": {"type": "number"}, "stop_on": {"type": "array", "items": {"type": "string"}}},
+      ["heading_deg", "max_distance"])
+def _explore(g, c, a):
+    from explore_leg import explore_leg
+    body = a["body"]
+    sw = g.shared_world
+
+    def run():
+        with sw.lock:
+            sw.active.add(body)
+            sw.inbox.setdefault(body, [])
+            sw.enemy_inbox.setdefault(body, [])
+        try:
+            r = explore_leg(g.d, body, float(a["heading_deg"]), max(64.0, min(800.0, float(a["max_distance"]))), 64,
+                            set(a.get("stop_on") or []) or None, world=sw)
+        finally:
+            sw.finish(body)
+        return {k: r.get(k) for k in ("stop_reason", "start", "end", "distance", "errors")} | {
+            "discoveries": [{"id": p["id"], "name": p["name"], "tiles": p["tiles"], "center": p["center"]}
+                            for p in r.get("discoveries", [])]}
+    return run

@@ -76,6 +76,26 @@ script.on_init(function()
         assert(not far,'out-of-range blueprint accepted')
         storage.bp_b.destroy()
     end)
+    check('mark and cancel deconstruction', function()
+        local ch=s.create_entity{name='wooden-chest',position={-3.5,-3.5},force='player'}
+        local tree=s.create_entity{name='tree-01',position={-5.5,-3.5}}
+        local r=call('mark_deconstruct',{{-7,-5},{-2,-2}})
+        assert(r.marked==2 and ch.to_be_deconstructed() and tree.to_be_deconstructed(),helpers.table_to_json(r))
+        local c=call('cancel_deconstruct',{{-7,-5},{-2,-2}},{'wooden-chest'})
+        assert(c.cancelled==1 and not ch.to_be_deconstructed() and tree.to_be_deconstructed(),helpers.table_to_json(c))
+        ch.destroy() tree.destroy()
+    end)
+    check('set_request on a requester chest', function()
+        local rq=s.create_entity{name='requester-chest',position={2.5,-5.5},force='player'}
+        local r=call('set_request','requester-chest',rq.position,1,'iron-plate',50)
+        assert(r.success and r.requests[1].item=='iron-plate' and r.requests[1].count==50,helpers.table_to_json(r))
+        local f=rq.get_logistic_sections().get_section(1).filters[1]
+        assert(f.value.name=='iron-plate' and f.min==50)
+        call('set_request','requester-chest',rq.position,1,nil,0)
+        local fs=rq.get_logistic_sections().get_section(1).filters
+        assert(not fs[1] or not fs[1].value,'slot not cleared')
+        rq.destroy()
+    end)
     check('batch creation API', function()
         local before=#remote.call('agent','list_agents')
         local created=remote.call('agent','create_agents',3)

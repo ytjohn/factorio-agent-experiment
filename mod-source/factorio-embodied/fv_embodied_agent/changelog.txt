@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-11-22
+  Features:
+    - Mod API v1 complete for the play world: mark_deconstruct, cancel_deconstruct (own entities, trees, rocks within 64 tiles) and set_request (requester/buffer chest slots).
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-11-22
   Features:

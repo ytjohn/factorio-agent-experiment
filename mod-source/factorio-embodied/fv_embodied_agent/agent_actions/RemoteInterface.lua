@@ -322,6 +322,36 @@ Returns immediately; completion signaled via UDP when crafting finishes.]],
             return self:create_blueprint(area, include_tiles)
         end,
     },
+    mark_deconstruct = {
+        category = "entity",
+        is_async = false,
+        doc = [[Mark own entities, trees and rocks in an area {{x1,y1},{x2,y2}} (within 64 tiles) for robot deconstruction; names optionally restricts by entity name.]],
+        paramspec = { _param_order = { "area", "names" } },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, area, names)
+            return self:mark_deconstruct(area, names)
+        end,
+    },
+    cancel_deconstruct = {
+        category = "entity",
+        is_async = false,
+        doc = [[Cancel deconstruction marks in an area.]],
+        paramspec = { _param_order = { "area", "names" } },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, area, names)
+            return self:cancel_deconstruct(area, names)
+        end,
+    },
+    set_request = {
+        category = "entity",
+        is_async = false,
+        doc = [[Set logistic request slot (default 1) on a requester/buffer chest in reach to item x count; count 0 or no item clears it.]],
+        paramspec = { _param_order = { "entity_name", "position", "slot", "item_name", "count" } },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, entity_name, position, slot, item_name, count)
+            return self:set_request(entity_name, position, slot, item_name, count)
+        end,
+    },
     -- ========================================================================
     -- SYNC: Entity Operations
     -- ========================================================================

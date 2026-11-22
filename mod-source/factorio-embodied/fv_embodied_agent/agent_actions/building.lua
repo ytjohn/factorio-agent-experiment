@@ -127,4 +127,68 @@ function BuildingActions.create_blueprint(self, area, include_tiles)
     end)
 end
 
+local function area_of(area)
+    if type(area) ~= "table" then error("area required") end
+    local lt = pos(area.left_top or area[1])
+    local rb = pos(area.right_bottom or area[2])
+    return { lt, rb }, { x = (lt.x + rb.x) / 2, y = (lt.y + rb.y) / 2 }
+end
+
+local function marked_in(self, area, names, cancel)
+    local c = valid_character(self)
+    local box, centre = area_of(area)
+    in_range(self, centre)
+    local filter = { area = box }
+    if names then filter.name = names end
+    local n, skipped = 0, 0
+    for _, e in pairs(c.surface.find_entities_filtered(filter)) do
+        local ours = e.force == c.force or e.type == "tree" or e.type == "simple-entity"
+            or e.force.name == "neutral"
+        if e.valid and ours and e.type ~= "character" and e.type ~= "resource" and e.name ~= "entity-ghost" then
+            if cancel then
+                if e.to_be_deconstructed() then
+                    e.cancel_deconstruction(c.force)
+                    if not e.to_be_deconstructed() then n = n + 1 end
+                end
+            elseif e.minable and not e.to_be_deconstructed() then
+                if e.order_deconstruction(c.force) then n = n + 1 else skipped = skipped + 1 end
+            end
+        end
+    end
+    return n, skipped
+end
+
+--- Mark entities in an area for deconstruction by robots (optionally only these names).
+function BuildingActions.mark_deconstruct(self, area, names)
+    local n, skipped = marked_in(self, area, names, false)
+    return { success = true, marked = n, skipped = skipped }
+end
+
+function BuildingActions.cancel_deconstruct(self, area, names)
+    local n = marked_in(self, area, names, true)
+    return { success = true, cancelled = n }
+end
+
+--- Set (or clear with count=0/nil item) a logistic request slot on a requester/buffer chest in reach.
+function BuildingActions.set_request(self, entity_name, position, slot, item_name, count)
+    valid_character(self)
+    local e = reachable_entity(self, entity_name, pos(position))
+    local sections = e.get_logistic_sections and e.get_logistic_sections()
+    if not sections then error("Agent: Entity has no logistic requests") end
+    local section = sections.get_section(1) or sections.add_section()
+    if not section then error("Agent: Could not get a logistic section") end
+    slot = slot or 1
+    if not item_name or (count or 0) <= 0 then
+        section.clear_slot(slot)
+        return { success = true, slot = slot, cleared = true }
+    end
+    if not prototypes.item[item_name] then error("Unknown item: " .. tostring(item_name)) end
+    section.set_slot(slot, { value = { name = item_name, quality = "normal" }, min = count })
+    local requests = {}
+    for i, f in pairs(section.filters) do
+        if f.value then requests[#requests + 1] = { slot = i, item = f.value.name, count = f.min } end
+    end
+    return { success = true, slot = slot, requests = requests }
+end
+
 return BuildingActions
