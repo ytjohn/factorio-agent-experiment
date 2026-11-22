@@ -65,6 +65,17 @@
   body.bg #legend { opacity: .8; }
   body.collapsed #side { display: none; }
 
+  #tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 9px; font-size: 12px; max-width: 280px; z-index: 5; }
+  #inspect { position: fixed; left: 10px; bottom: 62px; width: min(320px, 80vw); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; z-index: 4; }
+  #inspect .x { float: right; padding: 0 7px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 6px; }
+  .kv span:nth-child(odd) { color: var(--dim); }
+  .ent-title { font-weight: 600; font-size: 14px; }
+  .st-bad { color: var(--bad); } .st-warn { color: var(--warn); } .st-ok { color: var(--human); }
+  .live { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+  body.bg #inspect { display: none; }
   #login { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.7); }
   #login form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px;
     display: flex; flex-direction: column; gap: 10px; width: min(380px, 90vw); }
@@ -80,6 +91,8 @@
 <canvas id="map"></canvas>
 <div id="legend"></div>
 <div id="status" hidden></div>
+<div id="tip" hidden></div>
+<div id="inspect" hidden></div>
 
 <aside id="side">
   <header>
@@ -269,7 +282,7 @@ function apply(r) {
     case "ent+": for (const e of r.ents) S.ents.set(String(e[0]), e);
       for (const [n, p] of Object.entries(r.protos || {})) if (p) S.protos[n] = p; break;
     case "ent-": for (const i of r.ids) S.ents.delete(String(i)); break;
-    case "ent~": for (const [i, st, d] of r.ents) { const e = S.ents.get(String(i)); if (e) { e[5] = st; e[4] = d; } } break;
+    case "ent~": for (const [i, st, d, det] of r.ents) { const e = S.ents.get(String(i)); if (e) { e[5] = st; e[4] = d; if (det !== undefined) e[6] = det; } } break;
     case "body": S.bodyMeta[r.body] = r; break;
     case "ev": case "call": addFeed(r); break;
   }
@@ -609,15 +622,112 @@ addEventListener("keydown", (e) => {
   if (e.key === " ") { e.preventDefault(); document.getElementById("play").click(); }
 });
 
+// ---------------------------------------------------------------- inspecting buildings and bodies
+const PACKS = { "automation-science-pack": "red science", "logistic-science-pack": "green science",
+  "military-science-pack": "grey science", "chemical-science-pack": "blue science", "production-science-pack": "purple science",
+  "utility-science-pack": "yellow science", "space-science-pack": "white science" };
+const itemName = (n) => PACKS[n] || String(n).replace(/-/g, " ");
+const STATUS_WORDS = { waiting_for_space_in_destination: "output blocked", full_output: "output full",
+  no_ingredients: "no ingredients", waiting_for_source_items: "waiting for items", normal: "ok", working: "working",
+  no_fuel: "no fuel", no_power: "no power", low_power: "low power", missing_science_packs: "missing science packs",
+  no_research_in_progress: "no research running", item_ingredient_shortage: "short of ingredients",
+  no_minable_resources: "ore depleted", no_recipe: "no recipe set" };
+function statusHtml(st) {
+  if (!st) return "";
+  const cls = BAD.has(st) ? "st-bad" : WARN.has(st) ? "st-warn" : st === "working" ? "st-ok" : "";
+  return `<span class="${cls}">${esc(STATUS_WORDS[st] || st.replace(/_/g, " "))}</span>`;
+}
+function entBox(e) {
+  const p = S.protos[e[1]] || [1, 1, ""];
+  let [w, h] = p;
+  if ((e[4] === 4 || e[4] === 12) && w !== h) [w, h] = [h, w];
+  return { w, h, type: p[2] };
+}
+function toWorld(cx, cy) { return { x: S.cam.x + (cx - innerWidth / 2) / S.cam.z, y: S.cam.y + (cy - innerHeight / 2) / S.cam.z }; }
+function hitTest(cx, cy) {
+  const p = toWorld(cx, cy);
+  for (const b of bodiesAt(S.clock)) {
+    if (Math.hypot(b.x - p.x, b.y - p.y) * S.cam.z <= Math.max(7, S.cam.z * 0.7)) return { body: b };
+  }
+  let best = null;
+  for (const e of S.ents.values()) {
+    const { w, h } = entBox(e);
+    if (Math.abs(p.x - e[2]) <= w / 2 && Math.abs(p.y - e[3]) <= h / 2 && (!best || w * h < best.a)) best = { ent: e, a: w * h };
+  }
+  return best;
+}
+function entHtml(e, live) {
+  const { w, h, type } = entBox(e), d = e[6] || {};
+  const rows = [];
+  if (e[5]) rows.push(["status", statusHtml(e[5])]);
+  if (d.r) rows.push([type === "furnace" ? "smelting" : "making", esc(itemName(d.r))]);
+  if (d.f && d.f.length) rows.push([d.m === "blacklist" ? "never moves" : "only moves", esc(d.f.map(itemName).join(", "))]);
+  rows.push(["at", `${e[2]}, ${e[3]}` + (w * h > 1 ? ` (${w}×${h})` : "")]);
+  let html = `<div class="ent-title">${esc(itemName(e[1]))}</div><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div>`;
+  if (live) html += live;
+  return html;
+}
+function bodyHtml(b) {
+  const meta = S.bodyMeta["agent_" + b.id] || {}, j = meta.job;
+  const rows = [["held by", esc(meta.holder || "nobody (pool)")], ["doing", esc(j ? j.tool : "nothing")]];
+  if (j && j.target) rows.push(["heading to", `${Math.round(j.target.x)}, ${Math.round(j.target.y)}`]);
+  rows.push(["at", `${b.x.toFixed(1)}, ${b.y.toFixed(1)}`]);
+  return `<div class="ent-title" style="color:${holderColor(meta.holder)}">${esc(b.label || "body-" + b.id)}</div>` +
+    `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div>`;
+}
+const tip = document.getElementById("tip"), insp = document.getElementById("inspect");
+function showTip(cx, cy) {
+  const h = hitTest(cx, cy);
+  if (!h) { tip.hidden = true; cv.style.cursor = ""; return; }
+  cv.style.cursor = "pointer";
+  tip.innerHTML = h.body ? bodyHtml(h.body) : entHtml(h.ent) + `<div style="color:var(--dim);margin-top:4px">click for contents</div>`;
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(cx + 14, innerWidth - r.width - 8) + "px";
+  tip.style.top = Math.min(cy + 14, innerHeight - r.height - 60) + "px";
+}
+async function inspectAt(cx, cy) {
+  const h = hitTest(cx, cy);
+  if (!h) { insp.hidden = true; return; }
+  const close = `<button class="x" onclick="document.getElementById('inspect').hidden=true">✕</button>`;
+  if (h.body) { S.follow = "agent_" + h.body.id; legendKey = ""; insp.innerHTML = close + bodyHtml(h.body); insp.hidden = false; return; }
+  const e = h.ent;
+  insp.innerHTML = close + entHtml(e, `<div class="live" style="color:var(--dim)">asking the game…</div>`);
+  insp.hidden = false;
+  const res = await req({ type: "inspect", x: e[2], y: e[3] });
+  if (insp.hidden) return;
+  let live;
+  const ent = res && res.ok && res.result && (res.result.entities || [])[0];
+  if (!ent) live = `<div class="live" style="color:var(--dim)">not there now${res && !res.ok ? ": " + esc((res.error || {}).message || "") : ""}</div>`;
+  else {
+    const rows = [];
+    if (ent.status) rows.push(["status", statusHtml(ent.status)]);
+    if (ent.recipe) rows.push(["making", esc(itemName(ent.recipe))]);
+    if (ent.filters && ent.filters.length) rows.push([ent.filter_mode === "blacklist" ? "never moves" : "only moves", esc(ent.filters.map(itemName).join(", "))]);
+    const items = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${esc(itemName(k))}`).join(", ");
+    rows.push(["contains", items(ent.contents) || "nothing"]);
+    if (ent.holding) rows.push(["holding", items(ent.holding)]);
+    live = `<div class="live"><b>now</b> <span style="color:var(--dim)">(${hhmmss(res.now)}, not replay time)</span>` +
+      `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div></div>`;
+  }
+  insp.innerHTML = close + entHtml(e, live);
+}
+
 // ---------------------------------------------------------------- pan / zoom
-cv.addEventListener("pointerdown", (e) => { S.dragging = { x: e.clientX, y: e.clientY }; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointerdown", (e) => { S.dragging = { x: e.clientX, y: e.clientY }; S.down = { x: e.clientX, y: e.clientY };
+  tip.hidden = true; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointerleave", () => { tip.hidden = true; });
 cv.addEventListener("pointermove", (e) => {
-  if (!S.dragging) return;
+  if (!S.dragging) { if (e.pointerType === "mouse") showTip(e.clientX, e.clientY); return; }
   const dx = e.clientX - S.dragging.x, dy = e.clientY - S.dragging.y;
   if (Math.abs(dx) + Math.abs(dy) > 3 && S.follow) { S.follow = null; legendKey = ""; }
   S.cam.x -= dx / S.cam.z; S.cam.y -= dy / S.cam.z; S.dragging = { x: e.clientX, y: e.clientY };
 });
-cv.addEventListener("pointerup", () => { S.dragging = null; cv.classList.remove("drag"); });
+cv.addEventListener("pointerup", (e) => {
+  S.dragging = null; cv.classList.remove("drag");
+  if (S.down && Math.abs(e.clientX - S.down.x) + Math.abs(e.clientY - S.down.y) < 5) inspectAt(e.clientX, e.clientY);
+  S.down = null;
+});
 cv.addEventListener("wheel", (e) => {
   e.preventDefault();
   const k = Math.exp(-e.deltaY * 0.0015), z = Math.min(48, Math.max(0.6, S.cam.z * k));

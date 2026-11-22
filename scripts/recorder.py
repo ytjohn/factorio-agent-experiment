@@ -33,7 +33,14 @@ ENTS_LUA = """local es=game.surfaces[1].find_entities_filtered{force='player'} l
 for k,v in pairs(defines.entity_status) do st[v]=k end
 for _,e in pairs(es) do if e.type~='character' then
   local id=e.unit_number or (e.name..'@'..e.position.x..','..e.position.y)
-  o[#o+1]={id,e.name,e.position.x,e.position.y,e.direction,e.status and st[e.status] or ''}
+  local d=nil
+  pcall(function() local rc=e.get_recipe() if rc then d={r=rc.name} end end)
+  if not d and e.type=='furnace' then pcall(function() local p=e.previous_recipe if p then d={r=(p.name and (p.name.name or p.name)) or nil} end end) end
+  if e.type=='inserter' and e.filter_slot_count>0 and e.use_filters then
+    local f={} for i=1,e.filter_slot_count do local x=e.get_filter(i) if x then f[#f+1]=x.name or x end end
+    if #f>0 then d=d or {} d.f=f d.m=e.inserter_filter_mode end
+  end
+  o[#o+1]={id,e.name,e.position.x,e.position.y,e.direction,e.status and st[e.status] or '',d}
   if not pr[e.name] then pr[e.name]={e.tile_width,e.tile_height,e.type} end
 end end
 rcon.print(helpers.table_to_json({e=o,p=pr}))"""
@@ -183,8 +190,8 @@ class Recorder:
         else:
             added = [e for i, e in cur.items() if i not in self._ents]
             removed = [self._ents[i][0] for i in self._ents if i not in cur]
-            changed = [[e[0], e[5], e[4]] for i, e in cur.items()
-                       if i in self._ents and (self._ents[i][5] != e[5] or self._ents[i][4] != e[4])]
+            changed = [[e[0], e[5], e[4], e[6] if len(e) > 6 else None] for i, e in cur.items()
+                       if i in self._ents and (self._ents[i][4:] != e[4:])]
             if added:
                 protos = {e[1]: (r.get("p") or {}).get(e[1]) for e in added}
                 self.write("ent+", tick=tick, ents=added, protos=protos)

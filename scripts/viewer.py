@@ -136,10 +136,12 @@ class Replays:
                 for i in r["ids"]:
                     ents.pop(str(i), None)
             elif k == "ent~":
-                for i, st, d in r["ents"]:
+                for i, st, d, *det in r["ents"]:
                     if str(i) in ents:
-                        e = list(ents[str(i)])
+                        e = list(ents[str(i)]) + [None] * (7 - len(ents[str(i)]))
                         e[5], e[4] = st, d
+                        if det:
+                            e[6] = det[0]
                         ents[str(i)] = e
             elif k == "bodies":
                 bodies = r
@@ -168,7 +170,7 @@ class Replays:
 
 
 class GatewayChat:
-    """The viewer's 'web' login on the gateway, used only for web_chat."""
+    """The viewer's 'web' login on the gateway: web_chat, and reads for inspecting a building."""
 
     def __init__(self, url: str, token: str):
         self.url, self.token, self.ws, self.n = url, token, None, 0
@@ -194,6 +196,20 @@ class GatewayChat:
             m = json.loads(await asyncio.wait_for(self.ws.recv(), 15))
             if m.get("type") == "reply" and m.get("id") == cid:
                 return m
+
+    async def call(self, tool: str, args: dict) -> dict:
+        """A read on the gateway (the web login may only read and chat)."""
+        async with self.lock:
+            for attempt in (1, 2):
+                try:
+                    if self.ws is None:
+                        self.ws = await self._connect()
+                    return await self._call(tool, args)
+                except Exception as exc:
+                    self.ws = None
+                    if attempt == 2:
+                        return {"ok": False, "error": {"code": "gateway", "message": str(exc)[:200]}}
+        return {"ok": False}
 
     async def chat(self, player: str, text: str) -> dict:
         async with self.lock:
@@ -268,6 +284,10 @@ def main() -> None:
                     reply = {"type": "records", "from": t0, "upto": upto, "records": recs}
                 elif typ == "index":
                     reply = {"type": "index", "index": await asyncio.to_thread(replays.index)}
+                elif typ == "inspect":
+                    res = await gw.call("entities", {"near": {"x": float(m["x"]), "y": float(m["y"])},
+                                                     "radius": 0.7, "limit": 1, "contents": True})
+                    reply = {"type": "inspect_result", **res}
                 elif typ == "chat":
                     text = str(m.get("text") or "").strip()[:500]
                     res = await gw.chat(a.name, text) if text else {"ok": False}

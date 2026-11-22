@@ -31,13 +31,19 @@ for _,e in pairs(s.find_entities_filtered(f)) do
       pcall(function() local rc=e.get_recipe() if rc then r.recipe=rc.name end end)
       pcall(function() if e.electric_buffer_size and e.electric_buffer_size>0 then r.energy=math.floor(e.energy) end end)
       if q.contents then
-        local c={{}}
+        local c={{}} local done={{}}
         for _,i in pairs({{defines.inventory.chest, defines.inventory.fuel, defines.inventory.crafter_input,
                           defines.inventory.crafter_output, defines.inventory.lab_input}}) do
+          if not done[i] then done[i]=true    -- several defines share an index (chest = fuel = 1)
           pcall(function() local inv=e.get_inventory(i) if inv then for _,it in pairs(inv.get_contents()) do
-            c[it.name]=(c[it.name] or 0)+it.count end end end)
+            c[it.name]=(c[it.name] or 0)+it.count end end end) end
         end
         if next(c) then r.contents=c end
+        pcall(function() if e.held_stack and e.held_stack.valid_for_read then r.holding={{[e.held_stack.name]=e.held_stack.count}} end end)
+      end
+      if e.type=='inserter' then pcall(function() if e.filter_slot_count>0 and e.use_filters then
+        local fl={{}} for i=1,e.filter_slot_count do local x=e.get_filter(i) if x then fl[#fl+1]=x.name or x end end
+        r.filters=fl r.filter_mode=e.inserter_filter_mode end end)
       end
       out[#out+1]=r
     end

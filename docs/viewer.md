@@ -7,7 +7,9 @@ Run: `.venv/bin/python scripts/viewer.py` (add `--host 0.0.0.0` for the LAN), th
 `http://127.0.0.1:27200/#t=<FAC_VIEWER_TOKEN>` once (the token is in
 `~/.config/factorio-agents/web.env`, created on first start); the page remembers it.
 Keys: `space` pause, `b` background mode, `f` hide the feed. Drag to pan, wheel to zoom, click a
-body in the top-left list to follow it.
+body in the top-left list to follow it. Hover a building for what it is, its status, recipe and
+inserter filters (as recorded at that moment); click it for what it contains **now** (a live read
+through the gateway, marked as such). Click a body to follow it.
 
 A page for watching the agents without the game client: a drawn map with the bodies moving on
 it, a feed of everything that happens (game chat, agent messages, jobs, reviews), and a box to
@@ -40,8 +42,8 @@ recorder shares its connection; nothing else talks to the game.
 |---|---|---|
 | `header` | first line | world id, seed, bodies, recorder version, cadences |
 | `terrain` | start, then every 10 min | bounding box of the charted area; ground colour per 4×4 cell (tile names + index grid); resource tiles `[name, x, y, amount]`; water tiles as runs per row; tree count per 4×4 cell; rock positions |
-| `ents` | start, then every 5 min (keyframe) | every player building: `[id, name, x, y, dir, status]` |
-| `ent+` / `ent-` / `ent~` | every 10 s, if anything changed | added buildings; removed ids; `[id, status, dir]` changes |
+| `ents` | start, then every 5 min (keyframe) | every player building: `[id, name, x, y, dir, status, details]` (details: recipe `r`, inserter filters `f` and mode `m`, or null) |
+| `ent+` / `ent-` / `ent~` | every 10 s, if anything changed | added buildings; removed ids; `[id, status, dir, details]` changes |
 | `bodies` | every 0.5 s (when someone moved; at least every 5 s) | `[[agent_id, x, y, label], …]` |
 | `body` | when it changes | one body's lease holder and running job (id, tool, target position) |
 | `ev` | every gateway event | the event as controllers get it (`job`, `message`, `chat`, `lease`, `research`, `mission`, `checkpoint`, `report`, `review`, …), with `to` |
