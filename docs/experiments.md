@@ -352,6 +352,32 @@ chest would automate it); action budget per turn (the lead serialises
 one-agent tasks; idle agent_2 was unused); recording agent ownership of
 structures.
 
+**E12 Belts, inserters and layout templates** — `next` (planned 2026-11-21).
+Target (user): smelting columns like the classic early layouts: two furnace
+rows along a belt carrying ore and coal on separate lanes. Splitter and
+underground belt are **locked** (`logistics`, needs red science + powered
+lab); transport-belt and burner-inserter are available; inserter and
+small-electric-pole are unlocked but need power. So the first column uses
+belts, sideloading and burner inserters. Validate before missions:
+- A. Belt runs/corners with 2.x directions (N0 E4 S8 W12); connection; flow.
+- B. Belt observation tool: items per lane at a point; throughput over time.
+- C. Drill → belt: which lane ore lands on.
+- D. Lane control by sideloading: coal on one lane, ore on the other.
+- E. Burner inserter: pickup/drop orientation; self-refuel from coal it moves;
+  belt → furnace (ore to input, coal to fuel); furnace → belt/chest.
+- F. Layout templates: `smelting_column(origin, n, ore)` → entity list, dry-run
+  placement check, bill of materials; agents build; script verifies flows.
+  The LLM chooses what/where, never single tiles.
+- G. Ghosts first: show the plan in game, agents fill ghosts.
+- H. Agent → agent handoff via chest; split a build list across agents.
+- I. Deconstruct/repair mistakes.
+Materials: an 8-furnace burner column ≈ 40 stone + ~140 iron plates; one iron
+drill gives ~15 plates/min, so scale iron (3–4 drill→furnace pairs) first.
+
+**E13 Power** — `queued`. Offshore pump → boiler → steam engine → poles near
+the spawn lake; network status; electric inserters; a powered lab
+(automation-science-pack triggers on crafting a lab).
+
 ### Parked
 
 **Enemies.** Off now. When relevant: avoidance (keep explore legs outside a
