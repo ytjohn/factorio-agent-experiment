@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factorio agents</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: rgba(22, 25, 30, 0.94); --panel-soft: rgba(22, 25, 30, 0.72);
+    --line: #2c3139; --text: #e4e6ea; --dim: #8d939c; --accent: #f0a030;
+    --lead-a: #ff8c1a; --lead-b: #29c5f6; --pool: #b8b8b8; --human: #8be28b; --bad: #ff4d4d; --warn: #ffb020;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #map { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; }
+  #map.drag { cursor: grabbing; }
+  button { font: inherit; color: var(--text); background: #262a31; border: 1px solid var(--line);
+    border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: #30353e; }
+  button.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  input[type=text], input[type=password] { font: inherit; color: var(--text); background: #1c1f25;
+    border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+
+  #side { position: fixed; top: 0; right: 0; bottom: 52px; width: min(400px, 92vw);
+    display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line);
+    transition: background .3s; }
+  #side header { display: flex; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #side header .title { font-weight: 600; margin-right: auto; }
+  #feed { flex: 1; overflow-y: auto; padding: 6px 10px; }
+  .item { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); word-wrap: break-word; }
+  .item .ts { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .item .who { font-weight: 600; }
+  .item.chat .text { color: #fff; }
+  .item.activity .text, .item.all .text { color: #c3c8cf; }
+  .item.all { font-size: 12px; color: var(--dim); }
+  .item.local { opacity: .65; font-style: italic; }
+  .item ul { margin: 2px 0 0 18px; padding: 0; }
+  #chatform { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+  #chatform input { flex: 1; min-width: 0; }
+
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
+  #bar input[type=range] { flex: 1; min-width: 80px; accent-color: var(--accent); }
+  #clock { font-variant-numeric: tabular-nums; min-width: 150px; color: var(--dim); }
+  #clock b { color: var(--text); font-weight: 600; }
+
+  #legend { position: fixed; top: 10px; left: 10px; background: var(--panel-soft); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; max-width: 46vw; }
+  #legend .row { display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 2px 0; white-space: nowrap; }
+  #legend .row.sel { color: var(--accent); }
+  #legend .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  #legend .job { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  #status { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: var(--panel);
+    border: 1px solid var(--line); padding: 4px 12px; border-radius: 6px; color: var(--warn); }
+
+  /* background mode: map first, feed as a fading corner overlay */
+  body.bg #side { top: auto; height: 38vh; bottom: 12px; right: 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--panel-soft); }
+  body.bg #side header button:not(#bgbtn), body.bg #chatform { display: none; }
+  body.bg #bar { opacity: 0; transition: opacity .3s; }
+  body.bg #bar:hover { opacity: 1; }
+  body.bg #legend { opacity: .8; }
+  body.collapsed #side { display: none; }
+
+  #login { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.7); }
+  #login form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px;
+    display: flex; flex-direction: column; gap: 10px; width: min(380px, 90vw); }
+
+  @media (max-width: 700px) {
+    #side { top: auto; height: 45vh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); }
+    #clock { min-width: 0; font-size: 12px; }
+    #legend { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="legend"></div>
+<div id="status" hidden></div>
+
+<aside id="side">
+  <header>
+    <span class="title">Feed</span>
+    <button data-f="chat" title="Chat and agent messages">Chat</button>
+    <button data-f="activity" class="on" title="Plus jobs, leases, research, missions">Activity</button>
+    <button data-f="all" title="Plus every action the agents take">All</button>
+    <button id="bgbtn" title="Background mode (b)">◱</button>
+  </header>
+  <div id="feed"></div>
+  <form id="chatform" autocomplete="off">
+    <input id="chatin" type="text" placeholder="Chat to the agents (@lead-a to address one)" maxlength="500">
+    <button type="submit">Send</button>
+  </form>
+</aside>
+
+<div id="bar">
+  <button id="play" title="Pause / play (space)">❚❚</button>
+  <button class="spd on" data-s="1">1×</button>
+  <button class="spd" data-s="4">4×</button>
+  <button class="spd" data-s="16">16×</button>
+  <input id="scrub" type="range" min="0" max="1" step="1" value="1">
+  <button id="live" class="on" title="Back to live">Live</button>
+  <span id="clock"></span>
+  <button id="feedbtn" title="Show / hide the feed (f)">☰</button>
+</div>
+
+<div id="login" hidden>
+  <form id="loginform">
+    <b>Viewer token</b>
+    <span style="color:var(--dim)">FAC_VIEWER_TOKEN in ~/.config/factorio-agents/web.env</span>
+    <input id="tokin" type="password" autocomplete="current-password">
+    <button type="submit">Connect</button>
+  </form>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- constants
+const READS = new Set(["tools","list_bodies","world_summary","recipe","technology","progress","plan_status","find_site",
+  "jobs","messages","stocks","factory_report","reports","entities","find_spot"]);
+const HOLDER_COLOR = { "lead-a": "#ff8c1a", "lead-b": "#29c5f6" };
+const ORE = { "iron-ore": [93,124,153], "copper-ore": [205,98,45], "coal": [30,30,30], "stone": [176,154,108],
+  "uranium-ore": [108,208,64], "crude-oil": [170,60,170] };
+const BAD = new Set(["no_fuel","no_power","no_minable_resources","broken","low_power","no_input_fluid","disabled_by_script"]);
+const WARN = new Set(["full_output","waiting_for_space_in_destination","no_ingredients","item_ingredient_shortage",
+  "no_recipe","missing_required_fluid","fluid_ingredient_shortage"]);
+const MACHINES = new Set(["mining-drill","furnace","assembling-machine","lab","boiler","generator","rocket-silo"]);
+
+function groundColor(name) {
+  const n = name || "";
+  if (n.includes("deepwater")) return "#123a5c";
+  if (n.includes("water")) return "#1d5580";
+  if (n.startsWith("grass")) return ["#3c4a25","#435127","#4a5629","#3a4522"][(parseInt(n.slice(-1)) || 1) % 4];
+  if (n.startsWith("dry-dirt")) return "#6b5a3e";
+  if (n.startsWith("dirt")) return ["#5c4b31","#625035","#58472e","#665437","#5f4d33","#6a573a","#55452d"][(parseInt(n.slice(-1)) || 1) % 7];
+  if (n.startsWith("sand")) return ["#8a774f","#93805a","#7f6d48"][(parseInt(n.slice(-1)) || 1) % 3];
+  if (n.startsWith("red-desert")) return "#7a5233";
+  if (n.includes("landfill")) return "#5a5040";
+  if (n.includes("concrete") || n.includes("brick")) return "#6d6d6d";
+  return "#4a4a3a";
+}
+function entColor(name, type) {
+  if (type === "mining-drill") return name.startsWith("burner") ? "#8b6b3b" : "#3f72b5";
+  if (type === "furnace") return name.startsWith("stone") ? "#b0662c" : "#8996a8";
+  if (type === "assembling-machine") return "#68809e";
+  if (type === "lab") return "#cfc35a";
+  if (type === "inserter") return name.startsWith("burner") ? "#a07c3a" : "#e5b532";
+  if (type === "transport-belt" || type === "underground-belt" || type === "splitter") return "#a88722";
+  if (type === "container" || type === "logistic-container") return "#9a6a33";
+  if (type === "electric-pole") return "#6f5034";
+  if (type === "boiler") return "#8f8f8f";
+  if (type === "generator") return "#a5aaad";
+  if (type === "offshore-pump") return "#4a9a8a";
+  if (type === "pipe" || type === "pipe-to-ground") return "#7f9aa8";
+  if (type === "rocket-silo") return "#e0e0e0";
+  return "#8a8a8a";
+}
+const holderColor = (h) => HOLDER_COLOR[h] || "#b8b8b8";
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clip = (s, n) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const hhmmss = (t) => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+// ---------------------------------------------------------------- state
+const S = {
+  ws: null, nextId: 1, pending: new Map(), offset: 0, delay: 45, name: "",
+  index: [], live: true, playing: true, speed: 1, clock: 0, fetchedTo: 0, fetching: false, lastFetch: 0,
+  seekGen: 0,
+  terrain: null, terrainCanvas: null, ents: new Map(), protos: {},
+  samples: [],            // bodies records, sorted by t (kept ahead of the clock for interpolation)
+  queue: [],              // other records not yet applied, sorted by t
+  bodyMeta: {},           // "agent_N" -> {holder, job}
+  feed: [], feedShown: 0, filter: store.get("facFilter") || "activity",
+  cam: { x: 0, y: 0, z: 8 }, follow: "all", dragging: null,
+};
+const serverNow = () => Date.now() / 1000 + S.offset;
+
+// ---------------------------------------------------------------- connection
+function token() {
+  const m = location.hash.match(/t=([^&]+)/);
+  if (m) { store.set("facViewerToken", decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname); }
+  return store.get("facViewerToken");
+}
+function status(text) { const el = document.getElementById("status"); el.textContent = text || ""; el.hidden = !text; }
+
+function connect() {
+  const tok = token();
+  if (!tok) { document.getElementById("login").hidden = false; return; }
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  S.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", token: tok }));
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.now) S.offset = m.now - Date.now() / 1000;
+    if (m.type === "error") { store.set("facViewerToken", ""); status("Bad token"); document.getElementById("login").hidden = false; return; }
+    if (m.type === "welcome") {
+      status(""); S.delay = m.delay; S.name = m.name; S.index = m.index;
+      document.getElementById("chatin").placeholder = `Chat as ${m.name} (@lead-a to address one)`;
+      seek(S.live ? serverNow() - S.delay : S.clock || serverNow() - S.delay);
+      return;
+    }
+    const cb = S.pending.get(m.id);
+    if (cb) { S.pending.delete(m.id); cb(m); }
+  };
+  ws.onclose = () => { status("Disconnected, retrying…"); S.pending.clear(); S.fetching = false; setTimeout(connect, 3000); };
+}
+function req(msg) {
+  return new Promise((resolve) => {
+    if (!S.ws || S.ws.readyState !== 1) return resolve(null);
+    const id = S.nextId++;
+    S.pending.set(id, resolve);
+    S.ws.send(JSON.stringify({ ...msg, id }));
+  });
+}
+
+// ---------------------------------------------------------------- seek / fetch / apply
+async function seek(t) {
+  const gen = ++S.seekGen;
+  const st = await req({ type: "seek", t });
+  if (!st || gen !== S.seekGen) return;
+  S.clock = t; S.fetchedTo = t; S.queue = []; S.samples = [];
+  S.ents = new Map((st.ents || []).map((e) => [String(e[0]), e]));
+  S.protos = st.protos || {};
+  if (st.terrain && st.terrain !== S.terrain) setTerrain(st.terrain);
+  if (st.bodies) S.samples.push(st.bodies);
+  S.bodyMeta = {};
+  for (const [b, r] of Object.entries(st.body || {})) S.bodyMeta[b] = r;
+  S.feed = []; S.feedShown = 0; seen.clear(); document.getElementById("feed").innerHTML = "";
+  for (const r of st.feed || []) addFeed(r);
+  renderFeed(true);
+  if (S.cam.z === 8 && S.cam.x === 0 && S.cam.y === 0) centerOnBodies(true);
+  req({ type: "index" }).then((m) => { if (m) S.index = m.index; });
+}
+
+async function maybeFetch() {
+  const now = serverNow();
+  const want = Math.min(now, S.clock + 60 * S.speed);
+  if (S.fetching || S.fetchedTo >= want - 1 || performance.now() - S.lastFetch < 1000) return;
+  S.fetching = true; S.lastFetch = performance.now();
+  const gen = S.seekGen;
+  const res = await req({ type: "range", from: S.fetchedTo, to: want + 30 * S.speed });
+  S.fetching = false;
+  if (!res || gen !== S.seekGen) return;
+  for (const r of res.records) {
+    if (r.k === "bodies") S.samples.push(r);
+    else if (r.k !== "header") S.queue.push(r);
+  }
+  S.fetchedTo = Math.max(S.fetchedTo, res.upto);
+}
+
+function applyUpTo(t) {
+  let n = 0;
+  while (n < S.queue.length && S.queue[n].t <= t) apply(S.queue[n++]);
+  if (n) S.queue.splice(0, n);
+  // keep 30 s of body history for trails, plus everything ahead
+  let drop = 0;
+  while (drop < S.samples.length - 2 && S.samples[drop + 1].t < t - 30) drop++;
+  if (drop) S.samples.splice(0, drop);
+}
+
+function apply(r) {
+  switch (r.k) {
+    case "terrain": setTerrain(r); break;
+    case "ents": S.ents = new Map(r.ents.map((e) => [String(e[0]), e])); Object.assign(S.protos, r.protos || {}); break;
+    case "ent+": for (const e of r.ents) S.ents.set(String(e[0]), e);
+      for (const [n, p] of Object.entries(r.protos || {})) if (p) S.protos[n] = p; break;
+    case "ent-": for (const i of r.ids) S.ents.delete(String(i)); break;
+    case "ent~": for (const [i, st, d] of r.ents) { const e = S.ents.get(String(i)); if (e) { e[5] = st; e[4] = d; } } break;
+    case "body": S.bodyMeta[r.body] = r; break;
+    case "ev": case "call": addFeed(r); break;
+  }
+}
+
+// ---------------------------------------------------------------- terrain
+function setTerrain(t) {
+  S.terrain = t;
+  const [x0, y0, x1, y1] = t.bbox, C = t.cell, P = 2;   // 2 px per tile
+  const cv = document.createElement("canvas");
+  cv.width = (x1 - x0) * P; cv.height = (y1 - y0) * P;
+  const g = cv.getContext("2d");
+  const names = t.ground.names, key = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  t.ground.rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      g.fillStyle = groundColor(names[key.indexOf(row[i]) - 1]);
+      g.fillRect(i * C * P, j * C * P, C * P, C * P);
+    }
+  });
+  const tr = t.trees || [];
+  for (let i = 0; i < tr.length; i += 3) {
+    g.fillStyle = `rgba(20,45,15,${Math.min(0.85, 0.12 + tr[i + 2] * 0.07)})`;
+    g.fillRect(tr[i] * C * P, tr[i + 1] * C * P, C * P, C * P);
+  }
+  g.fillStyle = "#1d5580";
+  const w = t.water || [];
+  for (let i = 0; i < w.length; i += 2) g.fillRect((w[i] - x0) * P, (w[i + 1] - y0) * P, P, P);
+  const rn = t.resources.names, rf = t.resources.flat;
+  for (let i = 0; i < rf.length; i += 4) {
+    const c = ORE[rn[rf[i] - 1]] || [200, 200, 200];
+    const name = rn[rf[i] - 1];
+    if (name === "crude-oil") {
+      g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc((rf[i + 1] - x0) * P, (rf[i + 2] - y0) * P, 2.2 * P, 0, 7); g.fill();
+      continue;
+    }
+    const a = Math.min(1, 0.45 + Math.log10(Math.max(10, rf[i + 3])) / 8);
+    g.fillStyle = `rgba(${c},${a})`;
+    g.fillRect(Math.floor(rf[i + 1] - x0) * P, Math.floor(rf[i + 2] - y0) * P, P, P);
+  }
+  g.fillStyle = "#77736a";
+  const rk = t.rocks || [];
+  for (let i = 0; i < rk.length; i += 2) g.fillRect((rk[i] - x0) * P, (rk[i + 1] - y0) * P, P * 1.5, P * 1.5);
+  S.terrainCanvas = cv;
+}
+
+// ---------------------------------------------------------------- bodies
+function bodiesAt(t) {
+  const s = S.samples;
+  if (!s.length) return [];
+  let i = s.length - 1;
+  while (i > 0 && s[i].t > t) i--;
+  const a = s[i], b = s[i + 1];
+  if (!b || b.t - a.t > 8 || t < a.t) return a.b.map((x) => ({ id: x[0], x: x[1], y: x[2], label: x[3] }));
+  const f = (t - a.t) / (b.t - a.t);
+  const nb = new Map(b.b.map((x) => [x[0], x]));
+  return a.b.map((x) => {
+    const y = nb.get(x[0]);
+    return y ? { id: x[0], x: x[1] + (y[1] - x[1]) * f, y: x[2] + (y[2] - x[2]) * f, label: x[3] }
+             : { id: x[0], x: x[1], y: x[2], label: x[3] };
+  });
+}
+function trail(id, t) {
+  const pts = [];
+  for (const s of S.samples) {
+    if (s.t > t) break;
+    if (s.t < t - 20) continue;
+    const p = s.b.find((x) => x[0] === id);
+    if (p) pts.push([p[1], p[2]]);
+  }
+  return pts;
+}
+
+// ---------------------------------------------------------------- drawing
+const cv = document.getElementById("map"), ctx = cv.getContext("2d");
+function resize() { const d = devicePixelRatio || 1; cv.width = innerWidth * d; cv.height = innerHeight * d; }
+addEventListener("resize", resize); resize();
+const sx = (x) => (x - S.cam.x) * S.cam.z + cv.width / 2 / (devicePixelRatio || 1);
+const sy = (y) => (y - S.cam.y) * S.cam.z + cv.height / 2 / (devicePixelRatio || 1);
+
+function centerOnBodies(snap) {
+  const bs = bodiesAt(S.clock);
+  const pick = S.follow === "all" ? bs : bs.filter((b) => "agent_" + b.id === S.follow);
+  if (!pick.length) return;
+  const cx = pick.reduce((a, b) => a + b.x, 0) / pick.length, cy = pick.reduce((a, b) => a + b.y, 0) / pick.length;
+  const k = snap ? 1 : 0.06;
+  S.cam.x += (cx - S.cam.x) * k; S.cam.y += (cy - S.cam.y) * k;
+}
+
+function draw(now) {
+  const d = devicePixelRatio || 1;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.fillStyle = "#0e1013"; ctx.fillRect(0, 0, innerWidth, innerHeight);
+  const z = S.cam.z;
+  if (S.terrainCanvas) {
+    const [x0, y0, x1, y1] = S.terrain.bbox;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(S.terrainCanvas, sx(x0), sy(y0), (x1 - x0) * z, (y1 - y0) * z);
+  }
+  const pulse = 0.5 + 0.5 * Math.sin(now / 250);
+  // buildings: belts and poles first, then machines
+  const ents = [...S.ents.values()];
+  const order = (e) => { const ty = (S.protos[e[1]] || [])[2]; return ty && ty.includes("belt") ? 0 : ty === "electric-pole" ? 2 : 1; };
+  ents.sort((a, b) => order(a) - order(b));
+  for (const e of ents) {
+    const [, name, x, y, dir, st] = e;
+    const p = S.protos[name] || [1, 1, ""];
+    let [w, h] = p; const type = p[2];
+    if ((dir === 4 || dir === 12) && w !== h) [w, h] = [h, w];
+    const X = sx(x), Y = sy(y);
+    if (X < -60 || Y < -60 || X > innerWidth + 60 || Y > innerHeight + 60) continue;
+    ctx.fillStyle = entColor(name, type);
+    if (type === "electric-pole") {
+      const r = Math.max(1.5, z * 0.22); ctx.fillRect(X - r, Y - r, 2 * r, 2 * r); continue;
+    }
+    const pad = type && type.includes("belt") ? 0.06 : 0.1;
+    ctx.fillRect(X - (w / 2 - pad) * z, Y - (h / 2 - pad) * z, (w - 2 * pad) * z, (h - 2 * pad) * z);
+    if ((type && type.includes("belt")) || type === "inserter") {
+      const a = (dir || 0) / 16 * Math.PI * 2, vx = Math.sin(a), vy = -Math.cos(a), L = z * 0.32;
+      ctx.strokeStyle = type === "inserter" ? "#3a2a08" : "#f7e08a"; ctx.lineWidth = Math.max(1, z / 9);
+      ctx.beginPath(); ctx.moveTo(X - vx * L, Y - vy * L); ctx.lineTo(X + vx * L, Y + vy * L);
+      if (type !== "inserter" && z >= 6) {
+        ctx.moveTo(X + vx * L, Y + vy * L); ctx.lineTo(X + vx * L * 0.2 - vy * L * 0.6, Y + vy * L * 0.2 + vx * L * 0.6);
+        ctx.moveTo(X + vx * L, Y + vy * L); ctx.lineTo(X + vx * L * 0.2 + vy * L * 0.6, Y + vy * L * 0.2 - vx * L * 0.6);
+      }
+      ctx.stroke();
+    }
+    if (MACHINES.has(type) && (BAD.has(st) || WARN.has(st))) {
+      ctx.strokeStyle = BAD.has(st) ? `rgba(255,77,77,${0.4 + 0.6 * pulse})` : `rgba(255,176,32,${0.3 + 0.5 * pulse})`;
+      ctx.lineWidth = Math.max(1.5, z / 6);
+      ctx.strokeRect(X - (w / 2) * z, Y - (h / 2) * z, w * z, h * z);
+    }
+  }
+  // bodies
+  const bs = bodiesAt(S.clock);
+  for (const b of bs) {
+    const meta = S.bodyMeta["agent_" + b.id] || {};
+    const col = holderColor(meta.holder);
+    const tr = trail(b.id, S.clock);
+    if (tr.length > 1) {
+      ctx.strokeStyle = col + "66"; ctx.lineWidth = Math.max(1, z / 6); ctx.beginPath();
+      tr.forEach(([x, y], i) => (i ? ctx.lineTo(sx(x), sy(y)) : ctx.moveTo(sx(x), sy(y))));
+      ctx.lineTo(sx(b.x), sy(b.y)); ctx.stroke();
+    }
+    const tgt = meta.job && meta.job.target;
+    if (tgt && typeof tgt.x === "number") {
+      ctx.setLineDash([4, 5]); ctx.strokeStyle = col + "aa"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(sx(b.x), sy(b.y)); ctx.lineTo(sx(tgt.x), sy(tgt.y)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(sx(tgt.x), sy(tgt.y), Math.max(3, z * 0.4), 0, 7); ctx.stroke();
+    }
+    const r = Math.max(5, z * 0.55);
+    ctx.fillStyle = col; ctx.strokeStyle = "#111"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx(b.x), sy(b.y), r, 0, 7); ctx.fill(); ctx.stroke();
+    const label = b.label || "body-" + b.id;
+    const jt = meta.job ? ` · ${meta.job.tool}` : "";
+    ctx.font = "600 12px system-ui, sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.fillStyle = "#fff";
+    ctx.strokeText(label + jt, sx(b.x) + r + 4, sy(b.y) + 4); ctx.fillText(label + jt, sx(b.x) + r + 4, sy(b.y) + 4);
+  }
+  renderLegend(bs);
+}
+
+let legendKey = "";
+function renderLegend(bs) {
+  const rows = bs.map((b) => {
+    const meta = S.bodyMeta["agent_" + b.id] || {};
+    return { id: "agent_" + b.id, label: b.label || "body-" + b.id, col: holderColor(meta.holder), job: meta.job ? meta.job.tool : "idle" };
+  });
+  const key = JSON.stringify([rows, S.follow]);
+  if (key === legendKey) return;
+  legendKey = key;
+  const el = document.getElementById("legend");
+  el.innerHTML = `<div class="row ${S.follow === "all" ? "sel" : ""}" data-b="all"><span class="dot" style="background:#666"></span>Follow all</div>` +
+    rows.map((r) => `<div class="row ${S.follow === r.id ? "sel" : ""}" data-b="${r.id}"><span class="dot" style="background:${r.col}"></span>${esc(r.label)} <span class="job">${esc(r.job)}</span></div>`).join("");
+}
+document.getElementById("legend").addEventListener("click", (e) => {
+  const row = e.target.closest(".row"); if (!row) return;
+  S.follow = row.dataset.b; legendKey = "";
+});
+
+// ---------------------------------------------------------------- feed
+const seen = new Set();
+function bodyName(id) {
+  const n = String(id || "").replace("agent_", "");
+  const last = S.samples[S.samples.length - 1];
+  const p = last && last.b.find((x) => String(x[0]) === n);
+  return p && p[3] ? p[3] : id;
+}
+const SKIP_KEYS = new Set(["inventory", "visits", "path", "tiles", "log", "positions", "entities", "details"]);
+function brief(v) {
+  if (v == null) return "";
+  if (typeof v !== "object") return String(v);
+  if (Array.isArray(v)) return v.length + " items";
+  if ("x" in v && "y" in v) return `(${Math.round(v.x)},${Math.round(v.y)})`;
+  const ents = Object.entries(v);
+  if (ents.every(([, n]) => typeof n === "number")) return ents.map(([k, n]) => `${n} ${k}`).join(", ");
+  return ents.slice(0, 3).map(([k, x]) => `${k} ${typeof x === "object" ? "…" : x}`).join(", ");
+}
+function shortResult(res) {
+  if (!res || typeof res !== "object") return res == null ? "" : clip(String(res), 140);
+  for (const k of ["error", "reason", "message", "summary"]) if (res[k]) return clip(brief(res[k]), 160);
+  const parts = Object.entries(res).filter(([k, v]) => !SKIP_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && !v.length))
+    .slice(0, 5).map(([k, v]) => `${k.replace(/_/g, " ")}: ${clip(brief(v), 60)}`);
+  return clip(parts.join(" · "), 160);
+}
+function fmt(r) {
+  if (r.k === "ev") {
+    const e = r.ev || {};
+    if (e.class === "ambient") return null;
+    switch (e.kind) {
+      case "message": {
+        const m = e.message || {};
+        if (String(m.from).startsWith("human:")) return null;
+        return { cat: "chat", who: m.from, col: holderColor(m.from), text: `→ ${m.to}: ${m.text}` };
+      }
+      case "chat": return { cat: "chat", who: e.player, col: "var(--human)", text: e.text };
+      case "job": {
+        const j = e.job || {};
+        return { cat: "activity", who: bodyName(j.body), col: holderColor(j.controller),
+                 text: `${j.tool} ${j.state} after ${j.secs ?? "?"}s ${shortResult(j.result)}` };
+      }
+      case "lease": return { cat: "activity", who: bodyName(e.body), col: holderColor(e.holder),
+                             text: `lease ${e.previous || "pool"} → ${e.holder || "pool"}` };
+      case "lease_request": return { cat: "chat", who: e.request.by, col: holderColor(e.request.by),
+                                     text: `asks for ${e.request.count} bod${e.request.count === 1 ? "y" : "ies"}: ${e.request.reason}` };
+      case "research": return { cat: "activity", who: "research", col: "#cfc35a", text: `${e.technology} complete` };
+      case "mission": {
+        const m = e.mission || {}, c = m.criteria || [];
+        return { cat: "activity", who: "mission", col: "#cfc35a",
+                 text: `${m.id} ${m.title}: ${m.state}, ${c.filter((x) => x.ok).length}/${c.length} criteria` };
+      }
+      case "checkpoint": return { cat: "activity", who: "checkpoint", col: "#cfc35a", text: "factory report sent to the controllers", key: "cp" + Math.round(r.t / 5) };
+      case "duty_ended": return { cat: "activity", who: e.by, col: holderColor(e.by), text: `ended ${bodyName(e.body)}'s fuel duty: ${e.reason}` };
+      case "gateway_restart": return { cat: "activity", who: "gateway", col: "#999", text: "restarted", key: "gr" + Math.round(r.t / 30) };
+      case "report": case "review": case "lease_offer": case "production": return null;
+      default: return { cat: "all", who: e.kind, col: "#999", text: clip(JSON.stringify(e), 160) };
+    }
+  }
+  if (r.k === "call") {
+    const a = r.args || {}, c = r.c;
+    if (READS.has(r.tool) || r.tool === "message" || r.tool === "web_chat") return null;
+    if (!r.ok) return { cat: "all", who: c, col: holderColor(c), text: `${r.tool} failed: ${clip(r.error, 160)}` };
+    switch (r.tool) {
+      case "chat": return { cat: "chat", who: c, col: holderColor(c), text: a.text, tag: "game chat" };
+      case "say": return { cat: "chat", who: bodyName(a.body), col: holderColor(c), text: a.text, tag: "says" };
+      case "report": return { cat: "chat", who: c, col: holderColor(c), text: `report: ${a.summary || ""} Next: ${a.next_improvement || ""}` };
+      case "review": {
+        const imp = (a.improvements || []).map((i) => `<li><b>${esc(i.owner)}</b>: ${esc(i.change)}</li>`).join("");
+        return { cat: "chat", who: c, col: "#c58cff", text: a.assessment || "", html: imp ? `<ul>${imp}</ul>` : "" };
+      }
+      case "research": return { cat: "activity", who: c, col: holderColor(c), text: `queued research ${a.technology || a.name || ""}` };
+      case "claim_mission": case "release_mission": return { cat: "activity", who: c, col: holderColor(c), text: `${r.tool.replace("_", "s ")} ${a.mission || ""}` };
+      case "set_label": return { cat: "all", who: c, col: holderColor(c), text: `labels ${a.body} ${a.label}` };
+    }
+    const brief = Object.entries(a).filter(([k]) => k !== "body" && k !== "note").map(([k, v]) => `${k}=${clip(typeof v === "object" ? JSON.stringify(v) : v, 40)}`).join(" ");
+    return { cat: "all", who: a.body ? bodyName(a.body) : c, col: holderColor(c), text: `${r.tool} ${clip(brief, 140)}` };
+  }
+  return null;
+}
+function addFeed(r) {
+  const f = fmt(r);
+  if (!f) return;
+  const key = f.key || `${r.k}|${Math.round(r.t)}|${f.who}|${f.text}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  S.feed.push({ t: r.t, ...f });
+}
+const RANK = { chat: 0, activity: 1, all: 2 };
+function renderFeed(all) {
+  const el = document.getElementById("feed");
+  const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+  if (all) { el.innerHTML = ""; S.feedShown = 0; }
+  const lim = RANK[S.filter];
+  let html = "";
+  for (; S.feedShown < S.feed.length; S.feedShown++) {
+    const f = S.feed[S.feedShown];
+    if (RANK[f.cat] > lim) continue;
+    html += `<div class="item ${f.cat}${f.local ? " local" : ""}"><span class="ts">${hhmmss(f.t)}</span>` +
+      `<span class="who" style="color:${f.col}">${esc(f.who)}</span>${f.tag ? ` <span class="ts">${esc(f.tag)}</span>` : ""} ` +
+      `<span class="text">${esc(f.text)}</span>${f.html || ""}</div>`;
+  }
+  if (html) el.insertAdjacentHTML("beforeend", html);
+  while (el.children.length > 400) el.firstChild.remove();
+  if (stick || all) el.scrollTop = el.scrollHeight;
+}
+document.querySelectorAll("[data-f]").forEach((b) => {
+  b.classList.toggle("on", b.dataset.f === S.filter);
+  b.onclick = () => { S.filter = b.dataset.f; store.set("facFilter", S.filter);
+    document.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x === b)); renderFeed(true); };
+});
+document.getElementById("chatform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const inp = document.getElementById("chatin"), text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  S.feed.push({ t: S.clock, cat: "chat", who: S.name, col: "var(--human)", text, tag: "sent; shows in the feed in ~" + Math.round(S.delay) + "s", local: true });
+  renderFeed(false);
+  const res = await req({ type: "chat", text });
+  if (!res || !res.ok) {
+    S.feed.push({ t: S.clock, cat: "chat", who: "viewer", col: "var(--bad)", text: "chat not delivered: " + ((res && res.error && res.error.message) || "no connection") });
+    renderFeed(false);
+  }
+});
+
+// ---------------------------------------------------------------- time bar
+const scrub = document.getElementById("scrub");
+function setLive(on) {
+  S.live = on; document.getElementById("live").classList.toggle("on", on);
+  if (on) { S.speed = 1; S.playing = true; setSpeedButtons(); seek(serverNow() - S.delay); }
+}
+function setSpeedButtons() {
+  document.querySelectorAll(".spd").forEach((b) => b.classList.toggle("on", Number(b.dataset.s) === S.speed));
+  document.getElementById("play").textContent = S.playing ? "❚❚" : "▶";
+}
+document.getElementById("live").onclick = () => setLive(true);
+document.getElementById("play").onclick = () => { S.playing = !S.playing; if (!S.playing) S.live = false;
+  document.getElementById("live").classList.toggle("on", S.live); setSpeedButtons(); };
+document.querySelectorAll(".spd").forEach((b) => (b.onclick = () => {
+  S.speed = Number(b.dataset.s); if (S.speed !== 1) { S.live = false; document.getElementById("live").classList.remove("on"); }
+  S.playing = true; setSpeedButtons();
+}));
+scrub.addEventListener("input", () => { S.live = false; document.getElementById("live").classList.remove("on"); S.scrubbing = true; });
+scrub.addEventListener("change", () => { S.scrubbing = false; seek(Number(scrub.value)); });
+function updateBar() {
+  const first = S.index.length ? S.index[0].start : S.clock - 60;
+  const last = serverNow() - S.delay;
+  scrub.min = Math.floor(first); scrub.max = Math.ceil(last);
+  if (!S.scrubbing) scrub.value = S.clock;
+  const lag = Math.round(serverNow() - S.clock);
+  document.getElementById("clock").innerHTML = `<b>${hhmmss(S.scrubbing ? Number(scrub.value) : S.clock)}</b> ` +
+    (S.live ? `live −${lag}s` : S.playing ? `replay ${S.speed}×` : "paused");
+}
+document.getElementById("bgbtn").onclick = () => document.body.classList.toggle("bg");
+document.getElementById("feedbtn").onclick = () => document.body.classList.toggle("collapsed");
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "b") document.body.classList.toggle("bg");
+  if (e.key === "f") document.body.classList.toggle("collapsed");
+  if (e.key === " ") { e.preventDefault(); document.getElementById("play").click(); }
+});
+
+// ---------------------------------------------------------------- pan / zoom
+cv.addEventListener("pointerdown", (e) => { S.dragging = { x: e.clientX, y: e.clientY }; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", (e) => {
+  if (!S.dragging) return;
+  const dx = e.clientX - S.dragging.x, dy = e.clientY - S.dragging.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3 && S.follow) { S.follow = null; legendKey = ""; }
+  S.cam.x -= dx / S.cam.z; S.cam.y -= dy / S.cam.z; S.dragging = { x: e.clientX, y: e.clientY };
+});
+cv.addEventListener("pointerup", () => { S.dragging = null; cv.classList.remove("drag"); });
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0015), z = Math.min(48, Math.max(0.6, S.cam.z * k));
+  const wx = S.cam.x + (e.clientX - innerWidth / 2) / S.cam.z, wy = S.cam.y + (e.clientY - innerHeight / 2) / S.cam.z;
+  S.cam.z = z; S.cam.x = wx - (e.clientX - innerWidth / 2) / z; S.cam.y = wy - (e.clientY - innerHeight / 2) / z;
+}, { passive: false });
+
+// ---------------------------------------------------------------- main loop
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(1, (now - lastFrame) / 1000); lastFrame = now;
+  if (S.live) S.clock = serverNow() - S.delay;
+  else if (S.playing && !S.scrubbing) {
+    S.clock = Math.min(S.clock + dt * S.speed, serverNow() - S.delay);
+    if (S.clock >= serverNow() - S.delay - 0.5 && S.speed > 1) { S.live = true; S.speed = 1; setSpeedButtons(); document.getElementById("live").classList.add("on"); }
+  }
+  applyUpTo(S.clock);
+  if (S.follow) centerOnBodies(false);
+  draw(now);
+  renderFeed(false);
+  updateBar();
+  maybeFetch();
+  requestAnimationFrame(frame);
+}
+document.getElementById("loginform").addEventListener("submit", (e) => {
+  e.preventDefault();
+  store.set("facViewerToken", document.getElementById("tokin").value.trim());
+  document.getElementById("login").hidden = true; connect();
+});
+connect();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

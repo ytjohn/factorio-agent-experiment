@@ -28,6 +28,7 @@ LEASE_TTL_S = 600
 POLL_S = 20
 SUMMARY_S = 300
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
+VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
@@ -216,8 +217,8 @@ class Gateway:
         self.last_seen[controller] = time.time()
 
     def emit(self, to: str | list, cls: str, kind: str, **payload) -> None:
-        targets = list(self.listeners) + [c for c in set(self.leases.values()) | set(self.last_seen) if c] \
-            if to == "all" else ([to] if isinstance(to, str) else to)
+        targets = [c for c in list(self.listeners) + [c for c in set(self.leases.values()) | set(self.last_seen) if c]
+                   if c not in VIEWERS] if to == "all" else ([to] if isinstance(to, str) else to)
         ev = {"type": "event", "class": cls, "kind": kind, "tick": None, "t": round(time.time(), 3), **payload}
         try:
             ev["tick"] = self.d.tick()
@@ -240,7 +241,7 @@ class Gateway:
                 pass
 
     def controllers(self) -> set:
-        return {c for c in self.leases.values() if c} | set(self.listeners) | set(self.last_seen)
+        return ({c for c in self.leases.values() if c} | set(self.listeners) | set(self.last_seen)) - VIEWERS
 
     # ------------------------------------------------------------------ leases
     def my_bodies(self, controller: str) -> list[str]:
@@ -300,6 +301,8 @@ class Gateway:
     def tool_list(self) -> list[dict]:
         out = []
         for t in self.tools.values():
+            if t.name == "web_chat":                # the viewer calls it by name; controllers don't see it
+                continue
             props = dict(t.properties)
             req = list(t.required)
             if t.body:
@@ -319,6 +322,8 @@ class Gateway:
         t = self.tools.get(tool)
         if not t:
             raise ToolError("unknown_tool", f"unknown tool {tool}")
+        if (controller in VIEWERS) != (tool == "web_chat") and not (controller in VIEWERS and t.kind == "read"):
+            raise ToolError("not_allowed", "web_chat is for the web viewer, which may only read and chat")
         missing = [k for k in (["body"] if t.body else []) + t.required if args.get(k) is None and k not in args]
         if missing:
             raise ToolError("bad_args", f"missing fields: {missing}")
@@ -845,6 +850,17 @@ def _chat(g, c, a):
     g.d.lua(f"game.print('[{c}] ' .. [==[{t}]==], {{color={{r=1,g=0.85,b=0.4}}}}) rcon.print('1')")
     g._append_log("messages.jsonl", {"from": c, "to": "game-chat", "text": t, "t": round(time.time(), 3)})
     return {"said": t}
+
+
+@_t("web_chat", "instant", "(Web viewer only.) A human's chat line from the web viewer: printed in game chat and "
+    "delivered to the controllers like game chat (@name mentions work).",
+    {"player": {"type": "string"}, "text": {"type": "string"}}, ["player", "text"])
+def _web_chat(g, c, a):
+    player = str(a["player"])[:30] or "web"
+    t = str(a["text"])[:500].replace("]==]", "] ==]").replace("\n", " ")
+    p = player.replace("]==]", "")
+    g.d.lua(f"game.print('[web] ' .. [==[{p}]==] .. ': ' .. [==[{t}]==], {{color={{r=0.75,g=1,b=0.75}}}}) rcon.print('1')")
+    return g.human_chat(f"{player} (web)", t)
 
 
 @_t("message", "instant", "Send a message to another controller (or 'all'); it wakes them and shows in game chat.",

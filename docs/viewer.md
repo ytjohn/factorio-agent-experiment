@@ -1,6 +1,13 @@
 # Web viewer
 
-Status: **design; the recorder is built** (`scripts/recorder.py`); viewer server and page to come.
+Status: **built, first version**: recorder (`scripts/recorder.py`, in the gateway), server
+(`scripts/viewer.py`), page (`viewer/index.html`).
+
+Run: `.venv/bin/python scripts/viewer.py` (add `--host 0.0.0.0` for the LAN), then open
+`http://127.0.0.1:27200/#t=<FAC_VIEWER_TOKEN>` once (the token is in
+`~/.config/factorio-agents/web.env`, created on first start); the page remembers it.
+Keys: `space` pause, `b` background mode, `f` hide the feed. Drag to pan, wheel to zoom, click a
+body in the top-left list to follow it.
 
 A page for watching the agents without the game client: a drawn map with the bodies moving on
 it, a feed of everything that happens (game chat, agent messages, jobs, reviews), and a box to
@@ -46,7 +53,7 @@ last `terrain` and `ents` before T and apply `ent±~` up to T; bodies are the ne
 Cost (sa-1, 285 buildings, 3 bodies): body poll 6 ms, building scan 70 ms / 16 KB, terrain
 ~30 ms. Recording is about 1–2 MB an hour before compression.
 
-## Viewer server (`scripts/viewer.py`, to build)
+## Viewer server (`scripts/viewer.py`)
 
 - Serves the page and a WebSocket. Reads replay files directly; tails the newest one for live.
 - On connect the page gets a session index (files, start and end times); it asks for a start
@@ -77,10 +84,11 @@ One HTML file with inline JS and canvas; no build step.
 
 ## Order of work
 
-1. Recorder (done; on from the next gateway start).
-2. Viewer server + feed + chat box.
-3. Map: terrain, buildings, moving bodies.
-4. Time bar and replay of older sessions.
+1. Recorder. Done.
+2. Viewer server, feed, chat box. Done. (A gateway started before `web_chat` existed gets the
+   chat as a `message` to all instead.)
+3. Map: terrain, buildings, moving bodies. Done, first version.
+4. Time bar and replay of older sessions. Done, first version (seek, 1×/4×/16×, back to live).
 
 Later: a panel per body (inventory, current job), mission board, cost per controller; the
 agents' own model turns from their session files.

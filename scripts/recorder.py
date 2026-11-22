@@ -76,6 +76,20 @@ def _short(v, n=MAX_RESULT):
     return v if len(s) <= n else s[: n - 1] + "…"
 
 
+def _target(args: dict):
+    """Where a job is headed, from its args (x/y, or the first position-like arg)."""
+    if isinstance(args.get("x"), (int, float)) and isinstance(args.get("y"), (int, float)):
+        return {"x": args["x"], "y": args["y"]}
+    for k in ("position", "target", "at", "pos", "center", "to", "end", "from", "start", "site"):
+        v = args.get(k)
+        if isinstance(v, dict) and isinstance(v.get("x"), (int, float)) and isinstance(v.get("y"), (int, float)):
+            return {"x": v["x"], "y": v["y"]}
+    for v in args.values():
+        if isinstance(v, list) and v and isinstance(v[0], dict) and isinstance(v[0].get("x"), (int, float)):
+            return {"x": v[0]["x"], "y": v[0]["y"]}
+    return None
+
+
 class Recorder:
     def __init__(self, d, world_id: str, out_dir: Path, gateway=None):
         self.d, self.world_id, self.g = d, world_id, gateway
@@ -199,7 +213,7 @@ class Recorder:
             jv = None
             if job:
                 a = job.args or {}
-                tgt = a.get("position") or a.get("target") or ({"x": a["x"], "y": a["y"]} if "x" in a and "y" in a else None)
+                tgt = _target(a)
                 jv = {"id": job.id, "tool": job.tool, "target": tgt}
             info = {"holder": g.leases.get(body), "job": jv}
             if self._body_meta.get(body) != info:
