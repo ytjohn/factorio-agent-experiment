@@ -171,6 +171,22 @@ scripts/rcon.py '/sc rcon.print(helpers.table_to_json(remote.call("agent_1", "in
 
 Use `/sc` (silent) so commands aren't echoed in game chat. Each invocation opens one connection. No notification (UDP) listener exists yet.
 
+## Driver scripts (project `scripts/`)
+
+| Script | Purpose |
+| --- | --- |
+| `rcon.py`, `driver.py` | RCON client; Driver with transcript logging and Lua/remote helpers |
+| `baseline.sh` | Save/list/restore known-good saves (server stopped) |
+| `watch.py` | Put a player's camera on an agent (also in-game `/watch`) |
+| `explore_leg.py`, `explorers.py`, `world.py` | Exploration behavior, parallel explorers, world memory (`state/world.json`) |
+| `actions.py`, `behaviors.py` | Blocking primitives (mine, craft, place, put/take) and lead behaviors (gather, smelt, build_drill, collect, refuel, deposit, goto) |
+| `belts.py`, `layouts.py`, `plans.py` | Belt/inserter observation, layout templates (smelting column), ghost plans |
+| `lead.py` | Claude "expedition lead" directing all agents (Doppler key, see E10) |
+| `render_map.py` | Schematic maps from game data (`renders/`) |
+| `e*_*.py`, `snag_repro.py` | Experiment scripts; results in `docs/experiments.md` |
+
+Experiment log and queue: [docs/experiments.md](docs/experiments.md).
+
 ## API quick reference
 
 **Inspect existing agents first:**

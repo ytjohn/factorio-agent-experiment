@@ -1,0 +1,3 @@
+Before the unattended smelting-column mission (mod 0.1.7; drills on every near patch; agents carry only their own items)
+source: live server_save
+sha256: 4a416159e91f7cdfee8be8a69e4f40f60e5c1548ed9b261fe7c770cf3df2ab28

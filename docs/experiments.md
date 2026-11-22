@@ -416,6 +416,33 @@ y −16..16, admin fixture items, everything picked up afterwards):
   0.18 / 1.0 / 0.72). A wider pathfinding box was tried first and made no
   difference (reverted): the cause was 8-way steering, not path clearance.
 
+E12 F/G/H (2026-11-21, unattended):
+- `scripts/layouts.py` `smelting_column(origin, n_per_side, flow, ore)`:
+  guide cross-section in a local across/along frame rotated to any flow;
+  head = per feed belt a coal hopper sideloading from outside and an ore hopper
+  sideloading from inside (feed belts start one tile earlier so both join
+  mid-belt, not on a curve); tail = collector inserter + chest. ASCII preview
+  caught two bugs before placing (right output inserters facing the belt; ore
+  feeder on the first belt tile). 2×4 bill: 8 furnaces, 21 burner inserters,
+  36 belts, 5 chests (+ start coal).
+- Fixture build (`scripts/e12_column.py`, `runs/20261121T225235-e12-column.jsonl`,
+  render `renders/e12-column.png`): 70 ghosts placed, agent filled all 70 (0
+  left) in 31 s; 53/60 ore came out as plates at the collector within ~70 s.
+  Shortfall: 20 coal per side didn't reach the last furnace each side → **start
+  coal ≈ 6 per furnace** (input inserter tops a furnace to 5 and keeps 1).
+- Ore-hopper inserters, like output inserters, carry no coal and ran dry →
+  template now gives them 10 coal.
+- `scripts/plans.py`: `find_site` (spiral search with dry run), `plan_layout`
+  (ghosts + state/plans.json), `build_plan` (fill ghosts the agent has items
+  for, nearest first; skips ghosts already built, so agents can share a plan),
+  `load_plan` (fuel inserters, stock hoppers), `plan_status` (missing items,
+  furnace states, hoppers, collector, inserters without coal). Tested on a
+  1+1 column: 34/34 built, loaded, plates at the collector.
+- H: agent → chest → agent handoff works (`deposit` + `collect`).
+- All fixture-built entities were removed and fixture items cleared from
+  agent inventories afterwards; agents carry only what they produced.
+- Renderer now draws belts (with direction), inserters and ghosts in close-ups.
+
 **E13 Power** — `queued`. Offshore pump → boiler → steam engine → poles near
 the spawn lake; network status; electric inserters; a powered lab
 (automation-science-pack triggers on crafting a lab).
