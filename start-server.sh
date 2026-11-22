@@ -41,5 +41,6 @@ exec "$BINARY" \
     --bind 0.0.0.0 \
     --port "${PORT:-34197}" \
     --start-server "$SAVE" \
+    --console-log "$ROOT/data/console.log" \
     "${EXTRA_ARGS[@]}" \
     "$@"

@@ -359,6 +359,22 @@ class Gateway:
         self.emit(targets, "wake", "message", message=rec, steer=True)
         return {"delivered_to": targets}
 
+    # ------------------------------------------------------------------ human chat
+    def human_chat(self, player: str, text: str) -> dict:
+        """A player's game chat line. @name mentions go to those controllers; plain chat goes to all.
+        Humans are rare and worth answering, so chat always wakes."""
+        import re
+        text = str(text)[:1000]
+        names = self.controllers() - {"operator"}
+        mentioned = {m for m in re.findall(r"@([a-z][a-z0-9-]*)", text.lower()) if m in names or m == "all"}
+        targets = sorted(names) if (not mentioned or "all" in mentioned) else sorted(mentioned)
+        rec = {"from": f"human:{player}", "to": ",".join(targets), "text": text, "t": round(time.time(), 3),
+               "mentioned": bool(mentioned)}
+        self.messages.append(rec)
+        self._append_log("messages.jsonl", rec)
+        self.emit(targets, "wake", "chat", player=player, text=text, mentioned=bool(mentioned), steer=True)
+        return {"delivered_to": targets}
+
     # ------------------------------------------------------------------ background poll
     def _poll_loop(self) -> None:
         while not self._stop.wait(POLL_S):
@@ -476,13 +492,30 @@ def _technology(g, c, a):
     return B.technology(g.d)
 
 
+STALLS_LUA = """
+local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
+local want={no_fuel=1, no_ingredients=1, no_minable_resources=1, waiting_for_space_in_destination=1, full_output=1,
+  missing_science_packs=1, no_power=1, low_power=1, no_recipe=1, low_input_fluid=1}
+local o={}
+for _,e in pairs(game.surfaces[1].find_entities_filtered{force='player', type={'mining-drill','furnace','assembling-machine','lab','boiler','inserter'}}) do
+  local st=e.status and names[e.status]
+  if st and want[st] then local k=e.name..': '..st
+    if not o[k] then o[k]={count=0, example={x=e.position.x,y=e.position.y}} end
+    o[k].count=o[k].count+1 end
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
+
 @_t("progress", "read", "Mission ladder (docs/missions.toml) evaluated against the live game, with claims.",
     {"mission": {"type": "string", "description": "Optional mission id"}})
 def _progress(g, c, a):
     ms = [g._mission_view(m) for m in PG.evaluate(g.d)]
     if a.get("mission"):
         ms = [m for m in ms if m["id"] == a["mission"]]
-    return {"missions": ms}
+    stalls = g.d.lua(STALLS_LUA) or {}
+    return {"missions": ms, "stalls": stalls,
+            "stalls_note": "machines that are stopped, by name and reason, with one example position"}
 
 
 @_t("stocks", "read", "Items already stored in chests and furnace outputs (plan hoppers excluded): totals and "
@@ -549,6 +582,15 @@ def _set_label(g, c, a):
     {"job_id": {"type": "string"}, "end_duty": {"type": "boolean"}, "reason": {"type": "string"}}, ["job_id"])
 def _cancel_job(g, c, a):
     return g.cancel_job(c, a["job_id"], bool(a.get("end_duty")), str(a.get("reason") or ""))
+
+
+@_t("chat", "instant", "Say something in game chat under your controller name, for the humans playing or watching "
+    "(answer when they talk to you; keep it short).", {"text": {"type": "string"}}, ["text"])
+def _chat(g, c, a):
+    t = str(a["text"])[:500].replace("]==]", "] ==]").replace("\n", " ")
+    g.d.lua(f"game.print('[{c}] ' .. [==[{t}]==], {{color={{r=1,g=0.85,b=0.4}}}}) rcon.print('1')")
+    g._append_log("messages.jsonl", {"from": c, "to": "game-chat", "text": t, "t": round(time.time(), 3)})
+    return {"said": t}
 
 
 @_t("message", "instant", "Send a message to another controller (or 'all'); it wakes them and shows in game chat.",
@@ -716,6 +758,12 @@ def _upkeep(g, c, a):
       "cancel_job to reassign the body. Give one body this duty and keep it there.",
       {"minutes": {"type": "number"}, "interval_s": {"type": "number"}, "min_coal": {"type": "integer"}})
 def _keep_fueled(g, c, a):
+    # sa-1: a keeper went on duty with 2 furnaces to tend and stood idle through bootstrap.
+    n = g.d.lua("local s=game.surfaces[1] rcon.print(s.count_entities_filtered{force='player',name='burner-mining-drill'}"
+                "+ 3*s.count_entities_filtered{force='player',name='boiler'})")
+    if (n or 0) < 3:
+        raise ToolError("too_early", f"nothing much to fuel yet ({n} burner drills/boilers); keep this body on "
+                                     f"bootstrap work and start fuel duty once there are 3+ burner drills or a boiler")
     return lambda: B.keep_fueled(g.d, a["body"], float(a.get("minutes") or 30), float(a.get("interval_s") or 120),
                                  int(a.get("min_coal") or 5))
 

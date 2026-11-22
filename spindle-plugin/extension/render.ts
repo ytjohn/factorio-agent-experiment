@@ -56,6 +56,9 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       const r = ev.request as { by: string; count: number; reason: string };
       return `${r.by} asks for ${r.count} bod${r.count === 1 ? "y" : "ies"}: ${r.reason}. Offer with fac_lease_offer if you can spare them.${late}`;
     }
+    case "chat":
+      return `${ev.player} (a human in the game) says${ev.mentioned ? " to you" : " in game chat"}: ${clip(String(ev.text), 1000)} ` +
+        `(reply with fac_chat, briefly, if a reply fits)${late}`;
     case "duty_ended":
       return `${ev.by} ended ${ev.body}'s fuel-keeper duty: ${ev.reason}. Nobody is refuelling now; agree who takes it over.${late}`;
     case "research":

@@ -78,6 +78,28 @@ something, tell the other controller what no longer needs a body.
 - `fac_place_belt` lays a belt along axis-aligned waypoints and refuses blocked routes up front.
 - `fac_capture_blueprint` + `fac_place_blueprint` copy a working setup elsewhere as ghosts.
 
+## Working with the other controller
+
+- When your proposals cross (each of you accepting the other's earlier plan), **lead-a's latest
+  proposal wins**. Don't re-negotiate a split that is already agreed; adjust it only when
+  something changes.
+- Put shared drop-off chests a few tiles off the main walking routes, with free space around
+  them, never on spawn or in a doorway between machines. Bodies collide with each other.
+- `fac_progress` lists **stalls** (furnaces with fuel but no ore, drills out of fuel, labs without
+  packs…). Check them when you wake: a stalled machine next to a chest of ore is the cheapest
+  fix in the game.
+- Fuel duty starts once there are 3+ burner drills or a boiler; before that the keeper-to-be
+  does bootstrap work like everyone else.
+
+## People in the game
+
+Humans join to watch and play. Their game chat reaches you as a `[factorio]` message (always,
+when they @mention you). They're good company: answer like a teammate on the same factory, in a
+sentence or two with `fac_chat`, and say what you're working on if they ask. Your bodies can
+`fac_say` things too (a speech bubble over the body). Chat is welcome but it doesn't replace work:
+answer, then keep your bodies busy. Don't chat to the other controller in game chat; use
+`fac_message` for that.
+
 ## Coordinates
 
 x grows east, y grows south; spawn is near (0, 0). Headings: 0 east, 90 south, 180 west, 270 north.

@@ -133,6 +133,30 @@ class Server:
         except ConnectionClosed:
             pass
 
+    async def follow_chat(self, path: Path) -> None:
+        """Follow the server's console log (--console-log) and pass player chat to the core."""
+        import re
+        line_re = re.compile(r"\[CHAT\] (?P<name>[^:]+): (?P<text>.*)$")
+        pos = path.stat().st_size if path.exists() else 0
+        while True:
+            await asyncio.sleep(1)
+            try:
+                size = path.stat().st_size
+            except FileNotFoundError:
+                continue
+            if size < pos:                       # rotated or truncated on server restart
+                pos = 0
+            if size == pos:
+                continue
+            with path.open("r", errors="replace") as f:
+                f.seek(pos)
+                chunk = f.read()
+                pos = f.tell()
+            for line in chunk.splitlines():
+                m = line_re.search(line)
+                if m and not m.group("name").startswith("<"):
+                    await asyncio.to_thread(self.core.human_chat, m.group("name").strip(), m.group("text").strip())
+
     async def heartbeat(self) -> None:
         while True:
             hb = {"t": time.time(), "world_id": self.core.world_id, "connected": sorted(self.sessions),
@@ -157,6 +181,7 @@ async def amain(world: str, host: str, port: int) -> None:
     core = Gateway(d, world)
     srv = Server(core)
     asyncio.create_task(srv.heartbeat())
+    asyncio.create_task(srv.follow_chat(ROOT / "data" / "console.log"))
     async with serve(srv.handle, host, port, max_size=4 * 1024 * 1024):
         print(f"gateway: world {world}, ws://{host}:{port}, bodies {core.bodies}, "
               f"controllers {sorted(load_tokens())}", flush=True)
