@@ -1,0 +1,12 @@
+# Factorio runtime data: logs, working saves, autosaves, temp, generated config.
+data/*
+# ...except the configuration that defines this server's game.
+!data/mods/
+data/mods/*
+!data/mods/mod-list.json
+!data/mods/mod-settings.dat
+!data/server-adminlist.json
+
+# Mod build output
+mod-source/*/dist/
+__pycache__/

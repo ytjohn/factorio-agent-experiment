@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+FACTORIO_HOME="${FACTORIO_HOME:-$HOME/Downloads/factorio/factorio-headless}"
+BINARY="$FACTORIO_HOME/bin/x64/factorio"
+SAVE="${SAVE:-$ROOT/data/saves/freeplay-one-with-agents.zip}"
+
+if [[ ! -x "$BINARY" ]]; then
+    echo "Factorio headless not found at $BINARY; set FACTORIO_HOME to its installation directory." >&2
+    exit 1
+fi
+if [[ ! -f "$SAVE" ]]; then
+    echo "Save not found: $SAVE" >&2
+    exit 1
+fi
+
+mkdir -p "$ROOT/data"
+cat > "$ROOT/data/config.ini" <<EOF
+[path]
+read-data=$FACTORIO_HOME/data
+write-data=$ROOT/data
+EOF
+
+exec "$BINARY" \
+    --config "$ROOT/data/config.ini" \
+    --mod-directory "$ROOT/data/mods" \
+    --server-settings "$ROOT/server-settings.json" \
+    --bind 0.0.0.0 \
+    --port "${PORT:-34197}" \
+    --start-server "$SAVE" \
+    "$@"

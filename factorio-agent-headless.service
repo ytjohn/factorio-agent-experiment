@@ -1,0 +1,12 @@
+[Unit]
+Description=Factorio embodied-agent headless server
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/factorio-agents
+ExecStart=%h/projects/factorio-agents/start-server.sh
+KillSignal=SIGINT
+TimeoutStopSec=120
+Restart=no
+StandardOutput=journal
+StandardError=journal

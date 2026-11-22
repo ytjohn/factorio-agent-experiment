@@ -1,0 +1,12 @@
+{
+  "name": "Factorio Agents",
+  "description": "Freeplay map with three embodied agents",
+  "visibility": { "public": false, "lan": true },
+  "require_user_verification": true,
+  "game_password": "",
+  "allow_commands": "admins-only",
+  "auto_pause": true,
+  "autosave_interval": 5,
+  "autosave_slots": 5,
+  "autosave_only_on_server": true
+}
