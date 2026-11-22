@@ -373,6 +373,21 @@ belts, sideloading and burner inserters. Validate before missions:
 - I. Deconstruct/repair mistakes.
 Materials: an 8-furnace burner column ≈ 40 stone + ~140 iron plates; one iron
 drill gives ~15 plates/min, so scale iron (3–4 drill→furnace pairs) first.
+Reference (user clip of KatherineOfSky's guide, JDPlays-style column):
+cross-section `feed | in-ins | furnace | out-ins | OUTPUT | out-ins | furnace |
+in-ins | feed` = 11 tiles (+1 spare tile reserved for a later steel row), all
+belts flowing the same way, 24 furnaces per side at 2-tile pitch = 48 for a
+full yellow belt (15/s; stone furnace 0.3125/s). Coal: one lane covers ~666
+furnaces, so coal takes a lane and ore the rest. ~30 electric miners per belt
+(≈60 burner drills at 0.25/s). Guide's lane split = facing splitters +
+undergrounds (locked here) → we sideload (D). Same footprint upgrades in
+place (red belt + steel furnace).
+- E2. Output burner inserters only carry plates: check whether 2.x burner
+  inserters refuel from the furnace they take from; if not, the first
+  column outputs to chests (or agents collect) until power (E13).
+- Template ladder: burner column now → electric inserters + poles (E13) →
+  splitter head (after `logistics`), same footprint. First build: 2×4
+  furnaces (~2.5 ore/s, ~10 burner drills).
 
 **E13 Power** — `queued`. Offshore pump → boiler → steam engine → poles near
 the spawn lake; network status; electric inserters; a powered lab
