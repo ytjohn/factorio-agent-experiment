@@ -63,15 +63,28 @@ def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
             return {"status": "timeout", "reason": None, **base}
 
 
+ARRIVE_TOLERANCE = 3.0  # a stall this close to the goal counts as arrival
+
+
+def _dist(a: dict, b: dict) -> float:
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+
+
 def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
-    """Walk to goal, recovering from getting caught on terrain: on a stall, back off a
-    few tiles away from the goal and re-path, up to MAX_UNSTICKS times."""
+    """Walk to goal, recovering from getting caught on terrain.
+
+    A stall within ARRIVE_TOLERANCE of the goal is treated as arrival. Otherwise:
+    back off (checking the agent really moved, trying several directions), then
+    detour via a point ~6 tiles to one side of the snag before re-pathing to the
+    goal, alternating sides; after MAX_UNSTICKS report failed/stuck."""
     t0 = time.time()
     unsticks = 0
     total_ticks = 0
     while True:
         res = _walk_once(d, agent, goal, max(5.0, timeout_s - (time.time() - t0)))
         total_ticks += res.get("ticks") or 0
+        if res["status"] == "stalled" and res["pos"] and _dist(res["pos"], goal) <= ARRIVE_TOLERANCE:
+            res = {**res, "status": "completed", "close_enough": round(_dist(res["pos"], goal), 2)}
         if res["status"] != "stalled":
             break
         if unsticks >= MAX_UNSTICKS:
@@ -81,12 +94,27 @@ def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
         p = res["pos"]
         dx, dy = goal["x"] - p["x"], goal["y"] - p["y"]
         n = math.hypot(dx, dy) or 1.0
-        side = 1 if unsticks == 1 else -1  # back off diagonally, alternating sides
-        bx, by = p["x"] - dx / n * 3 - dy / n * 2 * side, p["y"] - dy / n * 3 + dx / n * 2 * side
-        back = d.lua(BACKOFF_LUA.format(x=bx, y=by))
-        d.log("unstick", agent=agent, at=p, backoff=back, attempt=unsticks)
-        if back:
-            _walk_once(d, agent, back, 8.0)
+        ux, uy = dx / n, dy / n          # toward goal
+        px, py = -uy, ux                 # perpendicular
+        side = 1 if unsticks % 2 else -1
+        # 1. Back off: away from the goal first, then the sides; accept the first that moves us >= 1 tile.
+        moved_to = None
+        for bx, by in ((-ux * 3 + px * 2 * side, -uy * 3 + py * 2 * side), (-ux * 3, -uy * 3),
+                       (px * 3 * side, py * 3 * side), (-px * 3 * side, -py * 3 * side)):
+            back = d.lua(BACKOFF_LUA.format(x=p["x"] + bx, y=p["y"] + by))
+            if not back:
+                continue
+            r = _walk_once(d, agent, back, 6.0)
+            if r.get("pos") and _dist(r["pos"], p) >= 1.0:
+                moved_to = r["pos"]
+                break
+        # 2. Detour: a point beside the snag, so the next path doesn't take the same corner.
+        detour = None
+        if moved_to:
+            detour = d.lua(BACKOFF_LUA.format(x=p["x"] + px * 6 * side + ux * 2, y=p["y"] + py * 6 * side + uy * 2))
+            if detour:
+                _walk_once(d, agent, detour, 10.0)
+        d.log("unstick", agent=agent, at=p, attempt=unsticks, moved_to=moved_to, detour=detour or None)
     res["ticks"] = total_ticks
     if unsticks:
         res["unsticks"] = unsticks
