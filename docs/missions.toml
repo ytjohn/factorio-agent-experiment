@@ -11,10 +11,12 @@
 #   { produced = "item", count = N }                       produced in total >= N
 #   { rockets = N }                                        rockets launched >= N
 #
-# Numbers come from scripts/tech_path.py (live game data, base 2.x):
-#   40 techs left to rocket-silo; packs needed: red 5950, green 5785, blue 3350,
-#   production 1600, utility 1000. Rocket: 100 rocket-parts, each 10 processing-unit,
-#   10 low-density-structure, 10 rocket-fuel.
+# Numbers come from scripts/tech_path.py (live game data). The play world (sa-1, 2026-11-22)
+# runs Space Age; the goal stays one rocket launch from Nauvis:
+#   29 techs to rocket-silo, red/green/blue only: red 4225, green 4090, blue 2650.
+#   Rocket: 50 rocket-parts, each 1 processing-unit + 1 low-density-structure + 1 rocket-fuel.
+#   logistic-robotics is on the silo path in Space Age (robots are required, not optional).
+# (Base game, for comparison: 40 techs incl. production + utility science; 100 parts x 10 each.)
 
 [[mission]]
 id = "M0"
@@ -90,9 +92,9 @@ title = "Construction robots on every body"
 needs = ["M3"]
 verbs = ["equip_armor", "insert_equipment", "mark_deconstruct", "set_request"]
 notes = """
-Off the silo path but the biggest multiplier for embodied agents: a body places a blueprint,
-its bots build it. modular-armor, solar-panel-equipment, construction-robotics,
-personal-roboport-equipment (about 2080 red, 1915 green, 400 blue from today).
+The biggest multiplier for embodied agents: a body places a blueprint, its bots build it.
+construction-robotics (about 1550 red, 1415 green, 350 blue from a fresh start) and
+personal-roboport-equipment (2090/1915/400). logistic-robotics is on the Space Age silo path anyway.
 Bodies share a roboport network around the base; agents become planners and couriers.
 """
 criteria = [
@@ -119,22 +121,22 @@ criteria = [
 
 [[mission]]
 id = "M6"
-title = "Production and utility science; rocket intermediates"
+title = "Rocket intermediates"
 needs = ["M3"]
 verbs = []
 notes = """
-production-science-pack, utility-science-pack, processing-unit, low-density-structure,
-rocket-fuel (advanced oil processing), modules (speed-3 and productivity-3 are silo prereqs).
-Sizing check: 1000 each of processing units, LDS and rocket fuel per rocket.
+Space Age path: processing-unit, low-density-structure, rocket-fuel (advanced oil processing,
+lubricant, electric-engine, battery, robotics, logistic-robotics, advanced-material-processing-2).
+One rocket is 50 of each of processing units, LDS and rocket fuel; build a stock of 60 each.
 """
 criteria = [
-  { tech = "production-science-pack" },
-  { tech = "utility-science-pack" },
   { tech = "processing-unit" },
   { tech = "low-density-structure" },
   { tech = "rocket-fuel" },
-  { rate = "production-science-pack", per_min = 5 },
-  { rate = "utility-science-pack", per_min = 5 },
+  { tech = "logistic-robotics" },
+  { produced = "processing-unit", count = 60 },
+  { produced = "low-density-structure", count = 60 },
+  { produced = "rocket-fuel", count = 60 },
 ]
 
 [[mission]]
@@ -142,10 +144,10 @@ id = "M7"
 title = "Rocket silo and launch"
 needs = ["M4", "M6"]
 verbs = ["launch_rocket"]
-notes = "rocket-silo research is 1000 units of all five packs. Then 100 rocket parts and launch."
+notes = "rocket-silo research is 1000 units of red, green and blue. Then 50 rocket parts and launch."
 criteria = [
   { tech = "rocket-silo" },
   { built = "rocket-silo", count = 1 },
-  { produced = "rocket-part", count = 100 },
+  { produced = "rocket-part", count = 50 },
   { rockets = 1 },
 ]

@@ -4,7 +4,10 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 FACTORIO_HOME="${FACTORIO_HOME:-$HOME/Downloads/factorio/factorio-headless}"
 BINARY="$FACTORIO_HOME/bin/x64/factorio"
-SAVE="${SAVE:-$ROOT/data/saves/freeplay-one-with-agents.zip}"
+# data/current-save (written by scripts/new_world.py) names the play world; SAVE= overrides it.
+DEFAULT_SAVE="$ROOT/data/saves/freeplay-one-with-agents.zip"
+[[ -f "$ROOT/data/current-save" ]] && DEFAULT_SAVE="$(head -1 "$ROOT/data/current-save")"
+SAVE="${SAVE:-$DEFAULT_SAVE}"
 
 if [[ ! -x "$BINARY" ]]; then
     echo "Factorio headless not found at $BINARY; set FACTORIO_HOME to its installation directory." >&2

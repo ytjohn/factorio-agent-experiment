@@ -40,7 +40,7 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`, a git repository (
 | LLM lead | `scripts/lead.py`; Python SDK in `.venv/`; `ANTHROPIC_API_KEY` from Doppler `ytnoc/prd` via `doppler run --only-secrets` |
 | External control | RCON on `127.0.0.1:27015` when `.env` sets `RCON_PASSWORD`; client `scripts/rcon.py`. Lua UDP not enabled |
 
-Installed: 0.2.0 (`53758dafa23dfa8d7e3bfbdcbfbb30e05859e8b14653a06bff034dd1fd8bdfa7`), built from `mod-source/` and deployed 2026-11-22 (fleet and building verbs, see `docs/mod-api-v1.md`); changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
+Installed: 1.0.0 (`978fbdc09235cf71fecfef88758bf0186e08a4c97f993c5c3363d6b9b67faf8b`), built from `mod-source/` and deployed 2026-11-22 with the Space Age play world `sa-1` (mod API v1, see `docs/mod-api-v1.md`). Space Age, Quality and Elevated Rails are enabled in `data/mods/mod-list.json`; clients need the Space Age DLC enabled and this mod ZIP; changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
 
 The installed ZIP and a fresh `build.py` output from `mod-source/` have identical file lists and contents. Their SHA256 values differ only because ZIP entry timestamps differ, so compare unpacked contents, not archive hashes, when checking a rebuild against the deployment.
 
@@ -183,6 +183,9 @@ Use `/sc` (silent) so commands aren't echoed in game chat. Each invocation opens
 | `belts.py`, `layouts.py`, `plans.py` | Belt/inserter observation, layout templates (smelting column), ghost plans |
 | `lead.py` | Claude "expedition lead" directing all agents (Doppler key, see E10) |
 | `render_map.py` | Schematic maps from game data (`renders/`) |
+| `new_world.py` | Fresh play world: map settings in `worlds/<id>/` (enemies off), mods, save, bodies, gateway state; `data/current-save` names it |
+| `gateway.py` / `gateway_core.py` / `gateway_client.py` | The gateway (docs/gateway.md) and its Python client |
+| `run_controller.sh` | Run a spindle-next controller (`agents/<name>`) with keys from doppler |
 | `progress.py` | Mission ladder (`docs/missions.toml`) checked against the live game |
 | `tech_path.py` | Remaining research and pack totals to a target tech (default rocket-silo) |
 | `e*_*.py`, `snag_repro.py` | Experiment scripts; results in `docs/experiments.md` |

@@ -100,7 +100,7 @@ from `storage`).
 Admin verbs take one table of named arguments (`spawn_agent{position=…, label=…}`); a single
 positional table would be read as named arguments by the admin ParamSpec.
 
-1.0.0 (source, not deployed; ships with the fresh play world): `mark_deconstruct`, `cancel_deconstruct`,
+1.0.0 (deployed 2026-11-22 with the Space Age play world `sa-1`): `mark_deconstruct`, `cancel_deconstruct`,
 `set_request`, `pickup_from_belts`; 41 checks. Then v1.x: equipment,
 vehicles and rails, `launch_rocket`.
 

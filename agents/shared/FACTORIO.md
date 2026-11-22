@@ -36,7 +36,7 @@ Order of preference for getting resources:
 3. **Hand-mining** (`fac_gather`) only to bootstrap: when no drill and no store can supply the item.
    A body hand-mining in the middle of a drill field is a mistake.
 
-**One fuel keeper for the whole base.** Bodies are scarce (3 today), so the two controllers agree
+**One fuel keeper for the whole base.** Bodies are scarce (3 in the play world), so the two controllers agree
 by message which single body is the fuel keeper and whose lease it sits under. That controller
 runs `fac_keep_fueled` on it (30–60 minutes; restart it when it reports) and labels it
 `fuel-keeper`. The other controller doesn't run upkeep at all. Drills that run out of coal stop the
@@ -49,7 +49,7 @@ every controller when you do.
 
 The rule of this game: anything a body has to carry or top up by hand is a job to automate next.
 The fuel keeper is a stopgap, and every refuel it does marks something to automate.
-Logistics is researched (belts, underground belts, splitters). For coal:
+Once `logistics` is researched you have underground belts and splitters too. For coal:
 
 - **Belt it.** Coal drills dropping onto a belt (`fac_place_belt`) that runs past the drills and
   furnaces that burn coal; burner inserters (`fac_place` with a direction: the side they pick

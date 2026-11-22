@@ -63,9 +63,9 @@ watching human sees the conversation.
 
 | Phase | Work | Done when |
 |---|---|---|
-| **P1 Mod v1 core** | Fleet verbs (spawn, label, colour, say, meta), `rotate_entity`, `copy_settings`, blueprints. Tests in the mod suite. | Suite passes; spawn survives save/load; tag `v1.0.0` |
-| **P2 Gateway** | Service with jobs, leases, world memory, plans, `progress`. `lead.py` becomes a client of it. | `lead.py` runs a mission through the gateway with the same results as today |
-| **P3 Play world** | Fresh or current save, 10 bodies, mod v1.0, separate from the dev server. | A human joins; bodies idle safely; restart from baseline works |
+| **P1 Mod v1 core** (done: 1.0.0, 41 tests) | Fleet verbs (spawn, label, colour, say, meta), `rotate_entity`, `copy_settings`, blueprints. Tests in the mod suite. | Suite passes; spawn survives save/load; tag `v1.0.0` |
+| **P2 Gateway** (built; lead.py not yet a client) | Service with jobs, leases, world memory, plans, `progress`. `lead.py` becomes a client of it. | `lead.py` runs a mission through the gateway with the same results as today |
+| **P3 Play world** (done: `sa-1`, 3 bodies) | Fresh or current save, 10 bodies, mod v1.0, separate from the dev server. | A human joins; bodies idle safely; restart from baseline works |
 | **P4 One controller, M1** | Single spindle-agent (or `lead.py`) drives M1: self-sustaining red science. | `progress` shows M1 done and stays done for an hour unattended |
 | **P5 Two controllers** | Second spindle-agent; leases, claims and hand-overs exercised on M2. | Both controllers finish M2 with at least one lease transfer |
 | **P6 Climb** | M3 → M7, mod v1.x releases at mission boundaries (equipment for M4, rail for M5, launch for M7). | `rockets = 1` |
@@ -87,6 +87,10 @@ Experiments still run on the dev server alongside every phase, as in `docs/exper
   for that reason.
 
 ## Decisions
+
+- **Space Age play world, rocket goal unchanged** (2026-11-22). `sa-1` runs Space Age on Nauvis with
+  enemies off; the intermediate goal is still one rocket launch (in Space Age: 29 techs, red/green/blue
+  only, 50 rocket parts of 1+1+1). Missions updated from live data.
 
 - **Play world starts fresh and is regenerable** (2026-11-22). Map generation, body spawn and
   gateway state are scripted so a new world can be made at any time; nothing in the gateway or

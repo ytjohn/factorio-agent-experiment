@@ -1,0 +1,4 @@
+Fresh Space Age world sa-1 (seed 4057665392): enemies off, mod 1.0.0, 3 bodies body-1..3 at spawn; lead-a agent_1, lead-b agent_2, agent_3 pool
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-22T12:28:00-05:00
+sha256: 7c29f0407847d0038ddfb0a396d9f047e919d49de07a38e7038d10e1ea865af7

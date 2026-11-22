@@ -1,0 +1,4 @@
+Dev world at the end of E14: steam power x3, 4 science assemblers, pole line to the iron patch; mod 0.2.0; base game
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-22T12:28:00-05:00
+sha256: 7c29f0407847d0038ddfb0a396d9f047e919d49de07a38e7038d10e1ea865af7

@@ -165,7 +165,10 @@ async def amain(world: str, host: str, port: int) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--world", default=os.environ.get("FAC_WORLD", "dev"))
+    cur = ROOT / "data" / "current-save"
+    default_world = Path(cur.read_text().strip()).stem if cur.exists() else "dev"
+    ap.add_argument("--world", default=os.environ.get("FAC_WORLD", default_world),
+                    help="defaults to the save named in data/current-save (scripts/new_world.py)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=int(os.environ.get("FAC_GATEWAY_PORT", "27100")))
     a = ap.parse_args()
