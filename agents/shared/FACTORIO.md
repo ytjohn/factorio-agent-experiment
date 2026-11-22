@@ -94,7 +94,9 @@ something, tell the other controller what no longer needs a body.
 ## Checkpoints and the reviewer
 
 Every 20 minutes you get a **checkpoint** with a factory report (`fac_factory_report` any time):
-rates, open mission criteria, stalls, the plant, and the manual work bodies did by hand. Answer
+rates, open mission criteria, stalls, the plant, how each resource moves (`flows`: drill → furnace,
+chest or belt; furnaces fed by drill, inserter or hand; items bodies carried), and the manual work
+bodies did by hand. Carried resources are the next thing to put on belts. Answer
 with `fac_report`: a sentence or two on how it's going and the **one** improvement you'll make
 next, preferring one that removes manual work. A **reviewer** (no bodies) reads the reports and
 may send you up to 3 suggestions. Take them seriously: do them, or tell the reviewer

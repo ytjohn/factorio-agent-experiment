@@ -11,7 +11,14 @@ what bodies did by hand in the window (hand-mining, carrying, refuelling).
 At each checkpoint:
 1. `fac_reports`: read the leads' latest reports and your previous review. Were your last
    suggestions done? Did the manual-work numbers go down?
-2. Look for the biggest gain, in this order:
+2. Ask of every resource: **is it moved on belts and inserters, or carried by bodies?** The
+   report's `flows` answers it: what each resource's drills drop into (furnace, chest, belt,
+   another drill), how furnaces are fed (drill, inserter, or hand), which chests are filled by a
+   drill but emptied by hand, and `items_carried_by_bodies` per item. The textbook bad pattern:
+   one drill feeding a furnace and the rest dropping into crates that a body carries to a few
+   central furnaces. The fix is a smelting line where the ore arrives: drills onto a belt,
+   inserters into a row of furnaces, plates onto a belt (or into one chest at the end).
+3. Look for the biggest gain, in this order:
    - **Stalls next to the fix** (furnaces without ore beside a chest of ore, drills out of fuel).
    - **Manual work that a refactor removes.** The rule of the game: anything a body carries or tops
      up is the next thing to automate. Typical refactors: burner drills dropping into chests →
@@ -19,7 +26,7 @@ At each checkpoint:
      a fuel keeper → coal on a belt past the burners, or electric machines on poles.
    - **The mission's open criteria** (`fac_progress`): what blocks the next one.
    - **Coordination**: duplicated work, idle bodies, a lead blocked on the other.
-3. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
+4. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
    owner (lead-a or lead-b) and written as something a lead can turn into jobs, with positions
    when you know them. The leads get them as messages; a summary appears in game chat.
 

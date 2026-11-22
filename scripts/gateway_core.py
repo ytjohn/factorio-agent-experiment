@@ -456,16 +456,37 @@ class Gateway:
                     m["jobs"] += 1
                     m["body_minutes"] = round(m["body_minutes"] + j.get("secs", 0) / 60, 1)
         plant = self.d.lua(PLANT_LUA) or {}
+        flows = self.d.lua(FLOWS_LUA) or {}
+        carried: dict = {}
+        if p.exists():
+            for line in p.read_text().splitlines():
+                try:
+                    j = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if j.get("t", 0) < since or MANUAL_TOOLS.get(j["tool"]) != "carrying" or j.get("state") != "done":
+                    continue
+                a, r = j.get("args") or {}, j.get("result") or {}
+                got = r.get("collected") or r.get("inserted") or r.get("deposited")
+                if isinstance(got, dict):
+                    for item, n in got.items():
+                        carried[item] = carried.get(item, 0) + int(n or 0)
+                elif a.get("item"):
+                    n = r.get("got") if j["tool"] == "fetch" else a.get("count")
+                    carried[a["item"]] = carried.get(a["item"], 0) + int(n or 0)
+        flows["items_carried_by_bodies"] = dict(sorted(carried.items(), key=lambda kv: -kv[1]))
         ms = PG.evaluate(self.d)
         active = [m for m in ms if m["state"] == "active"]
         return {"window_min": round(window_s / 60), "rates_per_min": self.rates(),
                 "missions": [{"id": m["id"], "state": m["state"], "claimed_by": self.claims.get(m["id"]),
                               "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
-                "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant,
+                "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
                 "bodies": {b: h for b, h in self.leases.items()},
-                "note": "manual_work is what bodies did by hand in the window: the refactoring targets."}
+                "note": "manual_work and flows.items_carried_by_bodies are what bodies did by hand in the window; "
+                        "flows shows how resources move (drill->furnace/chest/belt, furnaces fed by drill/inserter/hand). "
+                        "Anything carried is a refactoring target."}
 
     def checkpoint(self) -> dict:
         self._last_checkpoint = time.time()
@@ -588,6 +609,42 @@ for _,d in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) 
   into[k]=into[k]+1 end
 o.drills_output_into=into
 rcon.print(helpers.table_to_json(o))
+"""
+
+
+FLOWS_LUA = """
+local s=game.surfaces[1] local function key(e) return e.position.x..','..e.position.y end
+local function at(p)
+  return s.find_entities_filtered{area={{p.x-0.05,p.y-0.05},{p.x+0.05,p.y+0.05}}, force='player'} end
+local function kind(e)
+  if e.type=='container' or e.type=='logistic-container' then return 'chest'
+  elseif e.type=='transport-belt' or e.type=='underground-belt' or e.type=='splitter' then return 'belt'
+  elseif e.type=='furnace' then return 'furnace' elseif e.type=='mining-drill' then return 'drill' end end
+local drills={} local fed={} local chest_in={} local chest_out={}
+for _,d in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) do
+  local res=d.mining_target and d.mining_target.name or '?'
+  local into='ground'
+  for _,e in pairs(at(d.drop_position)) do local k=kind(e) if k then into=k
+    if k=='furnace' then fed[key(e)]='drill' end
+    if k=='chest' then chest_in[key(e)]=true end end end
+  drills[res]=drills[res] or {}
+  drills[res][into]=(drills[res][into] or 0)+1
+end
+for _,i in pairs(s.find_entities_filtered{force='player', type='inserter'}) do
+  for _,e in pairs(at(i.drop_position)) do if kind(e)=='furnace' and not fed[key(e)] then fed[key(e)]='inserter' end end
+  for _,e in pairs(at(i.pickup_position)) do if kind(e)=='chest' then chest_out[key(e)]=true end end
+end
+local furn={drill=0, inserter=0, hand=0}
+for _,f in pairs(s.find_entities_filtered{force='player', type='furnace'}) do
+  local how=fed[key(f)] or 'hand' furn[how]=furn[how]+1 end
+local chests={drill_filled_emptied_by_inserter=0, drill_filled_emptied_by_hand=0, other=0}
+for _,c in pairs(s.find_entities_filtered{force='player', type='container'}) do
+  local k=key(c)
+  if chest_in[k] and chest_out[k] then chests.drill_filled_emptied_by_inserter=chests.drill_filled_emptied_by_inserter+1
+  elseif chest_in[k] then chests.drill_filled_emptied_by_hand=chests.drill_filled_emptied_by_hand+1
+  else chests.other=chests.other+1 end end
+rcon.print(helpers.table_to_json({drills_by_resource=drills, furnaces_fed_by=furn, chests=chests,
+  belts=s.count_entities_filtered{force='player', type='transport-belt'}}))
 """
 
 
