@@ -41,6 +41,10 @@ def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
     """walk_to + poll last_results; stops early and returns status 'stalled' if the
     agent stops moving for STALL_S while still walking."""
     resp = d.call(agent, "walk_to", goal)
+    if not resp.get("ok") and "already walking" in str(resp.get("result")):
+        # A walk orphaned by an interrupted job (e.g. a gateway restart) blocks every new one: clear it.
+        d.call(agent, "stop_walking")
+        resp = d.call(agent, "walk_to", goal)
     if not resp.get("ok") or not resp["result"].get("queued"):
         return {"status": "error", "reason": str(resp.get("result")), "pos": None, "ticks": 0}
     aid = resp["result"]["action_id"]

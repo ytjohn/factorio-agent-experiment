@@ -28,6 +28,7 @@ LEASE_TTL_S = 600
 POLL_S = 20
 SUMMARY_S = 300
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
+REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
                 "keep_fueled": "refuelling", "smelt": "hand-smelting", "load_labs": "carrying", "scoop": "carrying"}
@@ -118,6 +119,13 @@ class Gateway:
         self._save_json("leases.json", self.leases)
         for b in self.bodies:
             self.apply_label(b)
+            # No job survives a gateway restart: stop movement left over from one, or the next walk
+            # is refused with "already walking" (sa-1: agent_1 was blocked for 6 minutes).
+            for m in ("stop_walking", "stop_mining"):
+                try:
+                    self.d.call(b, m, log=False)
+                except Exception:
+                    pass
         from explorers import SharedWorld
         self.shared_world = SharedWorld(d, self.bodies)
         self.shared_world.active = set()
@@ -204,13 +212,16 @@ class Gateway:
         except Exception:
             pass
         for c in dict.fromkeys(targets):
+            ev_c = ev
+            if c in getattr(self, "reviewers", set()) and cls == "wake" and kind not in REVIEWER_WAKES:
+                ev_c = {**ev, "class": "ambient"}   # the reviewer wakes on checkpoints, not every event
             with self.lock:
                 fn = self.listeners.get(c)
                 if not fn:
-                    self.backlog.setdefault(c, deque(maxlen=EVENT_BACKLOG)).append(ev)
+                    self.backlog.setdefault(c, deque(maxlen=EVENT_BACKLOG)).append(ev_c)
                     continue
             try:
-                fn(ev)
+                fn(ev_c)
             except Exception:
                 pass
 

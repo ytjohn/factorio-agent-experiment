@@ -624,6 +624,24 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   context grows; watch this.
 - User note: bodies kept their spawn labels (body-1..3). Labels are now gateway-managed:
   `<holder>/<role>`, updated on every lease change; `set_label` sets the role only.
+- Session 3 (45 min, fresh sessions, leads on GLM + reviewer on Sonnet; lead-a $0.71, lead-b
+  $0.46, reviewer $0.52): **iron-plate 63/min (M1 criterion met)**, 4 electric drills on a pole
+  line, belts and 17 inserters, a smelting column at the iron patch, logistics and
+  electric-mining-drill researched. 3 of 7 M1 criteria met; copper (0.3–14/min) and red
+  science (0–6/min) still open. The reviewer's suggestions tracked the real state well
+  (hand-fed furnaces → inserters; unpowered drills → pole line; ground-output drills; boiler out
+  of fuel) and followed up on unfixed items checkpoint to checkpoint. It also weighed a human's
+  chat suggestion (centralised smelting). It wrote 7 reviews instead of 2–3 because it woke
+  on every research and mission event; it now wakes only on checkpoints, messages and chat.
+- Bodies wedged repeatedly (user screenshot: the keeper between a furnace, a drill and a pole).
+  Cause: the walk helper's stall check excluded walks with a `path_id`, and the mod keeps the
+  path_id for the whole walk, so stalls on a path were never detected. Fixed (stall after
+  4 s without movement on a path, 6 s grace before the first move), applied by restarting the
+  gateway mid-session; controllers reconnected by themselves.
+- That restart orphaned agent_1's in-flight walk: the mod refused every new walk with
+  "Agent is already walking" for ~6 minutes (lead-a and the reviewer reported it as wedged).
+  Fixed: the gateway stops walking/mining on all bodies at start, and the walk helper clears an
+  orphaned walk and retries. Controllers now get a `gateway_restart` notice on reconnect.
 
 ### Parked
 
