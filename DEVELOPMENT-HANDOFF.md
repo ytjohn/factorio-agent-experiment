@@ -230,6 +230,8 @@ These checks establish a starting point, not exhaustive correctness. No quality-
 
 ## Proposed next experiments (not implemented)
 
+Superseded by the live queue in [docs/experiments.md](docs/experiments.md); the list below is the original outline.
+
 1. **Observe only.** List current agents, inspect one, record position/inventory/reachable entities and game tick. Establish a small machine-readable transcript format.
 2. **Single movement.** Choose a nearby empty location. Record acceptance, elapsed ticks, final distance, and completion. Try unreachable destinations and cancellation while pathfinding is pending.
 3. **Inventory loop.** Start with a measured inventory; mine two ore, craft two gears from supplied plates, place a chest, put/take items. Verify conservation and actual final position after each step.

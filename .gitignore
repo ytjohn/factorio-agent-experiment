@@ -13,3 +13,6 @@ __pycache__/
 
 # Local secrets
 .env
+
+# Experiment transcripts
+runs/

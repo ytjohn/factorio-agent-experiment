@@ -1,0 +1,129 @@
+# Experiment queue
+
+Living plan. Update status, findings and baselines as experiments run. Each
+entry should end with something a later step can rely on: a measured fact, a
+script, or a baseline save.
+
+**Target:** agents working in the world while the user joins and watches.
+**Constraint:** not every move is an LLM call. Scripted *behaviors* run
+until a stop condition, then report back for the next decision.
+
+## Ground rules
+
+- Use the live server freely (no one plays it). Stop/start as needed.
+  Note the baseline each experiment starts from; restore it to rerun.
+  Use standalone test instances (`mod-source/.../tests/run.py`) for anything
+  destructive or for mod regression checks.
+- Drive through RCON (`scripts/rcon.py`) from deterministic scripts first.
+  Record every call and its observed result in a JSONL transcript
+  (`runs/<date>-<experiment>.jsonl`, gitignored unless worth keeping).
+- Queued is not done: verify by polling state, never by the return value.
+- Prefer driver-side (Python over RCON) logic until a behavior is proven.
+  Mod changes require copying the new ZIP to the *client* too, because
+  0.1.4 is not on the mod portal and the client can't auto-download it.
+
+## Known facts (2026-11-21)
+
+| Fact | Source |
+|---|---|
+| No enemies exist: `enemy-base` autoplace size 0, 0 enemy-force entities. Not peaceful mode; expansion and pollution are on | RCON query, tick ~142k |
+| 196 chunks charted, chunk x/y −7..6 (~450×450 tiles); coal, iron, copper, stone, uranium present | RCON query |
+| 3 agents, all idle; agent_1 inventory empty | `list_agents`, `inspect` |
+| Walking charts a 5×5-chunk view every walking tick (`walking.lua` → `chart_view`) | source |
+| Pathfinding uses `surface.request_path` with the character's collision mask; paths go around water, cliffs and trees | source, untested on this map |
+| Mod's `Spectator` module is disabled; it destroys connected players' characters. Don't enable as-is | source |
+| `inspect(true)` returns only position and activity state, not surroundings | RCON |
+
+## Queue
+
+Status: `next`, `queued`, `done`, `parked`.
+
+### Phase 1 — ground truth for one agent
+
+**E1 Observe** — `done` (partly). Agent list, enemy/charting/resource
+survey above. Remaining: `get_reachable`, `get_chunks_in_view`,
+`get_placement_cues` on agent_1, and a first transcript format.
+
+**E2 Watched walk** — `next`. User joins; agent_1 walks ~30 tiles to a clear
+spot. Measure accept → start → arrive ticks and final distance. Try
+`stop_walking` while the path request is pending (known risk) and while
+moving. Try an unreachable goal (into water). *Gives:* the walk/poll/verify
+loop, cancellation behavior.
+
+**E3 Watch tooling** — `queued`. A safe way for the user to follow an agent:
+a small command that puts the player in remote view centered on an agent
+(`set_controller{type=remote}` / `centered_on`) and returns them, without
+destroying the character. Check the client experience. Driver-side Lua via
+RCON first; move into the mod if it sticks.
+
+**E4 Terrain and pathfinder limits** — `queued`. From known points, request
+paths across: a lake, a cliff line, dense forest, and increasing distances
+(50, 100, 200, 400, 800 tiles). Record success/failure, path length vs straight
+line, request latency in ticks, walking time. *Gives:* the maximum safe leg
+length and how failures look, so behaviors can split long walks into legs.
+
+**E5 Inventory loop** — `queued`. Give measured plates via admin fixture;
+mine 2 ore, craft 2 gears, place a chest, put/take. Verify conservation at
+each step. *Gives:* the second family of verified actions.
+
+### Phase 2 — scripted behaviors with stop conditions
+
+A behavior is a driver-side routine: `params → runs over many ticks →
+report`. The report is what an LLM will see later:
+
+```json
+{"behavior": "explore_leg", "params": {...}, "stop_reason": "found_resource",
+ "ticks": 1840, "start": {...}, "end": {...},
+ "discoveries": [{"kind": "resource", "name": "stone", "position": {...}, "tiles": 120}],
+ "errors": []}
+```
+
+Stop reasons are always one of a short enum (`completed`, `found_resource`,
+`found_enemy`, `blocked`, `path_failed`, `timeout`, `cancelled`, `error`).
+
+**E6 `explore_leg`** — `queued`. Walk direction D for N tiles in legs from
+E4, then stop when newly charted chunks contain a resource type or patch
+not already known (and, for later, any enemy-force entity). Detect
+discoveries by diffing charted chunks before/after each leg and querying
+`find_entities_filtered` in the new ones. Handle blocked legs by sidestepping
+perpendicular a bounded number of times, then reporting `blocked`.
+
+**E7 Known-world memory** — `queued`. Persist what the driver has learned:
+charted bounds, resource patches (merged tiles → patch center, size, rough
+amount), blocked directions. Store as a JSON file the next behavior
+and later the LLM read. This is what makes "new resource" meaningful.
+
+**E8 Perimeter sweep** — `queued`. Expanding square spiral (east, north,
+west, south, each side longer) around base until a radius target or a
+stop condition. Built from `explore_leg` + memory. Terrain detours come
+from E6's sidestep handling; record which sides closed early.
+
+**E9 Three explorers** — `queued`. One agent per sector, running in parallel,
+sharing the memory file. Check independent failures and that discoveries
+don't double-report. This is the first "join and watch them work" demo.
+
+### Phase 3 — decisions
+
+**E10 LLM checkpoint loop** — `queued`. An LLM chooses a behavior + params,
+gets the report, chooses again. Step budget, readable trace. Starts as a
+plain script calling the API; becomes a Spindle tool surface once the
+behavior contract settles.
+
+**E11 Gather and build** — `queued`. Bounded production task (e.g. place a
+burner drill on coal feeding a chest) as behaviors + checkpoints.
+
+### Parked
+
+**Enemies.** Off now. When relevant: avoidance (keep explore legs outside a
+radius of known spawners/worms, from E7 memory) is driver-side and cheap.
+Run-and-shoot under attack needs tick-level reaction (`shooting_state`,
+retreat pathing through terrain) and belongs in the mod, not the driver.
+Revisit only after E9.
+
+**UDP notifications.** Polling is enough for walking/exploring. Add the
+listener when latency or RCON load matters, after fixing the failure
+notification contract (see handoff risks).
+
+## Log
+
+- 2026-11-21: E1 survey run over RCON; queue written.
