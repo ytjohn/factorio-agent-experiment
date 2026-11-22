@@ -44,13 +44,27 @@ Status: `next`, `queued`, `done`, `parked`.
 survey above. Remaining: `get_reachable`, `get_chunks_in_view`,
 `get_placement_cues` on agent_1, and a first transcript format.
 
-**E2 Watched walk** — `next`. User joins; agent_1 walks ~30 tiles to a clear
-spot. Measure accept → start → arrive ticks and final distance. Try
-`stop_walking` while the path request is pending (known risk) and while
-moving. Try an unreachable goal (into water). *Gives:* the walk/poll/verify
-loop, cancellation behavior.
+**E2 Watched walk** — `done` 2026-11-21, user watching. Driver
+`scripts/e2_walk.py`, transcript `runs/20261121T205454-e2-walk.jsonl`.
+- Walk 30 tiles east on open ground: path ready and moving 8 ticks after the
+  request; arrived in 216 ticks (~8 tiles/s); stopped **1.1 tiles short** of
+  the goal. Walk home over 14.5 tiles ended 0.15 short. Arrival tolerance
+  varies; behaviors must accept "within ~1.5 tiles".
+- `stop_walking` while moving: works, stops within one RCON poll (~0.3 tiles).
+- `stop_walking` in the *same tick* as `walk_to` (path pending): rejected
+  with "Agent is not walking", and the agent then walks the whole route.
+  Confirmed handoff risk. Over RCON the path resolved within 2 ticks, so a
+  separate call usually lands after it; a same-command cancel does not.
+- Unreachable goal (deep water at 61.5, −23.5): `walk_to` returns
+  `queued=true`; the agent never moves. The `failed`/`no_path` result only
+  goes to the UDP message queue, so **polling can't tell "failed" from
+  "pending"**. The driver can only infer failure by timeout (≈3 s here).
+- Fix candidates (mod change, needs client ZIP copy): keep a per-agent
+  `last_result` per action category that `inspect` returns; make
+  `stop_walking` cancel a pending path request. Both are prerequisites for
+  E6 stop conditions.
 
-**E3 Watch tooling** — `queued`. A safe way for the user to follow an agent:
+**E3 Watch tooling** — `next`. A safe way for the user to follow an agent:
 a small command that puts the player in remote view centered on an agent
 (`set_controller{type=remote}` / `centered_on`) and returns them, without
 destroying the character. Check the client experience. Driver-side Lua via
@@ -127,3 +141,6 @@ notification contract (see handoff risks).
 ## Log
 
 - 2026-11-21: E1 survey run over RCON; queue written.
+- 2026-11-21: E2 run with user joined from another machine (needed manual
+  mod ZIP copy: Sync can't fetch non-portal mods). Driver helpers in
+  `scripts/driver.py`.

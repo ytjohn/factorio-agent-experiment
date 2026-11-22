@@ -1,0 +1,54 @@
+"""Shared helpers for experiment drivers: RCON remote calls + JSONL transcript."""
+
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rcon import ROOT, Rcon, load_env  # noqa: E402
+
+
+class Driver:
+    def __init__(self, experiment: str):
+        env = load_env()
+        self.rcon = Rcon(int(env.get("RCON_PORT", "27015")), env["RCON_PASSWORD"])
+        runs = ROOT / "runs"
+        runs.mkdir(exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
+        self.path = runs / f"{stamp}-{experiment}.jsonl"
+        self.log_file = self.path.open("a")
+
+    def log(self, kind: str, **fields) -> None:
+        rec = {"t": round(time.time(), 3), "kind": kind, **fields}
+        self.log_file.write(json.dumps(rec) + "\n")
+        self.log_file.flush()
+
+    def lua(self, body: str):
+        """Run Lua that must rcon.print exactly one JSON value; return it decoded."""
+        out = self.rcon.command("/sc " + body).strip()
+        try:
+            return json.loads(out) if out else None
+        except json.JSONDecodeError:
+            return {"_raw": out}
+
+    def call(self, iface: str, method: str, *args, log: bool = True):
+        """remote.call(iface, method, ...) with JSON-encoded args; returns decoded result + tick."""
+        args_json = json.dumps(list(args))
+        body = (
+            f"local a=helpers.json_to_table([==[{args_json}]==]) or {{}} "
+            f"local ok,r=pcall(remote.call,'{iface}','{method}',table.unpack(a,1,{len(args)})) "
+            f"rcon.print(helpers.table_to_json({{tick=game.tick, ok=ok, result=ok and r or tostring(r)}}))"
+        )
+        res = self.lua(body)
+        if log:
+            self.log("call", iface=iface, method=method, args=list(args), response=res)
+        return res
+
+    def tick(self) -> int:
+        return self.lua("rcon.print(game.tick)")
+
+    def close(self) -> None:
+        self.log_file.close()
+        self.rcon.close()
