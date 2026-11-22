@@ -140,15 +140,32 @@ def _need(d: Driver, agent: str, items: dict) -> None:
         raise A.ActionError(f"missing items: {short} (have {inv})")
 
 
+REACH_OK = 8.0   # character reach is 10 tiles; keep a margin
+
+
 def _near(d: Driver, agent: str, pos: dict) -> None:
-    """Walk next to an entity at pos (walk_to adjusts goals inside entities to their edge)."""
-    if A.dist(A.position(d, agent), pos) <= 6:
+    """Get within reach of an entity at pos. Reach is 10 tiles, so stop short on open ground on the
+    side the body is coming from, rather than squeezing next to the target (sa-1: a body spent 20 s
+    wedged in a pocket between labs, inserters and poles to reach a chest it could reach from 5 tiles)."""
+    here = A.position(d, agent)
+    if A.dist(here, pos) <= REACH_OK:
         return
+    dx, dy = here["x"] - pos["x"], here["y"] - pos["y"]
+    n = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / n, dy / n
     res = {}
-    for off in ((0, 2), (2, 0), (0, -2), (-2, 0)):   # try another side if one is blocked (e.g. by another agent)
+    for back in (5, 7, 3):
+        ap = {"x": pos["x"] + ux * back, "y": pos["y"] + uy * back}
+        goal = A.free_spot(d, "character", ap, radius=2)
+        if not goal or A.dist(goal, pos) > REACH_OK:
+            continue
+        res = A.walk(d, agent, goal, timeout_s=90)
+        if A.dist(A.position(d, agent), pos) <= REACH_OK:
+            return
+    for off in ((0, 2), (2, 0), (0, -2), (-2, 0)):   # fallback: try each side of the target
         goal = A.free_spot(d, "character", {"x": pos["x"] + off[0], "y": pos["y"] + off[1]}, radius=5) or pos
         res = A.walk(d, agent, goal, timeout_s=90)
-        if A.dist(A.position(d, agent), pos) <= 6:
+        if A.dist(A.position(d, agent), pos) <= REACH_OK:
             return
     raise A.ActionError(f"could not get within reach of {pos}: {res}")
 

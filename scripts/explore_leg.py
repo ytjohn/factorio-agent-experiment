@@ -34,6 +34,8 @@ rcon.print(helpers.table_to_json(c or {{}}))
 STALL_S = 2.0
 STALL_PATH_S = 4.0      # following a pathfinder path: give the mod's own nudging (~1-2 s) a chance first
 FIRST_MOVE_GRACE_S = 6.0  # no movement yet: the path may still be computing
+PROGRESS_WINDOW_S = 4.0   # walking but covering less than PROGRESS_MIN_TILES in this window = stalled
+PROGRESS_MIN_TILES = 1.5
 MAX_UNSTICKS = 2
 
 
@@ -50,6 +52,7 @@ def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
     aid = resp["result"]["action_id"]
     t0 = time.time()
     last_pos, last_move, moved = None, time.time(), False
+    window: list = []
     while True:
         time.sleep(0.25)
         s = d.call(agent, "inspect", True, log=False)["result"]
@@ -58,20 +61,25 @@ def _walk_once(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
         if last.get("action_id") == aid and last.get("status") in ("completed", "failed", "cancelled"):
             return {"status": last["status"], "reason": last.get("reason"), **base}
         p = s["position"]
+        now = time.time()
         if last_pos is None:
             last_pos = p
         elif math.hypot(p["x"] - last_pos["x"], p["y"] - last_pos["y"]) > 0.05:
-            last_pos, last_move, moved = p, time.time(), True
-        elif s["state"]["walking"]["active"]:
-            # path_id stays set for the whole walk (it is the pathfinder request), so it can't tell
-            # "waiting for a path" from "following one". Before the first move allow time for the
-            # path; after it, a body that stops is stalled (sa-1: a keeper wedged between a furnace,
-            # a drill and a pole waited out the whole timeout, repeatedly).
+            last_pos, last_move, moved = p, now, True
+        # Progress over a window, not just "any movement": a body twitching in a pocket (the mod's
+        # sidesteps) moves every poll but gets nowhere (sa-1: a keeper jittered for 80 s by the labs).
+        window.append((now, p))
+        while window and now - window[0][0] > PROGRESS_WINDOW_S:
+            window.pop(0)
+        if s["state"]["walking"]["active"]:
             following = bool(s["state"]["walking"].get("path_id"))
             limit = (STALL_PATH_S if following else STALL_S) if moved else FIRST_MOVE_GRACE_S
-            if time.time() - last_move > limit:
+            span = now - window[0][0] if window else 0
+            jitter = moved and span >= PROGRESS_WINDOW_S - 0.3 and max(
+                math.hypot(q["x"] - window[0][1]["x"], q["y"] - window[0][1]["y"]) for _, q in window) < PROGRESS_MIN_TILES
+            if now - last_move > limit or jitter:
                 d.call(agent, "stop_walking")
-                return {"status": "stalled", "reason": None, **base}
+                return {"status": "stalled", "reason": "jitter" if jitter else None, **base}
         if time.time() - t0 > timeout_s:
             d.call(agent, "stop_walking")
             return {"status": "timeout", "reason": None, **base}
