@@ -15,6 +15,15 @@ if [[ ! -f "$SAVE" ]]; then
     exit 1
 fi
 
+EXTRA_ARGS=()
+if [[ -f "$ROOT/.env" ]]; then
+    set -a; . "$ROOT/.env"; set +a
+fi
+if [[ -n "${RCON_PASSWORD:-}" ]]; then
+    # Localhost only. Factorio takes the password only on the command line.
+    EXTRA_ARGS+=(--rcon-bind "127.0.0.1:${RCON_PORT:-27015}" --rcon-password "$RCON_PASSWORD")
+fi
+
 mkdir -p "$ROOT/data"
 cat > "$ROOT/data/config.ini" <<EOF
 [path]
@@ -29,4 +38,5 @@ exec "$BINARY" \
     --bind 0.0.0.0 \
     --port "${PORT:-34197}" \
     --start-server "$SAVE" \
+    "${EXTRA_ARGS[@]}" \
     "$@"

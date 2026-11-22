@@ -37,14 +37,14 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`, a git repository (
 | Idle behavior | `auto_pause: false` — the simulation keeps running with no humans connected |
 | Autosaves | Every 5 minutes, 5 slots, server only |
 | Active game mods | Base plus FV Embodied Agent 0.1.4; Space Age/quality/recycler/elevated rails disabled |
-| External control | RCON and Lua UDP are **not enabled by the current launcher/unit** |
+| External control | RCON on `127.0.0.1:27015` when `.env` sets `RCON_PASSWORD`; client `scripts/rcon.py`. Lua UDP not enabled |
 
 The installed 0.1.4 ZIP is byte-for-byte identical to the tested release:
 `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386` (SHA256).
 
 The installed ZIP and a fresh `build.py` output from `mod-source/` have identical file lists and contents. Their SHA256 values differ only because ZIP entry timestamps differ, so compare unpacked contents, not archive hashes, when checking a rebuild against the deployment.
 
-The user confirmed visible red/green/blue agents in the graphical client, moved Agent-1, and then confirmed command access on the dedicated server after adding their username to the admin list. The exact current in-memory agent list was not queried for this handoff. Always list agents before creating more.
+The user confirmed visible red/green/blue agents in the graphical client, moved Agent-1, and then confirmed command access on the dedicated server after adding their username to the admin list. First RCON query (2026-11-21, tick ~79000): three valid agents on force `player`: `agent_1` Agent-1 red at (9.4, 9.4), `agent_2` Agent-2 green at (-8.5, -19.3), `agent_3` Agent-3 blue at (0, 2). Always list agents before creating more.
 
 The service was running on 2026-11-21 with no players connected. It was stopped cleanly (save completed), and the result was recorded as baseline `2026-11-21-start` before the settings were changed.
 
@@ -161,7 +161,15 @@ Walking, mining and crafting enqueue actions and return an `action_id`; returned
 
 Default notification destination is localhost UDP 34202. The engine requires `--enable-lua-udp PORT` to enable Lua networking; that argument is the engine's bind port, while 34202 is the listener's destination port. Pick distinct free ports and verify packet delivery. The sender currently omits the optional `for_player` argument; consider server-only sending (`0`) before a multiplayer bridge deployment. Official helper semantics: https://lua-api.factorio.com/latest/classes/LuaHelpers.html#send_udp
 
-For the first external driver, add localhost-bound RCON deliberately, using the binary's `--help` for `--rcon-bind` and `--rcon-password`. Keep credentials out of committed scripts. Neither RCON nor a notification listener has been configured in this project yet. Console experiments can proceed without them.
+RCON is configured. `.env` in the project root (gitignored, mode 600; template in `.env.example`) holds `RCON_PASSWORD` and `RCON_PORT`. `start-server.sh` reads it and adds `--rcon-bind 127.0.0.1:$RCON_PORT --rcon-password ...` only when a password is set. Factorio accepts the password only as an argument, so local users can see it in `ps`; Factorio's own log shows it as `<private>`. Changing `.env` requires a server restart.
+
+```bash
+scripts/rcon.py --agent-list
+scripts/rcon.py '/sc rcon.print(game.tick)'
+scripts/rcon.py '/sc rcon.print(helpers.table_to_json(remote.call("agent_1", "inspect", true)))'
+```
+
+Use `/sc` (silent) so commands aren't echoed in game chat. Each invocation opens one connection. No notification (UDP) listener exists yet.
 
 ## API quick reference
 

@@ -65,6 +65,9 @@ systemctl --user start factorio-agent-headless.service
 
 `scripts/baseline.sh save NAME "note"` records a new one. See DEVELOPMENT-HANDOFF.md.
 
+Local RCON (127.0.0.1:27015) is enabled when `.env` sets `RCON_PASSWORD`
+(see `.env.example`); query with `scripts/rcon.py --agent-list`.
+
 To recover from an autosave after an unclean shutdown, select it:
 
 ```bash

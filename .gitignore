@@ -10,3 +10,6 @@ data/mods/*
 # Mod build output
 mod-source/*/dist/
 __pycache__/
+
+# Local secrets
+.env
