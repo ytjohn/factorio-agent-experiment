@@ -56,6 +56,24 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       const r = ev.request as { by: string; count: number; reason: string };
       return `${r.by} asks for ${r.count} bod${r.count === 1 ? "y" : "ies"}: ${r.reason}. Offer with fac_lease_offer if you can spare them.${late}`;
     }
+    case "checkpoint": {
+      const rep = clip(j(ev.report), 3500);
+      if (ev.role === "reviewer") {
+        return `checkpoint: time to review. Factory report: ${rep}\n` +
+          "Read fac_reports for the leads' latest reports and your previous review (were those improvements done?). " +
+          "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
+          "(lead-a or lead-b) and phrased as a job. Prefer refactors that remove manual work (hand-mining, carrying, " +
+          `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts.${late}`;
+      }
+      return `checkpoint: factory report ${rep}\n` +
+        "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
+        "next. Prefer an improvement that removes manual work shown in manual_work (hand-mining, carrying, " +
+        `refuelling). Then carry on.${late}`;
+    }
+    case "report": {
+      const r = ev.report as { from: string; summary: string; next_improvement: string };
+      return `${r.from} reported: ${r.summary} Next: ${r.next_improvement}${late}`;
+    }
     case "chat":
       return `${ev.player} (a human in the game) says${ev.mentioned ? " to you" : " in game chat"}: ${clip(String(ev.text), 1000)} ` +
         `(reply with fac_chat, briefly, if a reply fits)${late}`;
@@ -88,6 +106,10 @@ export function renderAmbient(ev: GatewayEvent): string {
     }
     case "claim":
       return `${ev.claimed_by} claimed mission ${ev.mission}`;
+    case "report": {
+      const r = ev.report as { from: string; next_improvement: string };
+      return `${r.from} checkpoint, next: ${clip(r.next_improvement, 160)}`;
+    }
     default:
       return `${ev.kind}`;
   }

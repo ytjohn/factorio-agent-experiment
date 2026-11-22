@@ -27,6 +27,10 @@ from driver import ROOT, Driver, JobCancelled
 LEASE_TTL_S = 600
 POLL_S = 20
 SUMMARY_S = 300
+CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
+MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
+                "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
+                "keep_fueled": "refuelling", "smelt": "hand-smelting", "load_labs": "carrying", "scoop": "carrying"}
 MAX_RESULT_CHARS = 3000
 EVENT_BACKLOG = 200
 SUMMARY_ITEMS = ["iron-plate", "copper-plate", "steel-plate", "coal", "stone", "iron-gear-wheel",
@@ -122,6 +126,8 @@ class Gateway:
         self._known_tech = None
         self._mission_states = None
         self._last_summary = time.time()
+        self._last_checkpoint = time.time()
+        self.reviewers = set(self.world_cfg.get("reviewers") or ["reviewer"])
         self._stop = threading.Event()
         if start_poller:
             threading.Thread(target=self._poll_loop, name="gateway-poll", daemon=True).start()
@@ -424,6 +430,53 @@ class Gateway:
         if time.time() - self._last_summary >= SUMMARY_S:
             self._last_summary = time.time()
             self.emit("all", "ambient", "production", rates_per_min=self.rates())
+        if time.time() - self._last_checkpoint >= CHECKPOINT_S:
+            self.checkpoint()
+
+    # ------------------------------------------------------------------ checkpoints and review
+    def factory_report(self, window_s: float = CHECKPOINT_S) -> dict:
+        """How automated the factory is, for checkpoints and the reviewer."""
+        since = time.time() - window_s
+        manual: dict = {}
+        jobs_by_ctrl: dict = {}
+        p = self.dir / "jobs.jsonl"
+        if p.exists():
+            for line in p.read_text().splitlines():
+                try:
+                    j = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if j.get("t", 0) < since:
+                    continue
+                jobs_by_ctrl.setdefault(j["controller"], {}).setdefault(j["tool"], 0)
+                jobs_by_ctrl[j["controller"]][j["tool"]] += 1
+                kind = MANUAL_TOOLS.get(j["tool"])
+                if kind:
+                    m = manual.setdefault(kind, {"jobs": 0, "body_minutes": 0.0})
+                    m["jobs"] += 1
+                    m["body_minutes"] = round(m["body_minutes"] + j.get("secs", 0) / 60, 1)
+        plant = self.d.lua(PLANT_LUA) or {}
+        ms = PG.evaluate(self.d)
+        active = [m for m in ms if m["state"] == "active"]
+        return {"window_min": round(window_s / 60), "rates_per_min": self.rates(),
+                "missions": [{"id": m["id"], "state": m["state"], "claimed_by": self.claims.get(m["id"]),
+                              "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
+                "missions_done": [m["id"] for m in ms if m["state"] == "done"],
+                "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant,
+                "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
+                "bodies": {b: h for b, h in self.leases.items()},
+                "note": "manual_work is what bodies did by hand in the window: the refactoring targets."}
+
+    def checkpoint(self) -> dict:
+        self._last_checkpoint = time.time()
+        rep = self.factory_report()
+        self._append_log("checkpoints.jsonl", rep)
+        leads = sorted(self.controllers() - self.reviewers - {"operator"})
+        self.emit(leads, "wake", "checkpoint", report=rep, role="lead")
+        revs = sorted(self.reviewers & (set(self.listeners) | set(self.last_seen)))
+        if revs:
+            self.emit(revs, "wake", "checkpoint", report=rep, role="reviewer")
+        return {"sent_to": leads + revs}
 
     def rates(self) -> dict:
         lua = ("local st=game.forces.player.get_item_production_statistics(game.surfaces[1]) local o={} "
@@ -515,6 +568,29 @@ def _technology(g, c, a):
     return B.technology(g.d)
 
 
+PLANT_LUA = """
+local s=game.surfaces[1] local o={}
+local function n(x) return s.count_entities_filtered{force='player', name=x} end
+o.burner_drills=n('burner-mining-drill') o.electric_drills=n('electric-mining-drill')
+o.stone_furnaces=n('stone-furnace') o.steel_furnaces=n('steel-furnace')
+o.assemblers=n('assembling-machine-1')+n('assembling-machine-2') o.labs=n('lab')
+o.belts=n('transport-belt') o.burner_inserters=n('burner-inserter') o.inserters=n('inserter')+n('fast-inserter')+n('long-handed-inserter')
+o.steam_engines=n('steam-engine') o.boilers=n('boiler') o.poles=n('small-electric-pole')+n('medium-electric-pole')
+local into={chest=0, belt=0, furnace=0, drill=0, ground=0}
+for _,d in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) do
+  local dp=d.drop_position
+  local t=s.find_entities_filtered{area={{dp.x-0.05,dp.y-0.05},{dp.x+0.05,dp.y+0.05}}, force='player'}
+  local k='ground'
+  for _,e in pairs(t) do
+    if e.type=='container' or e.type=='logistic-container' then k='chest'
+    elseif e.type=='transport-belt' or e.type=='underground-belt' or e.type=='splitter' then k='belt'
+    elseif e.type=='furnace' then k='furnace' elseif e.type=='mining-drill' then k='drill' end end
+  into[k]=into[k]+1 end
+o.drills_output_into=into
+rcon.print(helpers.table_to_json(o))
+"""
+
+
 STALLS_LUA = """
 local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
 local want={no_fuel=1, no_ingredients=1, no_minable_resources=1, waiting_for_space_in_destination=1, full_output=1,
@@ -539,6 +615,66 @@ def _progress(g, c, a):
     stalls = g.d.lua(STALLS_LUA) or {}
     return {"missions": ms, "stalls": stalls,
             "stalls_note": "machines that are stopped, by name and reason, with one example position"}
+
+
+@_t("factory_report", "read", "How automated the factory is: rates, active missions and what's open, stalls, the plant "
+    "(burner vs electric drills, what drills output into: chest/belt/furnace), and manual work bodies did in the window "
+    "(hand-mining, carrying, refuelling: the refactoring targets).", {"window_min": {"type": "number"}})
+def _factory_report(g, c, a):
+    return g.factory_report(float(a.get("window_min") or CHECKPOINT_S / 60) * 60)
+
+
+@_t("report", "instant", "Checkpoint report: how things are going and the ONE improvement you'll make next. "
+    "Shown in game chat for the humans watching; the reviewer reads it.",
+    {"summary": {"type": "string"}, "next_improvement": {"type": "string"}}, ["summary", "next_improvement"])
+def _report(g, c, a):
+    rec = {"from": c, "summary": str(a["summary"])[:800], "next_improvement": str(a["next_improvement"])[:400],
+           "t": round(time.time(), 3)}
+    g._append_log("reports.jsonl", rec)
+    line = f"{rec['summary'][:200]} | next: {rec['next_improvement'][:160]}".replace("]==]", "] ==]").replace("\n", " ")
+    g.d.lua(f"game.print('[{c} checkpoint] ' .. [==[{line}]==], {{color={{r=0.7,g=1,b=0.7}}}}) rcon.print('1')")
+    g.emit(sorted(g.controllers() - {c} - {"operator"}), "ambient", "report", report=rec)
+    return {"recorded": True}
+
+
+@_t("reports", "read", "Recent checkpoint reports and reviews (newest last).", {"limit": {"type": "integer"}})
+def _reports(g, c, a):
+    out = []
+    for name in ("reports.jsonl", "reviews.jsonl"):
+        p = g.dir / name
+        if p.exists():
+            out += [json.loads(l) | {"kind": name[:-7]} for l in p.read_text().splitlines()[-20:]]
+    out.sort(key=lambda r: r.get("t", 0))
+    return {"items": out[-int(a.get("limit") or 10):]}
+
+
+@_t("review", "instant", "Reviewer only: record a review (assessment + up to 3 concrete improvements, each with an owner) "
+    "and send each owner its items as a message.",
+    {"assessment": {"type": "string"},
+     "improvements": {"type": "array", "maxItems": 3, "items": {"type": "object", "properties": {
+         "owner": {"type": "string"}, "change": {"type": "string"}, "why": {"type": "string"}},
+         "required": ["owner", "change", "why"]}}}, ["assessment", "improvements"])
+def _review(g, c, a):
+    if c not in g.reviewers:
+        raise ToolError("not_allowed", "only a reviewer records reviews")
+    rec = {"from": c, "assessment": str(a["assessment"])[:1500], "improvements": a["improvements"][:3],
+           "t": round(time.time(), 3)}
+    g._append_log("reviews.jsonl", rec)
+    by: dict = {}
+    for it in rec["improvements"]:
+        by.setdefault(it["owner"], []).append(f"- {it['change']} (why: {it['why']})")
+    for owner, items in by.items():
+        g.message(c, owner, "Review suggestions for you:\n" + "\n".join(items))
+    head = rec["assessment"][:220].replace("]==]", "] ==]").replace("\n", " ")
+    g.d.lua(f"game.print('[{c}] ' .. [==[{head}]==], {{color={{r=0.85,g=0.75,b=1}}}}) rcon.print('1')")
+    return {"recorded": True, "sent_to": sorted(by)}
+
+
+@_t("checkpoint_now", "instant", "Operator/reviewer: send a checkpoint (factory report) to every controller now.")
+def _checkpoint_now(g, c, a):
+    if c not in g.reviewers | {"operator"}:
+        raise ToolError("not_allowed", "only the operator or a reviewer can call a checkpoint")
+    return g.checkpoint()
 
 
 @_t("stocks", "read", "Items already stored in chests and furnace outputs (plan hoppers excluded): totals and "
@@ -660,6 +796,8 @@ def _lease_accept(g, c, a):
     off = g.offers.get(a["offer_id"])
     if not off or off["to"] != c:
         raise ToolError("bad_args", "no such offer for you")
+    if c in g.reviewers:
+        raise ToolError("not_allowed", "reviewers don't hold bodies")
     if g.leases.get(off["body"]) != off["from"]:
         g.offers.pop(a["offer_id"], None)
         raise ToolError("not_leased", f"{off['from']} no longer holds {off['body']}")
@@ -691,6 +829,8 @@ def _lease_take(g, c, a):
         raise ToolError("bad_args", f"unknown body {b}")
     if g.leases[b] is not None:
         raise ToolError("not_leased", f"{b} is leased to {g.leases[b]}")
+    if c in g.reviewers:
+        raise ToolError("not_allowed", "reviewers don't hold bodies")
     g.set_lease(b, c, "taken from pool")
     return {"body": b, "holder": c}
 

@@ -91,6 +91,15 @@ something, tell the other controller what no longer needs a body.
 - Fuel duty starts once there are 3+ burner drills or a boiler; before that the keeper-to-be
   does bootstrap work like everyone else.
 
+## Checkpoints and the reviewer
+
+Every 20 minutes you get a **checkpoint** with a factory report (`fac_factory_report` any time):
+rates, open mission criteria, stalls, the plant, and the manual work bodies did by hand. Answer
+with `fac_report`: a sentence or two on how it's going and the **one** improvement you'll make
+next, preferring one that removes manual work. A **reviewer** (no bodies) reads the reports and
+may send you up to 3 suggestions. Take them seriously: do them, or tell the reviewer
+(`fac_message` to `reviewer`) why not.
+
 ## People in the game
 
 Humans join to watch and play. Their game chat reaches you as a `[factorio]` message (always,

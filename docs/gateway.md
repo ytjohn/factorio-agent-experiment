@@ -125,6 +125,20 @@ Starting tool set: the 22 tools in `scripts/lead.py` plus `progress`, `claim_mis
 `release_mission`, `lease_*`, `message`, `messages`, `say`, `set_label`, `jobs` (my running
 jobs), `cancel_job`.
 
+## Checkpoints and the reviewer
+
+- Every `CHECKPOINT_S` (20 min) the gateway sends each controller a `checkpoint` wake event with
+  `factory_report`: rates, active missions and open criteria, stalls, the plant (burner vs
+  electric drills, what drills output into), and **manual work** in the window (hand-mining,
+  carrying, refuelling, from the job log): the refactoring targets.
+- Leads answer with `report` (summary + one next improvement), shown in game chat.
+- A **reviewer** controller (`agents/reviewer`, in `world_cfg.reviewers`, default `["reviewer"]`)
+  holds no bodies (lease tools refuse it). It wakes on checkpoints, reads `reports`, and
+  records `review`: an assessment and at most 3 improvements, each with an owner; owners get
+  them as messages, and a summary goes to game chat. Logs: `checkpoints.jsonl`,
+  `reports.jsonl`, `reviews.jsonl` in `state/<world_id>/`.
+- `checkpoint_now` (operator or reviewer) triggers one immediately.
+
 ## Guardrails (from gothmud)
 
 - Output-token cap per turn and loop guards (rate window, repeated identical calls) in the pi
