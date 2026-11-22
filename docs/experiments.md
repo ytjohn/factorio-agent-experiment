@@ -64,13 +64,15 @@ survey above. Remaining: `get_reachable`, `get_chunks_in_view`,
   `stop_walking` cancel a pending path request. Both are prerequisites for
   E6 stop conditions.
 
-**E3 Watch tooling** — `next`. A safe way for the user to follow an agent:
-a small command that puts the player in remote view centered on an agent
-(`set_controller{type=remote}` / `centered_on`) and returns them, without
-destroying the character. Check the client experience. Driver-side Lua via
-RCON first; move into the mod if it sticks.
+**E3 Watch tooling** — `done` 2026-11-21. `scripts/watch.py agent_N
+[--zoom Z]` sets `player.centered_on` to the agent's character (found by
+position; the mod exposes no entity), putting the player in remote view that
+follows it; `scripts/watch.py off` calls `exit_remote_view()`. Verified
+server-side: camera tracked agent_2 through a 4×20-tile loop; the player's
+own character stayed put; return restores the character controller. In-game
+`/watch` command is a candidate for the next mod release.
 
-**E4 Terrain and pathfinder limits** — `queued`. From known points, request
+**E4 Terrain and pathfinder limits** — `queued` (after mod 0.1.5). From known points, request
 paths across: a lake, a cliff line, dense forest, and increasing distances
 (50, 100, 200, 400, 800 tiles). Record success/failure, path length vs straight
 line, request latency in ticks, walking time. *Gives:* the maximum safe leg
