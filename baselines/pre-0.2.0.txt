@@ -1,0 +1,4 @@
+E13 end state: steam power, 2 labs, automation researched; burner base stalled unattended; mod 0.1.9
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-22T10:10:40-05:00
+sha256: cb5912fedf2502ca3a5b0625452dc6965c78c545fe6401f739cba60466cbd736

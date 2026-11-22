@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-11-22
+  Features:
+    - Fleet verbs (mod API v1): admin spawn_agent{position,label,color,initial_inventory}, despawn_agent, list_agent_meta; per-agent set_label, set_color, say (chat + speech bubble), get_meta, set_meta, clear_meta. Labels and owner tags persist across save/load.
+    - Building verbs (mod API v1): rotate_entity, copy_settings, build_blueprint (ghosts within 64 tiles), create_blueprint (area to blueprint string).
+---------------------------------------------------------------------------------------------------
 Version: 0.1.9
 Date: 2026-11-21
   Bugfixes:

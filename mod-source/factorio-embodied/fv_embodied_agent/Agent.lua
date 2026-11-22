@@ -103,6 +103,8 @@ local modules = {
     "charting",
     "researching",
     "reachability",
+    "fleet",
+    "building",
     "RemoteInterface",
 }
 

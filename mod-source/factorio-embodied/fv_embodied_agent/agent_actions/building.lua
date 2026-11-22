@@ -1,0 +1,130 @@
+--- Building verbs (mod API v1): rotate, copy settings, blueprints.
+--- Rotation and settings copy need reach, like a player. Blueprints place ghosts only (no
+--- items are used until an agent or robot builds them) and are limited to BLUEPRINT_RANGE
+--- tiles from the body, roughly what a player can see and click on.
+
+local EntityInterface = require("game_state.EntityInterface")
+
+local BuildingActions = {}
+
+local BLUEPRINT_RANGE = 64
+
+local function valid_character(self)
+    if not (self.character and self.character.valid) then
+        error("Agent: Agent entity is invalid")
+    end
+    return self.character
+end
+
+local function reachable_entity(self, entity_name, position)
+    local entity = EntityInterface:new(entity_name, position, nil, true).entity
+    if not self:can_reach_entity(entity) then
+        error("Agent: Entity is out of reach")
+    end
+    return entity
+end
+
+local function in_range(self, position)
+    local p = valid_character(self).position
+    local dx, dy = position.x - p.x, position.y - p.y
+    if dx * dx + dy * dy > BLUEPRINT_RANGE * BLUEPRINT_RANGE then
+        error("Agent: Position is more than " .. BLUEPRINT_RANGE .. " tiles away")
+    end
+end
+
+local function pos(p)
+    return { x = p.x or p[1], y = p.y or p[2] }
+end
+
+--- Rotate an entity in reach, like the R key (shift-R with reverse=true).
+function BuildingActions.rotate_entity(self, entity_name, position, reverse)
+    valid_character(self)
+    local entity = reachable_entity(self, entity_name, pos(position))
+    if not entity.rotatable then error("Agent: Entity cannot be rotated") end
+    local before = entity.direction
+    local ok = entity.rotate({ reverse = reverse == true })
+    if not ok then error("Agent: Rotation was blocked") end
+    self:enqueue_message({ action = "rotate_entity", agent_id = self.agent_id, entity_name = entity_name,
+                           position = entity.position, direction = entity.direction, tick = game.tick }, "entity_ops")
+    return { success = true, entity_name = entity.name, position = entity.position,
+             previous_direction = before, direction = entity.direction }
+end
+
+--- Copy settings (recipe, filters, limits) from one entity to another, like shift-right/left click.
+function BuildingActions.copy_settings(self, from_name, from_position, to_name, to_position)
+    valid_character(self)
+    local src = reachable_entity(self, from_name, pos(from_position))
+    local dst = reachable_entity(self, to_name, pos(to_position))
+    local leftovers = dst.copy_settings(src)
+    local out = {}
+    for _, it in pairs(leftovers or {}) do out[it.name] = (out[it.name] or 0) + it.count end
+    local recipe = nil
+    pcall(function() local r = dst.get_recipe() recipe = r and r.name end)
+    return { success = true, from = src.position, to = dst.position, recipe = recipe, items_not_inserted = out }
+end
+
+local function with_blueprint(fn)
+    local inv = game.create_inventory(1)
+    local ok, res = pcall(function()
+        local stack = inv[1]
+        stack.set_stack({ name = "blueprint", count = 1 })
+        return fn(stack)
+    end)
+    inv.destroy()
+    if not ok then error(res, 0) end
+    return res
+end
+
+--- Place a blueprint string as ghosts for the agent's force.
+--- Returns how many ghosts were placed and how many blueprint entities could not be.
+function BuildingActions.build_blueprint(self, blueprint_string, position, direction, force_build)
+    local c = valid_character(self)
+    if type(blueprint_string) ~= "string" or blueprint_string == "" then error("blueprint_string required") end
+    local at = pos(position)
+    in_range(self, at)
+    return with_blueprint(function(stack)
+        local r = stack.import_stack(blueprint_string)
+        if r == -1 then error("Agent: Blueprint string could not be imported") end
+        if not stack.is_blueprint then error("Agent: String is not a single blueprint (books are not supported)") end
+        local expected = stack.get_blueprint_entity_count()
+        local ghosts = stack.build_blueprint({
+            surface = c.surface,
+            force = c.force,
+            position = at,
+            direction = direction or defines.direction.north,
+            build_mode = force_build and defines.build_mode.forced or defines.build_mode.normal,
+            raise_built = true,
+        }) or {}
+        local placed = {}
+        for _, g in pairs(ghosts) do
+            if g.valid then
+                placed[#placed + 1] = { name = g.name == "entity-ghost" and g.ghost_name or g.name,
+                                        position = g.position, direction = g.direction }
+            end
+        end
+        self:enqueue_message({ action = "build_blueprint", agent_id = self.agent_id, position = at,
+                               ghosts = #placed, expected = expected, tick = game.tick }, "entity_ops")
+        return { success = #placed > 0, ghosts = #placed, expected = expected,
+                 not_placed = math.max(0, expected - #placed), import_warnings = r == 1, entities = placed }
+    end)
+end
+
+--- Capture an area as a blueprint string (read-only). area = {{x1,y1},{x2,y2}} or {left_top=,right_bottom=}.
+function BuildingActions.create_blueprint(self, area, include_tiles)
+    local c = valid_character(self)
+    if type(area) ~= "table" then error("area required") end
+    local lt = pos(area.left_top or area[1])
+    local rb = pos(area.right_bottom or area[2])
+    in_range(self, { x = (lt.x + rb.x) / 2, y = (lt.y + rb.y) / 2 })
+    return with_blueprint(function(stack)
+        stack.create_blueprint({ surface = c.surface, force = c.force, area = { lt, rb },
+                                 always_include_tiles = include_tiles == true })
+        if not stack.is_blueprint_setup() then
+            return { success = false, entity_count = 0, reason = "no blueprintable entities in area" }
+        end
+        return { success = true, entity_count = stack.get_blueprint_entity_count(),
+                 blueprint_string = stack.export_stack() }
+    end)
+end
+
+return BuildingActions

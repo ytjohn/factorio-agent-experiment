@@ -178,6 +178,151 @@ Returns immediately; completion signaled via UDP when crafting finishes.]],
     },
 
     -- ========================================================================
+    -- SYNC: Fleet (mod API v1)
+    -- ========================================================================
+    set_label = {
+        category = "fleet",
+        is_async = false,
+        doc = [[Set the agent's display label (name tag, label over the body, map label). The body id stays the same.]],
+        paramspec = {
+            _param_order = { "text" },
+            text = { type = "string", required = true, doc = "Label, up to 40 characters" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, text)
+            return self:set_label(text)
+        end,
+    },
+    set_color = {
+        category = "fleet",
+        is_async = false,
+        doc = [[Set the agent's colour {r,g,b[,a]} (0-1 or 0-255).]],
+        paramspec = {
+            _param_order = { "color" },
+            color = { type = "table", required = true, doc = "Colour" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, color)
+            return self:set_color(color)
+        end,
+    },
+    say = {
+        category = "fleet",
+        is_async = false,
+        doc = [[Say something in game chat under the agent's label, with a speech bubble over the body.]],
+        paramspec = {
+            _param_order = { "text" },
+            text = { type = "string", required = true, doc = "Message, up to 500 characters" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, text)
+            return self:say(text)
+        end,
+    },
+    get_meta = {
+        category = "fleet",
+        is_async = false,
+        doc = [[Agent id, label, owner tag, colour, position and controller metadata.]],
+        paramspec = {
+            _param_order = {  },
+
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self)
+            return self:get_meta()
+        end,
+    },
+    set_meta = {
+        category = "fleet",
+        is_async = false,
+        doc = [[Merge controller metadata (scalars only), e.g. {owner='lead-a'}. The mod never enforces owner.]],
+        paramspec = {
+            _param_order = { "values" },
+            values = { type = "table", required = true, doc = "Key/value pairs" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, values)
+            return self:set_meta(values)
+        end,
+    },
+    clear_meta = {
+        category = "fleet",
+        is_async = false,
+        doc = [[Remove metadata keys.]],
+        paramspec = {
+            _param_order = { "keys" },
+            keys = { type = "table", required = true, doc = "Array of key names" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, keys)
+            return self:clear_meta(keys)
+        end,
+    },
+    -- ========================================================================
+    -- SYNC: Building (mod API v1)
+    -- ========================================================================
+    rotate_entity = {
+        category = "entity",
+        is_async = false,
+        doc = [[Rotate an entity in reach like the R key (reverse=true for shift-R).]],
+        paramspec = {
+            _param_order = { "entity_name", "position", "reverse" },
+            entity_name = { type = "entity_name", required = true, doc = "Entity prototype name" },
+            position = { type = "position", required = true, doc = "Entity position" },
+            reverse = { type = "boolean", default = nil, doc = "Rotate counter-clockwise" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, entity_name, position, reverse)
+            return self:rotate_entity(entity_name, position, reverse)
+        end,
+    },
+    copy_settings = {
+        category = "entity",
+        is_async = false,
+        doc = [[Copy settings (recipe, filters, limits) from one entity in reach to another, like copy/paste.]],
+        paramspec = {
+            _param_order = { "from_name", "from_position", "to_name", "to_position" },
+            from_name = { type = "entity_name", required = true, doc = "Source entity name" },
+            from_position = { type = "position", required = true, doc = "Source position" },
+            to_name = { type = "entity_name", required = true, doc = "Target entity name" },
+            to_position = { type = "position", required = true, doc = "Target position" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, from_name, from_position, to_name, to_position)
+            return self:copy_settings(from_name, from_position, to_name, to_position)
+        end,
+    },
+    build_blueprint = {
+        category = "entity",
+        is_async = false,
+        doc = [[Place a blueprint string as ghosts within 64 tiles of the agent. Ghosts are built later by place_entity or robots.]],
+        paramspec = {
+            _param_order = { "blueprint_string", "position", "direction", "force_build" },
+            blueprint_string = { type = "string", required = true, doc = "Blueprint string" },
+            position = { type = "position", required = true, doc = "Where to place it" },
+            direction = { type = "direction", default = nil, doc = "Blueprint rotation" },
+            force_build = { type = "boolean", default = nil, doc = "Forced build mode (marks obstacles for deconstruction)" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, blueprint_string, position, direction, force_build)
+            return self:build_blueprint(blueprint_string, position, direction, force_build)
+        end,
+    },
+    create_blueprint = {
+        category = "entity",
+        is_async = false,
+        doc = [[Capture an area {{x1,y1},{x2,y2}} within 64 tiles as a blueprint string.]],
+        paramspec = {
+            _param_order = { "area", "include_tiles" },
+            area = { type = "table", required = true, doc = "Area to capture" },
+            include_tiles = { type = "boolean", default = nil, doc = "Include tiles" },
+        },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True on success" } } },
+        func = function(self, area, include_tiles)
+            return self:create_blueprint(area, include_tiles)
+        end,
+    },
+    -- ========================================================================
     -- SYNC: Entity Operations
     -- ========================================================================
     set_entity_recipe = {

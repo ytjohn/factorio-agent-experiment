@@ -533,6 +533,20 @@ end
 
 --- Specifications for admin API methods
 M.AdminApiSpecs = {
+    spawn_agent = {
+        _param_order = {"position", "label", "color", "initial_inventory"},
+        position = {type = "table", required = false},
+        label = {type = "string", required = false},
+        color = {type = "table", required = false},
+        initial_inventory = {type = "table", required = false},
+    },
+    despawn_agent = {
+        _param_order = {"agent_id"},
+        agent_id = {type = "number", required = true},
+    },
+    list_agent_meta = {
+        _param_order = {},
+    },
     create_agents = {
         _param_order = {"count", "udp_port", "set_unique_forces", "default_common_force", "initial_inventory"},
         count = {type = "number", required = true},
@@ -771,7 +785,50 @@ function M.get_agent_state(agent_id)
     }
 end
 
+
+--- Spawn one agent on the player force at a position, with optional label, colour and inventory
+--- (mod API v1 fleet verb). Returns the agent's metadata.
+function M.spawn_agent(position, label, color, initial_inventory)
+    local info = M.create_agent(nil, false, false, nil, initial_inventory)
+    local agent = storage.agents[info.agent_id]
+    local ok, err = pcall(function()
+        local c = agent.character
+        if position then
+            local p = { x = position.x or position[1], y = position.y or position[2] }
+            local spot = c.surface.find_non_colliding_position("character", p, 10, 0.5)
+            if not spot then error("no free spot near position") end
+            c.teleport(spot)
+        end
+        if color then agent:set_color(color) end
+        if label then agent:set_label(label) end
+    end)
+    if not ok then
+        M.destroy_agent(info.agent_id, false)
+        error(err, 0)
+    end
+    return agent:get_meta()
+end
+
+--- Remove one agent (mod API v1 fleet verb). The body's inventory is lost.
+function M.despawn_agent(agent_id)
+    M.destroy_agent(agent_id, false)
+    return { success = true, agent_id = agent_id }
+end
+
+--- Metadata for every agent (labels, owners), for the gateway.
+function M.list_agent_meta()
+    local out = {}
+    for _, agent in pairs(storage.agents or {}) do
+        if agent and type(agent.get_meta) == "function" then out[#out + 1] = agent:get_meta() end
+    end
+    table.sort(out, function(a, b) return a.agent_id < b.agent_id end)
+    return out
+end
+
 M.admin_api = {
+    spawn_agent = M.spawn_agent,
+    despawn_agent = M.despawn_agent,
+    list_agent_meta = M.list_agent_meta,
     create_agents = M.create_agents,
     create_agent = M.create_agent,
     destroy_agents = M.destroy_agents,

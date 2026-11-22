@@ -40,7 +40,7 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`, a git repository (
 | LLM lead | `scripts/lead.py`; Python SDK in `.venv/`; `ANTHROPIC_API_KEY` from Doppler `ytnoc/prd` via `doppler run --only-secrets` |
 | External control | RCON on `127.0.0.1:27015` when `.env` sets `RCON_PASSWORD`; client `scripts/rcon.py`. Lua UDP not enabled |
 
-Installed: 0.1.9 (`5d492fa7c9eccc085ba4a7de05dbc9631a5b80ee75352d2c90bd53644aa5eeb6`), built from `mod-source/` and deployed 2026-11-21; changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
+Installed: 0.2.0 (`53758dafa23dfa8d7e3bfbdcbfbb30e05859e8b14653a06bff034dd1fd8bdfa7`), built from `mod-source/` and deployed 2026-11-22 (fleet and building verbs, see `docs/mod-api-v1.md`); changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
 
 The installed ZIP and a fresh `build.py` output from `mod-source/` have identical file lists and contents. Their SHA256 values differ only because ZIP entry timestamps differ, so compare unpacked contents, not archive hashes, when checking a rebuild against the deployment.
 

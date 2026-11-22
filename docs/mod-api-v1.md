@@ -1,6 +1,7 @@
 # Mod API v1: what "done" means for fv_embodied_agent
 
-Status: **draft**, 2026-11-22. Mod is at 0.1.9. v1.0 is the first release the long-running
+Status: 2026-11-22. Mod is at **0.2.0**: fleet verbs and the first building verbs are in (see
+"Progress" below). v1.0 is the first release the long-running
 play world takes; after that the mod changes only for parity bugs.
 
 ## The boundary
@@ -89,6 +90,18 @@ is the M4 multiplier: an agent places a blueprint, its bots build it.
 `create_agent` already exists in the admin interface. The work is making it a normal verb and
 checking whether `remote.add_interface` at runtime survives `on_load` (it must be re-registered
 from `storage`).
+
+## Progress
+
+| Release | Verbs | Tests |
+|---|---|---|
+| 0.2.0 (2026-11-22) | admin `spawn_agent{position,label,color,initial_inventory}`, `despawn_agent{agent_id}`, `list_agent_meta`; per-agent `set_label`, `set_color`, `say`, `get_meta`, `set_meta`, `clear_meta`, `rotate_entity`, `copy_settings`, `build_blueprint`, `create_blueprint` | 38 checks (base and Space Age), incl. labels/owner across save/reload |
+
+Admin verbs take one table of named arguments (`spawn_agent{position=…, label=…}`); a single
+positional table would be read as named arguments by the admin ParamSpec.
+
+Left for v1.0: `mark_deconstruct`/`cancel_deconstruct`, `set_request`. Then v1.x: equipment,
+vehicles and rails, `launch_rocket`.
 
 ## Out of scope for v1
 
