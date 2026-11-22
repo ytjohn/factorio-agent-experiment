@@ -352,6 +352,16 @@ Returns immediately; completion signaled via UDP when crafting finishes.]],
             return self:set_request(entity_name, position, slot, item_name, count)
         end,
     },
+    pickup_from_belts = {
+        category = "inventory",
+        is_async = false,
+        doc = [[Take items off belts within radius (default 1.5, max 3) of the agent, like the pickup key; optionally only item_name, up to max_count.]],
+        paramspec = { _param_order = { "radius", "item_name", "max_count" } },
+        returns = { type = "result", schema = { success = { type = "boolean", doc = "True if anything was picked up" } } },
+        func = function(self, radius, item_name, max_count)
+            return self:pickup_from_belts(radius, item_name, max_count)
+        end,
+    },
     -- ========================================================================
     -- SYNC: Entity Operations
     -- ========================================================================

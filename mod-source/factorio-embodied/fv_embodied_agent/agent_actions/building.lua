@@ -191,4 +191,41 @@ function BuildingActions.set_request(self, entity_name, position, slot, item_nam
     return { success = true, slot = slot, requests = requests }
 end
 
+--- Scoop items off belts near the body, like a player's pickup key (F): every belt, underground
+--- belt and splitter lane within `radius` (default 1.5, max 3) gives up its items, optionally only
+--- `item_name`, up to `max_count` and what fits in the main inventory.
+function BuildingActions.pickup_from_belts(self, radius, item_name, max_count)
+    local c = valid_character(self)
+    radius = math.min(tonumber(radius) or 1.5, 3)
+    local budget = tonumber(max_count) or math.huge
+    local inv = c.get_main_inventory()
+    local picked, belts = {}, 0
+    for _, e in pairs(c.surface.find_entities_filtered({ position = c.position, radius = radius,
+            type = { "transport-belt", "underground-belt", "splitter" } })) do
+        belts = belts + 1
+        for i = 1, e.get_max_transport_line_index() do
+            local line = e.get_transport_line(i)
+            for _, it in pairs(line.get_contents()) do
+                if budget <= 0 then break end
+                if not item_name or it.name == item_name then
+                    local want = math.min(it.count, budget)
+                    local fits = inv.get_insertable_count({ name = it.name, quality = it.quality })
+                    want = math.min(want, fits)
+                    if want > 0 then
+                        local removed = line.remove_item({ name = it.name, count = want, quality = it.quality })
+                        if removed > 0 then
+                            inv.insert({ name = it.name, count = removed, quality = it.quality })
+                            picked[it.name] = (picked[it.name] or 0) + removed
+                            budget = budget - removed
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local total = 0
+    for _, n in pairs(picked) do total = total + n end
+    return { success = total > 0, picked = picked, total = total, belts_in_range = belts }
+end
+
 return BuildingActions

@@ -3,6 +3,7 @@ Version: 1.0.0
 Date: 2026-11-22
   Features:
     - Mod API v1 complete for the play world: mark_deconstruct, cancel_deconstruct (own entities, trees, rocks within 64 tiles) and set_request (requester/buffer chest slots).
+    - pickup_from_belts: take items off belts within reach of the body (like the pickup key), optionally one item and a maximum count.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-11-22

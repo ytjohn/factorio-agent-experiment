@@ -48,6 +48,7 @@ class Tool:
     required: list
     fn: Callable                  # (core, controller, args) -> result  (job: -> callable)
     body: bool = False            # takes a `body` argument that must be leased by the caller
+    min_mod: tuple = (0, 0, 0)    # hidden when the running mod is older
 
 
 @dataclass
@@ -114,7 +115,8 @@ class Gateway:
         from explorers import SharedWorld
         self.shared_world = SharedWorld(d, self.bodies)
         self.shared_world.active = set()
-        self.tools = {t.name: t for t in build_tools()}
+        mv = tuple(int(x) for x in self.mod_version().split('.'))
+        self.tools = {t.name: t for t in build_tools() if mv >= t.min_mod}
         self._known_tech = None
         self._mission_states = None
         self._last_summary = time.time()
@@ -830,6 +832,20 @@ def _capture_bp(g, c, a):
        "entity": {"type": "string", "description": "transport-belt (default)"}}, ["waypoints"])
 def _belt(g, c, a):
     return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt")
+
+
+@_job("scoop", "Walk next to a belt and take items off it (belts within 1.5 tiles), like the pickup key. Optional item "
+      "filter and maximum. For grabbing a few items; for steady flow put an inserter and chest at the belt's end.",
+      {"position": POS, "item": {"type": "string"}, "max_count": {"type": "integer"}}, ["position"])
+def _scoop(g, c, a):
+    def run():
+        B._near(g.d, a["body"], a["position"])
+        A.walk(g.d, a["body"], a["position"], timeout_s=30)
+        return A._ok(g.d.call(a["body"], "pickup_from_belts", 1.5, a.get("item"), a.get("max_count")), "pickup_from_belts")
+    return run
+
+
+_TOOLS[-1].min_mod = (1, 0, 0)
 
 
 @_job("place_pole_line", "Lay small electric poles from start to end (each within wire reach of the last).",
