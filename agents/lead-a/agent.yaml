@@ -8,7 +8,7 @@ spindle:
     enabled: true
   telemetry:
     enabled: true
-  on_start_prompt: "[factorio] You are online. Check fac_progress, fac_list_bodies and fac_stocks. Name one of your bodies fuel keeper and start fac_keep_fueled on it. Coordinate with the other controller, start jobs on your other bodies, then fac_wait."
+  on_start_prompt: "[factorio] You are online. Check fac_progress, fac_list_bodies and fac_stocks. Agree with the other controller which ONE body is the fuel keeper (fac_keep_fueled). Look for coal and fuel work a belt or chest could take over from a body. Coordinate, start jobs on your other bodies, then fac_wait."
 
 plugins:
   - module: ../../spindle-plugin/plugin.ts

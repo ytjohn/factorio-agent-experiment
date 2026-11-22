@@ -230,3 +230,34 @@ def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "
         placed.append(spot)
         prev = spot
     return {"placed": len(placed), "poles": placed}
+
+
+def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-belt") -> dict:
+    """Lay a belt through axis-aligned waypoints (snapped to tile centres); each tile faces the
+    next, the last keeps the final direction. The whole route is checked first: blocked tiles are
+    reported and nothing is placed. Tiles that already hold a belt facing the right way are kept."""
+    import layouts as L
+    if len(waypoints) < 2:
+        raise A.ActionError("need at least two waypoints")
+    pts = [{"x": math.floor(p["x"]) + 0.5, "y": math.floor(p["y"]) + 0.5} for p in waypoints]
+    for a, b in zip(pts, pts[1:]):
+        if a["x"] != b["x"] and a["y"] != b["y"]:
+            raise A.ActionError(f"segment {a} -> {b} is diagonal; add a corner waypoint")
+    items = L.belt_route(pts)
+    for it in items:
+        it.name = entity
+    have = d.lua("local o={} for _,it in pairs(helpers.json_to_table([==[" + json.dumps(
+        [{"pos": it.pos, "dir": it.direction} for it in items]) + "]==])) do "
+        f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},position=it.pos,radius=0.3}}[1] "
+        "o[#o+1]=(e and e.direction==it.dir) and 1 or 0 end rcon.print(helpers.table_to_json(o))") or []
+    todo = [it for it, h in zip(items, have) if not h]
+    bad = [i for i in L.dry_run(d, todo) if i > 0]
+    if bad:
+        blocked = [todo[i - 1].pos for i in bad[:8]]
+        raise A.ActionError(f"{len(bad)} of {len(todo)} belt tiles are blocked, e.g. {blocked}; route around them "
+                            f"(or use underground belts)")
+    B._need(d, agent, {entity: len(todo)})
+    for it in todo:          # in route order, so the body walks along the line
+        place(d, agent, entity, it.pos, it.direction)
+    return {"placed": len(todo), "kept": len(items) - len(todo), "tiles": len(items),
+            "start": pts[0], "end": pts[-1], "end_direction": items[-1].direction}

@@ -36,10 +36,29 @@ Order of preference for getting resources:
 3. **Hand-mining** (`fac_gather`) only to bootstrap: when no drill and no store can supply the item.
    A body hand-mining in the middle of a drill field is a mistake.
 
-**Fuel keeper.** Each controller names one body as its fuel keeper and starts `fac_keep_fueled` on
-it (30–60 minutes; restart it when it reports). That body does nothing else: drills that run out of
-coal stop the whole economy. Set its label to say so (`fac_set_label`, e.g. `fuel-keeper`).
-Only cancel the duty if the base is genuinely fuelled by other means.
+**One fuel keeper for the whole base.** Bodies are scarce (3 today), so the two controllers agree
+by message which single body is the fuel keeper and whose lease it sits under. That controller
+runs `fac_keep_fueled` on it (30–60 minutes; restart it when it reports) and labels it
+`fuel-keeper`. The other controller doesn't run upkeep at all. Drills that run out of coal stop the
+whole economy, so the keeper is the last body to be pulled off its duty.
+
+## Automate what bodies carry
+
+The rule of this game: anything a body has to carry or top up by hand is a job to automate next.
+The fuel keeper is a stopgap, and every refuel it does marks something to automate.
+Logistics is researched (belts, underground belts, splitters). For coal:
+
+- **Belt it.** Coal drills dropping onto a belt (`fac_place_belt`) that runs past the drills and
+  furnaces that burn coal; burner inserters (`fac_place` with a direction: the side they pick
+  up from) lift coal off the belt into each machine. The inserters fuel themselves from what
+  they carry.
+- **Or box it.** A chest fed by a coal drill, with inserters from that chest into neighbouring
+  drills or furnaces. Good for a cluster; a belt is better for a line.
+- Electric drills and electric inserters need no coal at all once power reaches them
+  (`fac_place_pole_line`). Moving a patch to electric drills removes it from the keeper's round.
+
+Prefer building one of these over adding a second body to upkeep. When you've automated
+something, tell the other controller what no longer needs a body.
 
 ## Building anything
 
@@ -50,6 +69,7 @@ Only cancel the duty if the base is genuinely fuelled by other means.
   output, chest, lab); `fac_rotate`, `fac_pickup`.
 - Electric machines need a pole within reach of the power network: `fac_place_pole_line` from an
   existing pole to the new machines.
+- `fac_place_belt` lays a belt along axis-aligned waypoints and refuses blocked routes up front.
 - `fac_capture_blueprint` + `fac_place_blueprint` copy a working setup elsewhere as ghosts.
 
 ## Coordinates

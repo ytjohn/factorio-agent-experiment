@@ -575,6 +575,13 @@ agent_1 and agent_2 and took agent_3 from the pool itself.
   its last pole: a free spot snapped to a tile centre landed on a burner drill. Fixed (spots
   from `find_spots`, existing poles reused); the retry completed the line, and the iron patch
   is now on the labs' network.
+- Rules revised with the user: one fuel keeper for the whole base, agreed between the
+  controllers (3 bodies is a deliberate constraint for now); and "anything a body carries or
+  tops up is the next thing to automate": coal by belt (drills → belt → burner inserters) or by
+  chest clusters, electric drills where power reaches. New `place_belt` job (axis-aligned
+  waypoints, whole route checked up front, existing correctly-facing tiles kept). Verified: a
+  9-tile L-shaped belt with correct directions, idempotent re-run, blocked route refused with
+  the blocked tiles named.
 - Open: `fetch` of an item with no stores (electronic-circuit) "succeeds" with `got: 0`;
   should be reported as short more loudly. Turn cap and loop guards from gothmud not ported
   yet. lead-b not yet run alongside.

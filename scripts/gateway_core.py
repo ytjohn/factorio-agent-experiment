@@ -824,6 +824,14 @@ def _capture_bp(g, c, a):
     return lambda: BL.capture_blueprint(g.d, a["body"], a["area"])
 
 
+@_job("place_belt", "Lay a transport belt through axis-aligned waypoints (corners included); each tile faces "
+      "the next. Checks the whole route first and reports blocked tiles without placing anything.",
+      {"waypoints": {"type": "array", "items": POS, "minItems": 2},
+       "entity": {"type": "string", "description": "transport-belt (default)"}}, ["waypoints"])
+def _belt(g, c, a):
+    return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt")
+
+
 @_job("place_pole_line", "Lay small electric poles from start to end (each within wire reach of the last).",
       {"start": POS, "end": POS}, ["start", "end"])
 def _poles(g, c, a):
