@@ -89,7 +89,8 @@ def _shrink(obj, limit: int = MAX_RESULT_CHARS):
 
 
 class Gateway:
-    def __init__(self, d: Driver, world_id: str, state_root: Path | None = None, start_poller: bool = True):
+    def __init__(self, d: Driver, world_id: str, state_root: Path | None = None, start_poller: bool = True,
+                 record: bool = True):
         self.d = d
         self.world_id = world_id
         self.dir = (state_root or ROOT / "state") / world_id
@@ -143,8 +144,12 @@ class Gateway:
         self._was_connected = set(prev.get("connected") or []) if recent else set()
         self.reviewers = set(self.world_cfg.get("reviewers") or ["reviewer"])
         self._stop = threading.Event()
+        self.recorder = None
         if start_poller:
             threading.Thread(target=self._poll_loop, name="gateway-poll", daemon=True).start()
+            if record:
+                from recorder import Recorder       # replay log for the web viewer (docs/viewer.md)
+                self.recorder = Recorder(d, world_id, self.dir / "replay", gateway=self).start()
 
     # ------------------------------------------------------------------ persistence
     def _load_json(self, name: str, default):
@@ -178,6 +183,8 @@ class Gateway:
 
     def stop(self) -> None:
         self._stop.set()
+        if self.recorder:
+            self.recorder.stop()
 
     # ------------------------------------------------------------------ controllers + events
     def connect(self, controller: str, listener: Callable[[dict], None]) -> dict:
@@ -216,6 +223,8 @@ class Gateway:
             ev["tick"] = self.d.tick()
         except Exception:
             pass
+        if getattr(self, "recorder", None):
+            self.recorder.event(ev, list(dict.fromkeys(targets)))
         for c in dict.fromkeys(targets):
             ev_c = ev
             if c in getattr(self, "reviewers", set()) and cls == "wake" and kind not in REVIEWER_WAKES:
@@ -316,13 +325,18 @@ class Gateway:
         if t.body:
             self.require_lease(controller, args["body"])
         try:
-            if t.kind != "job":
-                return t.fn(self, controller, args)
-            return self.start_job(controller, t, args)
-        except ToolError:
+            res = t.fn(self, controller, args) if t.kind != "job" else self.start_job(controller, t, args)
+        except ToolError as exc:
+            if self.recorder:
+                self.recorder.call(controller, tool, args, False, error=f"{exc.code}: {exc}")
             raise
         except Exception as exc:
+            if self.recorder:
+                self.recorder.call(controller, tool, args, False, error=f"{type(exc).__name__}: {exc}"[:400])
             raise ToolError("game_error", f"{type(exc).__name__}: {str(exc)[:400]}")
+        if self.recorder:
+            self.recorder.call(controller, tool, args, True, result=res)
+        return res
 
     # ------------------------------------------------------------------ jobs
     def start_job(self, controller: str, t: Tool, args: dict) -> dict:
