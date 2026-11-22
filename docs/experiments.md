@@ -642,6 +642,21 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   "Agent is already walking" for ~6 minutes (lead-a and the reviewer reported it as wedged).
   Fixed: the gateway stops walking/mining on all bodies at start, and the walk helper clears an
   orphaned walk and retries. Controllers now get a `gateway_restart` notice on reconnect.
+- Session 4 (45 min; lead-a $1.32, lead-b $1.63, reviewer $0.19): **copper 37/min and red
+  science 9.9/min met**; 5 of 7 M1 criteria now met once each (iron hit 79/min last session
+  but was 2.6/min at the end: 10 electric drills backed up/unpowered). Plant: 10 electric + 10
+  burner drills, 20 furnaces, 129 belts, 25 burner inserters, 5 assemblers. Flows: iron ore 9
+  drills → belt, furnaces fed 7 drill / 6 inserter / 7 hand. Carrying still heavy (1079 iron
+  plates, 813 copper plates by hand in the reviewer's window). The user built a coal box for the
+  boiler and a box feeding both labs and told lead-a in chat; lead-a used them.
+- Leads were expensive this time: 187 and 175 runs in 45 min (a turn per job result, many
+  short jobs). Reviewer down to 4 runs with the wake filter.
+- Movement: the user saw a body struggle 20 s to reach the lab chest and the keeper jitter in the
+  same pocket. Two causes: `_near` aimed 2 tiles from the target (inside a pocket of labs,
+  inserters and poles) although reach is 10; and stall detection only checked "not moving", which
+  a twitching body never is. Fixes: approach from the open side and stop ~5 tiles short (the same
+  chest: 91 s → 2 s); stalled = under 1.5 tiles of progress in a 4 s window. Two mid-session
+  gateway restarts applied them. Start-up race (event before on_start_prompt) fixed for next time.
 
 ### Parked
 
