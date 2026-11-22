@@ -657,6 +657,21 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   a twitching body never is. Fixes: approach from the open side and stop ~5 tiles short (the same
   chest: 91 s → 2 s); stalled = under 1.5 tiles of progress in a 4 s window. Two mid-session
   gateway restarts applied them. Start-up race (event before on_start_prompt) fixed for next time.
+- Session 5 (45 min; lead-a $1.35 / 221 model calls, lead-b $0.53 / 65, reviewer $0.41 / 18;
+  leads batched events over 15 s): **a step back**. End of session: iron 0/min, copper 15/min,
+  red science 1.8/min (green 1.4/min started), 0 of 12 electric drills and 0 of 7 assemblers
+  working. All 12 electric iron drills sat on `waiting_for_space` the whole session: the belt end
+  at (52.5,-84.5) never drained. The reviewer flagged it at every checkpoint; lead-b reported it
+  fixed when it was not (it trusted its jobs' results, not the drill status). lead-a took all three
+  bodies for a green-science chain, leaving lead-b with none, and the furnace imbalance near
+  (-54,-23) (7 full_output / 12 no_ingredients) stayed open for a 4th checkpoint. Hand-carried
+  iron plate rose to 1289. The user added a 3rd boiler and engines in game.
+- Cost: runs down (lead-a 98, lead-b 29 vs 187/175), but the leads' context is 150–270k tokens
+  per call because `continue_session: true` carries every earlier session. That is now the main
+  cost, and stale history may be part of why leads believe old fixes. Next: fresh session (or
+  compaction) per block, and a "verify by status" rule: a fix is done when the stall report
+  says so.
+- Replay recorder (docs/viewer.md) on from the gateway start after session 5.
 
 ### Parked
 
