@@ -1,0 +1,4 @@
+After E2/E3 walks, before mod 0.1.5; agents idle near spawn
+source: data/saves/freeplay-one-with-agents.zip
+source mtime: 2026-11-21T20:58:34-05:00
+sha256: 13bc89a6fac77b46d7cb4409a3b479b79169b2fca2e858c33c73e827b6043203

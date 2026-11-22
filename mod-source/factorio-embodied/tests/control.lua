@@ -154,6 +154,13 @@ script.on_event(defines.events.on_tick,function(e)
             game.surfaces[1].set_tiles(tiles)
             assert(call('walk_to',{x=30,y=30},true).queued)
         end)
+        check('stop_walking cancels a pending path',function()
+            local start=remote.call('agent_2','inspect',true).position
+            storage.agent2_start=start
+            assert(remote.call('agent_2','walk_to',{x=0,y=20},true).queued)
+            local r=remote.call('agent_2','stop_walking')
+            assert(r.success and r.cancelled_pending,helpers.table_to_json(r))
+        end)
         check('pending path tolerates character death',function()
             assert(remote.call('agent_6','walk_to',{x=30,y=30},true).queued)
             remote.call('agent_6','inspect_state').character.destroy()
@@ -164,6 +171,17 @@ script.on_event(defines.events.on_tick,function(e)
         check('failed path clears pending action',function()
             local state=call('inspect_state')
             assert(not state.walking.path_id and not state.walking.action_id,'path remains pending')
+        end)
+        check('failed path is visible in last_results',function()
+            local lr=call('inspect',true).last_results.walking
+            assert(lr and lr.status=='failed' and lr.reason=='no_path' and lr.seq,helpers.table_to_json(lr or {}))
+        end)
+        check('cancelled pending path does not move the agent',function()
+            local st=remote.call('agent_2','inspect',true)
+            local s0=storage.agent2_start
+            assert(math.abs(st.position.x-s0.x)<0.01 and math.abs(st.position.y-s0.y)<0.01,helpers.table_to_json(st.position))
+            assert(not st.state.walking.active)
+            assert(st.last_results.walking.status=='cancelled',helpers.table_to_json(st.last_results))
         end)
         for _, f in ipairs(failures) do log('FAILURE: '..f) end
         if #failures>0 then script.finish_test(false); return end

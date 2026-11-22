@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.1.5
+Date: 2026-11-21
+  Features:
+    - inspect(true) returns last_results: the latest outcome per action category (with seq), so pollers see failures and completions without UDP.
+    - /watch <id> and /watch off follow an agent in remote view; /agents lists agents and their activity.
+  Bugfixes:
+    - stop_walking cancels a pending path request instead of rejecting it, and records a cancelled result.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.4
 Date: 2026-11-21
   Changes:

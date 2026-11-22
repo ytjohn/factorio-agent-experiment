@@ -540,6 +540,9 @@ function Agent:inspect(attach_state)
         end
         
         result.state = state
+        -- Latest outcome per action category ({status, success, reason, seq, ...})
+        result.last_results = self.last_results or {}
+        result.result_seq = self.result_seq or 0
     end
 
     return result
@@ -571,6 +574,15 @@ function Agent:enqueue_message(message, category)
     end
 
     table.insert(self.message_queue[category], message)
+
+    -- Keep the latest outcome per category so pollers (RCON) can see results
+    -- that would otherwise only leave the game as UDP notifications.
+    self.last_results = self.last_results or {}
+    self.result_seq = (self.result_seq or 0) + 1
+    local copy = {}
+    for k, v in pairs(message) do copy[k] = v end
+    copy.seq = self.result_seq
+    self.last_results[category] = copy
 end
 
 --- Clear all messages from the queue (called by game state after processing)

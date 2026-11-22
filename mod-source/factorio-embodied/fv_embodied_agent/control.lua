@@ -307,6 +307,55 @@ local function register_existing_agent_interfaces()
 end
 
 -- ============================================================================
+-- PLAYER COMMANDS (watching agents; read-only, available to every player)
+-- ============================================================================
+
+local function find_agent(arg)
+    local id = tonumber((arg or ""):match("(%d+)%s*$"))
+    local agent = id and storage.agents and storage.agents[id]
+    if agent and agent.character and agent.character.valid then
+        return agent
+    end
+end
+
+commands.add_command("watch", "Follow an agent in remote view: /watch <id>, /watch off", function(cmd)
+    local player = cmd.player_index and game.get_player(cmd.player_index)
+    if not player then return end
+    local arg = (cmd.parameter or ""):match("^%s*(.-)%s*$")
+    if arg == "" or arg == "off" then
+        player.exit_remote_view()
+        return
+    end
+    local agent = find_agent(arg)
+    if not agent then
+        player.print("No agent '" .. arg .. "'. Try /agents.")
+        return
+    end
+    player.centered_on = agent.character
+end)
+
+commands.add_command("agents", "List embodied agents and what they are doing", function(cmd)
+    local player = cmd.player_index and game.get_player(cmd.player_index)
+    local out = player and function(s) player.print(s) end or function(s) log(s) end
+    local ids = {}
+    for id, _ in pairs(storage.agents or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    if #ids == 0 then out("No agents.") return end
+    for _, id in ipairs(ids) do
+        local agent = storage.agents[id]
+        local valid = agent.character and agent.character.valid
+        local pos = valid and agent.character.position
+        local busy = {}
+        if agent.walking and (agent.walking.path_id or (agent.walking.path and #agent.walking.path > 0)) then busy[#busy + 1] = "walking" end
+        if agent.mining and agent.mining.action_id then busy[#busy + 1] = "mining" end
+        if agent.crafting and agent.crafting.in_progress then busy[#busy + 1] = "crafting" end
+        out(string.format("%d  %s  %s  %s", id, valid and agent.character.name_tag or ("agent_" .. id),
+            pos and string.format("(%.0f, %.0f)", pos.x, pos.y) or "(no character)",
+            #busy > 0 and table.concat(busy, ", ") or "idle"))
+    end
+end)
+
+-- ============================================================================
 -- LIFECYCLE CALLBACKS
 -- ============================================================================
 

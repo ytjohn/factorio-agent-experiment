@@ -36,11 +36,10 @@ Project/server root: `/home/ytjohn/projects/factorio-agents`, a git repository (
 | Command access | `allow_commands: "admins-only"` |
 | Idle behavior | `auto_pause: false` — the simulation keeps running with no humans connected |
 | Autosaves | Every 5 minutes, 5 slots, server only |
-| Active game mods | Base plus FV Embodied Agent 0.1.4; Space Age/quality/recycler/elevated rails disabled |
+| Active game mods | Base plus FV Embodied Agent 0.1.5 (built from `mod-source/`); Space Age/quality/recycler/elevated rails disabled |
 | External control | RCON on `127.0.0.1:27015` when `.env` sets `RCON_PASSWORD`; client `scripts/rcon.py`. Lua UDP not enabled |
 
-The installed 0.1.4 ZIP is byte-for-byte identical to the tested release:
-`a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386` (SHA256).
+Installed: 0.1.5 (`0b456503043146d2e62f037b82cf56f004193aaabc614df648dcdb53a9d88c58`), built from `mod-source/` and deployed 2026-11-21; changes in `changelog.txt` and `docs/experiments.md`. The earlier 0.1.4 release was `a5dae4082313577c8a45ecb5815f4aa576b5e8c98644ddd77267da778785b386`. Clients joining from other machines need the same ZIP copied into their mods folder by hand (it is not on the mod portal).
 
 The installed ZIP and a fresh `build.py` output from `mod-source/` have identical file lists and contents. Their SHA256 values differ only because ZIP entry timestamps differ, so compare unpacked contents, not archive hashes, when checking a rebuild against the deployment.
 

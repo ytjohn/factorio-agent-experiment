@@ -335,15 +335,20 @@ WalkingActions.process_walking = function(self)
 end
 
 WalkingActions.stop_walking = function(self)
+    local walking = self.walking or {}
     local is_walking = self.character.walking_state["walking"]
-    if not is_walking then
+    local pending = walking.path_id ~= nil
+    local has_path = walking.path ~= nil and #walking.path > 0
+    if not (is_walking or pending or has_path) then
         return {
             success = false,
             error = "Agent is not walking"
         }
     end
-    
-    -- Clear walking tracking (don't send completion message for cancellation)
+    local action_id = walking.action_id
+
+    -- Clear walking tracking. Clearing path_id makes a late path result for
+    -- this request ignored (Agents.on_script_path_request_finished matches by id).
     self.walking.action_id = nil
     self.walking.start_tick = nil
     self.walking.goal = nil
@@ -355,10 +360,21 @@ WalkingActions.stop_walking = function(self)
     self.walking.path = nil
     self.walking.path_id = nil
     self.walking.progress = 0
-    
+
+    local position = self.character.position
+    if action_id then
+        self:enqueue_message({
+            action = "walk_to", agent_id = self.agent_id, action_id = action_id,
+            success = false, status = "cancelled", tick = game.tick,
+            position = { x = position.x, y = position.y },
+            cancelled_pending = pending and not is_walking,
+        }, "walking")
+    end
+
     return {
         success = true,
-        position = self.character.position
+        position = position,
+        cancelled_pending = pending and not is_walking,
     }
 end
 

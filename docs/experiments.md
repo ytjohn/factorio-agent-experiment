@@ -62,7 +62,16 @@ survey above. Remaining: `get_reachable`, `get_chunks_in_view`,
 - Fix candidates (mod change, needs client ZIP copy): keep a per-agent
   `last_result` per action category that `inspect` returns; make
   `stop_walking` cancel a pending path request. Both are prerequisites for
-  E6 stop conditions.
+  E6 stop conditions. **Shipped in mod 0.1.5** (below).
+
+**Mod 0.1.5** — `done` 2026-11-21. `inspect(true)` now returns
+`last_results[category]` (latest outcome with `status`, `reason`, `seq`) and
+`result_seq`; `stop_walking` cancels pending paths (`cancelled_pending=true`,
+result `cancelled`); in-game `/watch <id>`, `/watch off`, `/agents`.
+26/26 base and Space Age checks. Live check: same-tick cancel leaves the agent
+in place; walking into water reports `failed`/`no_path` 2 ticks after the
+request. Baseline before upgrade: `2026-11-21-pre-0.1.5`. (`/agents` run
+over RCON writes to the server log, not the RCON reply.)
 
 **E3 Watch tooling** — `done` 2026-11-21. `scripts/watch.py agent_N
 [--zoom Z]` sets `player.centered_on` to the agent's character (found by
