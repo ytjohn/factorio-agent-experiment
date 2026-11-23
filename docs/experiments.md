@@ -767,6 +767,19 @@ Run-and-shoot under attack needs tick-level reaction (`shooting_state`,
 retreat pathing through terrain) and belongs in the mod, not the driver.
 Revisit only after E9.
 
+**Logistic robots** (the user, 2026-11-23). Once logistic robots are researched, logistic chests
+work differently: a provider chest is emptied by robots and a requester chest filled by them, with no
+inserter or belt involved. Some strong bases replace most belts with bots, mainly to save space; belts
+still carry more per lane, so bots suit low-volume, many-item logistics (mall, building supplies) and
+belts suit bulk flows (ore, plates, science). What has to change then:
+- `scripts/planner.py` stores: a provider/storage chest in a logistic network is not stranded
+  (robots unload it); a requester chest is fed. Today any chest nothing unloads by inserter counts as
+  stranded.
+- `scripts/critical.py` fuel sources: a requester chest feeding boilers/furnaces is automatic, not
+  "filled by hand".
+- `scripts/connections.py`: "nothing loads/unloads" checks should treat robot-served chests as served.
+- Rules and the guide: when bots beat belts (many item types, low volume, tight space) and when not.
+
 **UDP notifications.** Polling is enough for walking/exploring. Add the
 listener when latency or RCON load matters, after fixing the failure
 notification contract (see handoff risks).

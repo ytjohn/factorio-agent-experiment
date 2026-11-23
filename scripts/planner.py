@@ -86,6 +86,8 @@ for _,e in pairs(s.find_entities_filtered{{force='player', type={{'assembling-ma
     m.status[k]=(m.status[k] or 0)+1
   end
 end
+-- TODO logistic robots (docs/experiments.md, Parked): a provider/storage chest in a logistic network is
+-- unloaded by robots, not inserters; count it as unloaded once robots are researched.
 -- stores: chests holding a lot of a chain item, and whether anything unloads them (an inserter picking
 -- from the chest and dropping into a belt or machine). Stock nothing unloads only a body can move.
 local want_item={{}} for _,n in pairs(q.items) do want_item[n]=true end

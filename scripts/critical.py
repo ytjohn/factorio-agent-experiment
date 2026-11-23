@@ -30,6 +30,7 @@ local BELT={['transport-belt']=1,['underground-belt']=1,splitter=1}
 local CHEST={container=1,['logistic-container']=1}
 local function k(e) return e.unit_number end
 -- what feeds each chest (drill or inserter dropping into it)
+-- TODO logistic robots (docs/experiments.md, Parked): a requester chest is filled by robots; count it as filled.
 local filled={}
 for _,e in pairs(s.find_entities_filtered{force='player', type={'inserter','mining-drill'}}) do
   local t=e.drop_target if t and t.valid and CHEST[t.type] then filled[k(t)]=true end end
