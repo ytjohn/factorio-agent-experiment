@@ -11,5 +11,7 @@ export PI_CODING_AGENT_DIR="$ROOT/agents/.pi-agent"
 mkdir -p "$PI_CODING_AGENT_DIR"
 # Provider definitions (no secrets: apiKey is "$OTARI_FLEET_API_KEY", expanded by pi)
 cp "$ROOT/agents/pi-models.json" "$PI_CODING_AGENT_DIR/models.json"
+# Fresh session: what it remembers of this world comes from its notes (scripts/wake_seed.py)
+"$ROOT/.venv/bin/python" "$ROOT/scripts/wake_seed.py" "$NAME" >/dev/null
 exec doppler run -p ytnoc -c prd --only-secrets ANTHROPIC_API_KEY --only-secrets OTARI_FLEET_API_KEY -- \
   "$HOME/.bun/bin/bun" run "$SPINDLE/src/index.ts" run "$ROOT/agents/$NAME"

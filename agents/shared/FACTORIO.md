@@ -130,6 +130,22 @@ wrong. Don't design production blocks yourself:
 - Fuel duty starts once there are 3+ burner drills or a boiler; before that the keeper-to-be
   does bootstrap work like everyone else.
 
+## Memory: your session starts fresh
+
+Each session starts with no memory of the last one. What carries over:
+- **Your seed** (`.pi/wake-seed.md`, in your context): your world notes, the other lead's, your
+  last checkpoint report and the reviewer's latest review.
+- **LESSONS.md** (in your context): lessons about the game, shared by every lead, curated by the
+  reviewer. Trust them.
+- **Templates** you saved (`fac_templates`).
+
+So write things down as you go, not just at the end: `fac_note` kind=**world** for facts about
+this map (what you own and where, what's half-built, what's broken, what you planned next);
+`fac_forget_note` when one stops being true. `fac_note` kind=**lesson** when you learn how the game
+works (a mistake you won't repeat, a layout rule that held); the reviewer decides whether it
+joins LESSONS.md. A few minutes before the end you'll be told the session is ending: update your
+notes then.
+
 ## Checkpoints and the reviewer
 
 Every 20 minutes you get a **checkpoint** with a factory report (`fac_factory_report` any time):

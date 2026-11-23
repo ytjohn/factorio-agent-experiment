@@ -59,7 +59,13 @@ export function renderWake(ev: GatewayEvent, me: string): string {
     case "checkpoint": {
       const rep = clip(j(ev.report), 3500);
       if (ev.role === "reviewer") {
-        return `checkpoint: time to review. Factory report: ${rep}\n` +
+        const pend = (ev.pending_lessons as { id: string; by: string; text: string }[] | undefined) ?? [];
+        const lessons = pend.length
+          ? `\nPending lessons to curate (you are the librarian; fac_curate_lessons): ` +
+            pend.slice(0, 15).map((p) => `${p.id} from ${p.by}: ${clip(p.text, 200)}`).join(" | ") +
+            (pend.length > 15 ? ` (+${pend.length - 15} more in fac_notes)` : "")
+          : "";
+        return `checkpoint: time to review. Factory report: ${rep}${lessons}\n` +
           "Read fac_reports for the leads' latest reports and your previous review (were those improvements done?). " +
           "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
           "(lead-a or lead-b) and phrased as a job. Prefer refactors that remove manual work (hand-mining, carrying, " +
@@ -68,7 +74,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       return `checkpoint: factory report ${rep}\n` +
         "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
         "next. Prefer an improvement that removes manual work shown in manual_work (hand-mining, carrying, " +
-        `refuelling). Then carry on.${late}`;
+        "refuelling). fac_note anything worth remembering next session (world facts, or a lesson about the game). " +
+        `Then carry on.${late}`;
     }
     case "report": {
       const r = ev.report as { from: string; summary: string; next_improvement: string };
@@ -79,6 +86,11 @@ export function renderWake(ev: GatewayEvent, me: string): string {
         `(reply with fac_chat, briefly, if a reply fits)${late}`;
     case "gateway_restart":
       return `${ev.note}${late}`;
+    case "session_ending":
+      return `The session ends in ${ev.minutes} minutes and your next session starts with no memory of this one. ` +
+        "Now: write fac_note kind=world for what you'd need to know next time (what you own and where, what's half-built, " +
+        "what's broken, what you planned next), fac_forget_note stale ones, and fac_note kind=lesson for anything you " +
+        `learned about how the game works. Then finish or cancel your bodies' jobs.${late}`;
     case "duty_ended":
       return `${ev.by} ended ${ev.body}'s fuel-keeper duty: ${ev.reason}. Nobody is refuelling now; agree who takes it over.${late}`;
     case "research":

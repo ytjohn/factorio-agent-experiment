@@ -40,3 +40,12 @@ describe("renderWake", () => {
       .toContain("(sent while you were disconnected)");
   });
 });
+
+it("session_ending asks for notes; reviewer checkpoint lists pending lessons", () => {
+  const end = renderWake({ class: "wake", kind: "session_ending", minutes: 3 } as never, "lead-a");
+  expect(end).toContain("fac_note kind=world");
+  const cp = renderWake({ class: "wake", kind: "checkpoint", role: "reviewer", report: {},
+    pending_lessons: [{ id: "p1", by: "lead-a", text: "belts must end in an inserter" }] } as never, "reviewer");
+  expect(cp).toContain("p1 from lead-a: belts must end in an inserter");
+  expect(cp).toContain("fac_curate_lessons");
+});

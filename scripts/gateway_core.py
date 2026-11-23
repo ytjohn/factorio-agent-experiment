@@ -23,6 +23,7 @@ import plans as PL
 import progress as PG
 import templates as TP
 import connections as CN
+import memory as MEM
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -569,7 +570,7 @@ class Gateway:
         self.emit(leads, "wake", "checkpoint", report=rep, role="lead")
         revs = sorted(self.reviewers & (set(self.listeners) | set(self.last_seen)))
         if revs:
-            self.emit(revs, "wake", "checkpoint", report=rep, role="reviewer")
+            self.emit(revs, "wake", "checkpoint", report=rep, role="reviewer", pending_lessons=MEM.pending())
         return {"sent_to": leads + revs}
 
     def rates(self) -> dict:
@@ -1184,6 +1185,61 @@ def _rotate(g, c, a):
       {"blueprint": {"type": "string"}, "position": POS, "direction": DIR}, ["blueprint", "position"])
 def _place_bp(g, c, a):
     return lambda: BL.place_blueprint(g.d, a["body"], a["blueprint"], a["position"], a.get("direction"))
+
+
+@_t("note", "instant", "Write something down for your next session (sessions start fresh; notes don't). "
+    "kind=world: a fact about this map (where things are, what you own, what's broken or fixed). "
+    "kind=lesson: how the game works, true in any world (e.g. 'a belt must end in an inserter or the drills on it "
+    "back up'); it goes to the reviewer, who adds good ones to the shared LESSONS.md every lead reads.",
+    {"kind": {"type": "string", "enum": ["world", "lesson"]}, "text": {"type": "string", "description": "One fact, one line"}},
+    ["kind", "text"])
+def _note(g, c, a):
+    try:
+        if a["kind"] == "lesson":
+            return MEM.propose_lesson(c, a["text"], g.world_id)
+        return MEM.add_world_note(g.dir, c, a["text"])
+    except MEM.MemoryError_ as exc:
+        raise ToolError("bad_args", str(exc))
+
+
+@_t("forget_note", "instant", "Remove one of your world notes that is no longer true (ids from fac_notes or your seed).",
+    {"id": {"type": "string"}}, ["id"])
+def _forget_note(g, c, a):
+    try:
+        return MEM.forget_world_note(g.dir, c, a["id"])
+    except MEM.MemoryError_ as exc:
+        raise ToolError("bad_args", str(exc))
+
+
+@_t("notes", "read", "World notes (yours and the other controllers'), the shared lessons, and lessons waiting for "
+    "the reviewer.")
+def _notes(g, c, a):
+    return {"world_notes": MEM.world_notes(g.dir), "lessons": MEM.lessons(), "pending_lessons": MEM.pending()}
+
+
+@_t("curate_lessons", "instant", "Reviewer only (the librarian): decide on pending lessons. accept [{id, text?}] adds one "
+    "to the shared LESSONS.md (text rewords it: make it general, short and true); reject [{id, reason}]; retire "
+    "[{id, reason}] removes an accepted lesson (L-number) that proved wrong or is merged into another.",
+    {"accept": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "text": {"type": "string"}},
+                                          "required": ["id"]}},
+     "reject": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "reason": {"type": "string"}},
+                                          "required": ["id", "reason"]}},
+     "retire": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "reason": {"type": "string"}},
+                                          "required": ["id", "reason"]}}})
+def _curate_lessons(g, c, a):
+    if c not in g.reviewers and c != "operator":
+        raise ToolError("not_allowed", "the reviewer curates lessons; propose one with fac_note kind=lesson")
+    return MEM.curate(c, a.get("accept"), a.get("reject"), a.get("retire"))
+
+
+@_t("session_ending", "instant", "Operator: tell every controller the session ends in N minutes, so they write their "
+    "notes for next time.", {"minutes": {"type": "number"}}, ["minutes"])
+def _session_ending(g, c, a):
+    if c != "operator":
+        raise ToolError("not_allowed", "operator only")
+    targets = sorted(g.controllers() - {"operator"})
+    g.emit(targets, "wake", "session_ending", minutes=a["minutes"], steer=True)
+    return {"told": targets}
 
 
 @_t("check_connections", "read", "Find builds that can't work as built: inserters dropping on the ground or picking "

@@ -30,5 +30,5 @@ pi:
   extensions: false
   skills: false
   tools: []
-  context_files: [AGENTS.md, ../shared/FACTORIO.md]
+  context_files: [AGENTS.md, ../shared/FACTORIO.md, ../shared/LESSONS.md, .pi/wake-seed.md]   # lessons: any world; seed: this world (scripts/wake_seed.py)
   continue_session: false   # fresh each session: carried history was 150-270k tokens a call (session 5)
