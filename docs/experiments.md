@@ -680,6 +680,17 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   12 electric iron drills on `waiting_for_space` (the belt end at (52.5,-84.5), now 3 sessions),
   the furnace row split 8 full / 8 starved, red science 0 at the end (labs missing packs).
   Context per call now starts at ~12k and grows to 100–134k by the end of a session.
+- Session 7 (45 min; new: templates, save_template, ghost plans, the connection check in every
+  build job and in reports; lead-a $0.90 / 204 calls, lead-b $0.37 / 118, reviewer $0.29 / 11;
+  total $1.56): **best yet**. Iron 76/min and copper 41/min (both M1 targets met), 10 of 12
+  electric drills working (2 before). lead-a traced the drill jam with the connection check: five
+  dead belt ends and a 79-belt closed loop; terminated four ends with chest + inserter. It also
+  found the lab feed's filter inserter only passed green packs (250 red stranded). Broken
+  connections 7 -> 4. Still open for M1: 4 assemblers working (1), red science 5/min (0.5).
+  They called check_connections 8 times; looked at templates once but placed none (the work was
+  repair, not new blocks). lead-a's context reached 190k by the end (204 calls).
+- Memory built after session 7 (live from session 8): world notes, shared lessons curated by the
+  reviewer, wake seed at start, session_ending warning (scripts/run_session.sh).
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report
