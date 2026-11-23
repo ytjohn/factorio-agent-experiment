@@ -13,7 +13,9 @@
  "all_bodies": [
   "agent_1",
   "agent_2",
-  "agent_3"
+  "agent_3",
+  "agent_7",
+  "agent_8"
  ],
  "created": "2026-11-22T12:28:04",
  "mod": "fv_embodied_agent_1.0.0.zip"

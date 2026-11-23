@@ -64,7 +64,13 @@ export function renderWake(ev: GatewayEvent, me: string): string {
           `${r.id} by ${r.by}, ${r.age_min} min${r.eta_min ? ` of ~${r.eta_min}` : ""}${r.overdue ? " OVERDUE" : ""}: ` +
           `${clip(r.what, 160)} (expect: ${clip(r.expect, 120)})`).join(" | ") + "\n"
         : "";
-      const rep = rebuilds + clip(j(ev.report), 3500);
+      const cr = ((ev.report as { critical?: { open?: { id: string; what: string; measured?: string; fix?: string }[] } } | undefined)
+        ?.critical?.open) ?? [];
+      const critical = cr.length
+        ? "CRITICAL, before any science work (the whole factory stops without these): " + cr.map((c) =>
+          `${c.id}: ${c.measured ?? c.what}. Fix: ${clip(c.fix ?? "", 260)}`).join(" | ") + "\n"
+        : "";
+      const rep = critical + rebuilds + clip(j(ev.report), 3500);
       if (ev.role === "reviewer") {
         const pend = (ev.pending_lessons as { id: string; by: string; text: string }[] | undefined) ?? [];
         const lessons = pend.length
@@ -75,12 +81,14 @@ export function renderWake(ev: GatewayEvent, me: string): string {
         return `checkpoint: time to review. Factory report: ${rep}${lessons}\n` +
           "Read fac_reports for the leads' latest reports and your previous review (were those improvements done?). " +
           "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
-          "(lead-a or lead-b) and phrased as a job. Prefer refactors that remove manual work (hand-mining, carrying, " +
+          "(lead-a or lead-b) and phrased as a job. If a CRITICAL item is open, your first improvement fixes it (name the " +
+          "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +
           `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts.${late}`;
       }
       return `checkpoint: factory report ${rep}\n` +
         "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
-        "next. Start from the report's science.bottlenecks (what the mission's science is short of, deepest first; " +
+        "next. If a CRITICAL item is open, that is your improvement (agree with the other lead who builds it); " +
+        "otherwise start from the report's science.bottlenecks (what the mission's science is short of, deepest first; " +
         "fac_plan_production for the whole chain) and never add to science.surplus; then prefer removing manual work. " +
         "fac_note anything worth remembering next session (world facts, or a lesson about the game). " +
         `Then carry on.${late}`;

@@ -23,6 +23,19 @@ their own stop conditions) and get woken when they finish.
   Claim missions with `fac_claim_mission` so you don't both work the same thing.
 - `fac_progress` shows the mission ladder (docs/missions.toml) evaluated in the live game.
 
+## Critical first: power and fuel
+
+Everything you build runs on power, and in the early game power runs on coal. If the boilers
+are fed by a body (the fuel keeper), the power goes out whenever that body stops, and it stops
+at the end of every session, so each session starts dark. So power and fuel come before any
+science work. Checkpoints and `fac_progress` list `critical` checks measured in the game
+(boilers fed by belt, steam capacity, furnaces fuelled automatically; more get added as the game
+moves on). While one is open, it is the improvement you work on: agree with the other lead who
+builds it, and build it before anything else. A boiler counts as automated when an inserter
+lifts coal into it from a belt that carries coal, a chest a drill or inserter fills, or a coal
+drill drops straight in. A belt that ends short of the boilers, or carries no coal, doesn't
+count.
+
 ## Machines mine, bodies carry
 
 Order of preference for getting resources:
@@ -36,7 +49,7 @@ Order of preference for getting resources:
 3. **Hand-mining** (`fac_gather`) only to bootstrap: when no drill and no store can supply the item.
    A body hand-mining in the middle of a drill field is a mistake.
 
-**One fuel keeper for the whole base.** Bodies are scarce (3 in the play world), so the two controllers agree
+**One fuel keeper for the whole base.** Bodies are limited (5 in the play world), so the two controllers agree
 by message which single body is the fuel keeper and whose lease it sits under. That controller
 runs `fac_keep_fueled` on it (30–60 minutes; restart it when it reports) and labels it
 `fuel-keeper`. The other controller doesn't run upkeep at all. Drills that run out of coal stop the
@@ -48,7 +61,8 @@ every controller when you do.
 ## Automate what bodies carry
 
 The rule of this game: anything a body has to carry or top up by hand is a job to automate next.
-The fuel keeper is a stopgap, and every refuel it does marks something to automate.
+The fuel keeper is a stopgap, and every refuel it does marks something to automate. Once the boilers
+and furnaces are fuelled by belt (critical checks pass), end the duty and put the keeper to building.
 Once `logistics` is researched you have underground belts and splitters too. For coal:
 
 - **Belt it.** Coal drills dropping onto a belt (`fac_place_belt`) that runs past the drills and

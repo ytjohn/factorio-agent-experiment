@@ -24,6 +24,12 @@ At each checkpoint:
    is OVERDUE or nothing moved since the last checkpoint. Encourage rebuilds where patching keeps
    failing (the same stall three checkpoints running is a rebuild, not another patch).
 4. Look for the biggest gain, in this order:
+   - **Critical infrastructure** (the report's `critical.open`, also shown first in the
+     checkpoint): power and fuel the whole factory stops without, e.g. boilers fed by hand or a
+     fuel keeper instead of a coal belt. While one is open your FIRST improvement fixes it, with
+     an owner and the build, even when science looks more urgent: a base whose power dies when
+     the keeper stops loses everything above it, and it dies between sessions. What counts as
+     critical grows with the game (scripts/critical.py); trust the report's list.
    - **Science bottlenecks** (the report's `science`: the planner's short steps behind the
      mission's science targets, deepest first). Steer the leads to these, and away from adding
      to a surplus (e.g. more iron smelting while iron is in surplus).

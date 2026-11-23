@@ -25,6 +25,7 @@ import templates as TP
 import connections as CN
 import memory as MEM
 import planner as PN
+import critical as CR
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -554,7 +555,8 @@ class Gateway:
         flows["items_carried_by_bodies"] = dict(sorted(carried.items(), key=lambda kv: -kv[1]))
         ms = PG.evaluate(self.d)
         active = [m for m in ms if m["state"] == "active"]
-        return {"window_min": round(window_s / 60), "rates_per_min": self.rates(),
+        return {"critical": self._critical(ms),
+                "window_min": round(window_s / 60), "rates_per_min": self.rates(),
                 "missions": [{"id": m["id"], "state": m["state"], "claimed_by": self.claims.get(m["id"]),
                               "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
@@ -567,6 +569,15 @@ class Gateway:
                 "note": "manual_work and flows.items_carried_by_bodies are what bodies did by hand in the window; "
                         "flows shows how resources move (drill->furnace/chest/belt, furnaces fed by drill/inserter/hand). "
                         "Anything carried is a refactoring target."}
+
+    def _critical(self, missions: list) -> dict:
+        """Power and fuel the whole factory stops without (scripts/critical.py), open ones first."""
+        try:
+            rows = CR.check(self.d, missions)
+        except Exception as exc:
+            return {"error": str(exc)[:160]}
+        return {"open": [r for r in rows if not r["ok"]], "ok": [r["id"] for r in rows if r["ok"]],
+                "note": "Open critical items come before science work: everything stops without them."}
 
     def _science_plan(self, active: list) -> dict | None:
         """Bottlenecks behind the active missions' science targets (the planner, measured)."""
@@ -784,7 +795,7 @@ def _progress(g, c, a):
     if a.get("mission"):
         ms = [m for m in ms if m["id"] == a["mission"]]
     stalls = g.d.lua(STALLS_LUA) or {}
-    return {"missions": ms, "stalls": stalls,
+    return {"critical": g._critical(PG.evaluate(g.d)), "missions": ms, "stalls": stalls,
             "stalls_note": "machines that are stopped, by name and reason, with one example position"}
 
 
@@ -1105,7 +1116,9 @@ def _upkeep(g, c, a):
 
 @_job("keep_fueled", "Standing duty for one body: an upkeep round every interval_s for `minutes` (max 60), "
       "refuelling every drill, furnace, boiler and burner inserter low on coal. Reports once at the end; "
-      "cancel_job to reassign the body. Give one body this duty and keep it there.",
+      "cancel_job to reassign the body. Give one body this duty and keep it there. A STOPGAP: it ends with the "
+      "session, so the power goes out between sessions until the boilers are fed by belt (critical check power_fuel "
+      "in fac_progress / checkpoints). Automate that first.",
       {"minutes": {"type": "number"}, "interval_s": {"type": "number"}, "min_coal": {"type": "integer"}})
 def _keep_fueled(g, c, a):
     # sa-1: a keeper went on duty with 2 furnaces to tend and stood idle through bootstrap.

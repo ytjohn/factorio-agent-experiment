@@ -1,0 +1,147 @@
+"""Critical infrastructure: what the whole factory stops without, measured, by game stage.
+
+Science work sits on top of power and fuel. In sa-1 the leads were into green science after ten
+sessions and still fed the boilers by hand (a fuel keeper), so every session began with the power
+out (the user, 2026-11-23). The rule to automate fuel was in the shared rules from the start; it
+lost to whatever the checkpoint put first. So these checks are measured and shown above everything
+else in every checkpoint, and the reviewer's first improvement goes to an open one.
+
+What counts as critical shifts as the game moves on. Each check names the mission from which it
+applies (`after`: that mission is done or active) and optionally the one that retires it
+(`until`: done). Later stages add checks here, e.g. once oil starts: pumpjacks and refineries
+powered and their outputs drained (a full petroleum tank stops everything behind it); once
+electric furnaces or solar replace coal, `furnace_fuel` / `power_fuel` retire.
+
+Fuel source, per boiler and burner furnace (the best one any feeder gives it):
+  belt         an inserter takes from a belt with fuel on it (traced upstream)    automated
+  chest_auto   an inserter takes from a chest a drill or inserter fills            automated
+  drill        a drill on a fuel resource drops straight in                        automated
+  belt_no_fuel an inserter takes from a belt with no fuel anywhere upstream         not yet
+  chest_hand   an inserter takes from a chest nothing fills (a body tops it up)     manual
+  hand         nothing feeds it: a body (the fuel keeper) does                      manual
+"""
+
+from driver import Driver
+
+FUEL_LUA = """
+local s=game.surfaces[1]
+local function is_fuel(n) local p=prototypes.item[n] return p and p.fuel_value and p.fuel_value>0 end
+local BELT={['transport-belt']=1,['underground-belt']=1,splitter=1}
+local CHEST={container=1,['logistic-container']=1}
+local function k(e) return e.unit_number end
+-- what feeds each chest (drill or inserter dropping into it)
+local filled={}
+for _,e in pairs(s.find_entities_filtered{force='player', type={'inserter','mining-drill'}}) do
+  local t=e.drop_target if t and t.valid and CHEST[t.type] then filled[k(t)]=true end end
+-- does a belt carry fuel? look at it and up to 80 tiles upstream
+local seen_cache={}
+local function belt_fuel(b)
+  if seen_cache[k(b)]~=nil then return seen_cache[k(b)] end
+  local q={b} local seen={} local n=0 local found=false
+  while #q>0 and n<80 and not found do
+    local e=table.remove(q,1)
+    if e and e.valid and not seen[k(e)] then seen[k(e)]=true n=n+1
+      for i=1,e.get_max_transport_line_index() do
+        for _,it in pairs(e.get_transport_line(i).get_contents()) do if is_fuel(it.name) then found=true end end end
+      for _,u in pairs(e.belt_neighbours.inputs or {}) do q[#q+1]=u end
+      if e.type=='underground-belt' and e.belt_to_ground_type=='output' and e.neighbours then q[#q+1]=e.neighbours end
+    end
+  end
+  seen_cache[k(b)]=found return found
+end
+local RANK={belt=6, chest_auto=5, drill=4, belt_no_fuel=3, chest_hand=2, hand=1}
+local src={}
+local function better(t, how) local cur=src[k(t)] if not cur or RANK[how]>RANK[cur] then src[k(t)]=how end end
+for _,i in pairs(s.find_entities_filtered{force='player', type='inserter'}) do
+  local t=i.drop_target
+  if t and t.valid and t.burner then
+    local p=i.pickup_target
+    local held=i.held_stack and i.held_stack.valid_for_read and is_fuel(i.held_stack.name)
+    if p and p.valid and BELT[p.type] then better(t, (held or belt_fuel(p)) and 'belt' or 'belt_no_fuel')
+    elseif p and p.valid and CHEST[p.type] then better(t, filled[k(p)] and 'chest_auto' or 'chest_hand') end
+  end
+end
+for _,d in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) do
+  local t=d.drop_target local m=d.mining_target
+  if t and t.valid and t.burner and m and m.valid and m.prototype.mineable_properties.products then
+    for _,pr in pairs(m.prototype.mineable_properties.products) do if is_fuel(pr.name) then better(t,'drill') end end
+  end
+end
+local AUTO={belt=true, chest_auto=true, drill=true}
+local out={}
+for cat,filter in pairs({boilers={type='boiler'}, furnaces={type='furnace'}}) do
+  local o={total=0, automated=0, by_source={}, manual_examples={}}
+  for _,e in pairs(s.find_entities_filtered{force='player', type=filter.type}) do
+    if e.burner then
+      o.total=o.total+1
+      local how=src[k(e)] or 'hand'
+      o.by_source[how]=(o.by_source[how] or 0)+1
+      if AUTO[how] then o.automated=o.automated+1
+      elseif #o.manual_examples<4 then o.manual_examples[#o.manual_examples+1]={x=e.position.x, y=e.position.y, source=how} end
+    end
+  end
+  out[cat]=o
+end
+local low=0 local nofuel=0
+for _,e in pairs(s.find_entities_filtered{force='player'}) do
+  if e.status==defines.entity_status.low_power then low=low+1 end end
+for _,e in pairs(s.find_entities_filtered{force='player', type='boiler'}) do
+  if e.status==defines.entity_status.no_fuel then nofuel=nofuel+1 end end
+out.low_power=low out.boilers_no_fuel=nofuel
+rcon.print(helpers.table_to_json(out))
+"""
+
+# Ordered: the first open one is the one to fix first.
+CHECKS = [
+    {"id": "power_fuel", "after": "M0",
+     "what": "every boiler's fuel arrives by belt, drill or an automatically filled chest",
+     "fix": "Run coal to the boiler row: coal drills -> belt along the boilers -> an inserter into each boiler "
+            "(or a coal drill -> chest -> inserter per boiler). Then the fuel keeper is free, and the base keeps "
+            "power between sessions. Until then the power goes out whenever the keeper stops."},
+    {"id": "power_capacity", "after": "M0",
+     "what": "no machine is on low power (steam supply covers demand)",
+     "fix": "Add boilers and steam engines at 1 boiler : 2 engines next to the existing ones, fuelled the same way "
+            "(fac_guide power)."},
+    {"id": "furnace_fuel", "after": "M1",
+     "what": "at least 90% of burner furnaces get fuel by belt, drill or an automatically filled chest",
+     "fix": "Put coal on the ore belt's second lane (side-load a coal belt onto it) so the furnace inserters take "
+            "ore and coal from one belt; or a separate coal belt along the row (fac_guide smelting)."},
+]
+
+
+def _state(missions: list) -> dict:
+    return {m["id"]: m["state"] for m in missions}
+
+
+def check(d: Driver, missions: list) -> list:
+    """Open and passing checks for the current stage; open ones first, in CHECKS order."""
+    st = _state(missions)
+    live = [c for c in CHECKS if st.get(c["after"]) in ("active", "done")
+            and not (c.get("until") and st.get(c["until"]) == "done")]
+    if not live:
+        return []
+    f = d.lua(FUEL_LUA) or {}
+    out = []
+    for c in live:
+        row = {"id": c["id"], "what": c["what"]}
+        if c["id"] == "power_fuel":
+            b = f.get("boilers") or {}
+            if not b.get("total"):
+                continue
+            row.update(ok=b["automated"] == b["total"], measured=f"{b['automated']}/{b['total']} boilers fed automatically "
+                       f"({b.get('by_source')}); {f.get('boilers_no_fuel', 0)} out of fuel now",
+                       examples=b.get("manual_examples"))
+        elif c["id"] == "power_capacity":
+            row.update(ok=not f.get("low_power"), measured=f"{f.get('low_power', 0)} machines on low power")
+        elif c["id"] == "furnace_fuel":
+            fu = f.get("furnaces") or {}
+            if not fu.get("total"):
+                continue
+            row.update(ok=fu["automated"] >= 0.9 * fu["total"],
+                       measured=f"{fu['automated']}/{fu['total']} burner furnaces fuelled automatically ({fu.get('by_source')})",
+                       examples=fu.get("manual_examples"))
+        if not row.get("ok"):
+            row["fix"] = c["fix"]
+        out.append(row)
+    out.sort(key=lambda r: r["ok"])
+    return out
