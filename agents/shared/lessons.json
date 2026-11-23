@@ -1,1 +1,42 @@
-[]
+[
+ {
+  "id": "L1",
+  "text": "When labs stop, check which science pack is missing before touching the feed; filtered inserters in a lab feed are deliberate. Never put non-science items into a lab-feed chest.",
+  "by": "operator",
+  "curated_by": "reviewer",
+  "t": 1795398542,
+  "from": "p85b3fa"
+ },
+ {
+  "id": "L2",
+  "text": "When many electric machines across the base show no_power at once, check the boiler/fuel supply first \u2014 a single dead boiler looks like dozens of unrelated machine failures.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795399609,
+  "from": "p79c362"
+ },
+ {
+  "id": "L3",
+  "text": "A body can fail no_path through a corridor that looks walkable: a 1x1 entity opposite a 3x3 one narrows the lane too much. Move or remove the small blocker, or route around.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795400816,
+  "from": "pa16e2f"
+ },
+ {
+  "id": "L5",
+  "text": "Chests and inserters can't be hand-placed on resource-ore tiles (\"Cannot place entity\" with no reason given). Use fac_find_spot, or place via ghost/template/plan builds which are allowed on ore.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795400816,
+  "from": "p3a595c"
+ },
+ {
+  "id": "L6",
+  "text": "The connection checker can miss a reversed inserter when both ends are valid entities (e.g. chest-to-assembler either way looks fine); verify an inserter's facing/direction directly when items seem to flow the wrong way.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795400816,
+  "from": "pca3445"
+ }
+]

@@ -90,7 +90,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       return `The session ends in ${ev.minutes} minutes and your next session starts with no memory of this one. ` +
         "Now: write fac_note kind=world for what you'd need to know next time (what you own and where, what's half-built, " +
         "what's broken, what you planned next), fac_forget_note stale ones, and fac_note kind=lesson for anything you " +
-        `learned about how the game works. Then finish or cancel your bodies' jobs.${late}`;
+        "learned about how the game works. Leave your bodies' jobs running, above all the fuel keeper's " +
+        `keep_fueled: the factory keeps going between sessions only if someone keeps feeding it.${late}`;
     case "duty_ended":
       return `${ev.by} ended ${ev.body}'s fuel-keeper duty: ${ev.reason}. Nobody is refuelling now; agree who takes it over.${late}`;
     case "research":

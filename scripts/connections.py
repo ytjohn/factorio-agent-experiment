@@ -103,7 +103,7 @@ for i,b in ipairs(belts) do
   for _,o in pairs(nb.outputs) do local j=idx[o.unit_number] if j then union(i,j) end end
   for _,o in pairs(nb.inputs) do local j=idx[o.unit_number] if j then union(i,j) end end
   local pair=nil
-  if b.type=='underground-belt' then pair=b.neighbours if pair and idx[pair.unit_number] then union(i, idx[pair.unit_number]) end end
+  if b.type=='underground-belt' then pair=b.underground_belt_neighbour if pair and idx[pair.unit_number] then union(i, idx[pair.unit_number]) end end
   if #nb.outputs==0 and not (b.type=='underground-belt' and b.belt_to_ground_type=='input' and pair) then ends[#ends+1]=i end
 end
 local comp={{}}

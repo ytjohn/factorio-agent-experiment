@@ -62,9 +62,21 @@ def notes_file(state_dir: Path, controller: str) -> Path:
     return state_dir / "notes" / f"{controller}.jsonl"
 
 
+def _same(a: str, b: str) -> bool:
+    """The same note again (a retry, or a lightly edited repeat): identical start."""
+    na, nb = a.lower()[:80], b.lower()[:80]
+    return na == nb
+
+
 def add_world_note(state_dir: Path, controller: str, text: str, session: str | None = None) -> dict:
     p = notes_file(state_dir, controller)
     rows = _read_jsonl(p)
+    text = _clean(text)
+    for r in rows:
+        if _same(r["text"], text):              # a repeat replaces the older copy (keeps its id)
+            r["text"], r["t"] = text, round(time.time())
+            _write_jsonl(p, rows)
+            return {"updated": r["id"], "world_notes": len(rows), "note": "same as an existing note; updated it"}
     nid = f"w{max([int(r['id'][1:]) for r in rows] or [0]) + 1}"
     row = {"id": nid, "t": round(time.time()), "text": _clean(text), **({"session": session} if session else {})}
     rows.append(row)
@@ -103,6 +115,9 @@ def pending() -> list:
 
 def propose_lesson(controller: str, text: str, world: str) -> dict:
     rows = pending()
+    for r in rows:
+        if _same(r["text"], text):
+            return {"proposed": r["id"], "pending": len(rows), "note": "already proposed"}
     nid = "p" + uuid.uuid4().hex[:6]
     rows.append({"id": nid, "t": round(time.time()), "by": controller, "world": world, "text": _clean(text)})
     _write_jsonl(LESSON_STATE / "pending.jsonl", rows)
