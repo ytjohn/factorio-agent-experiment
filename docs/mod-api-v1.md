@@ -50,6 +50,7 @@ Each verb gets an acceptance test in `mod-source/factorio-embodied/tests/` (the 
 | `mark_deconstruct(area, filter?)` / `cancel_deconstruct` | Order bots to remove; also lets an agent queue its own pickups | Marked entity shows `to_be_deconstructed` |
 | `copy_settings(from_pos, to_pos)` | Recipe/filter copy, like shift-click paste | Assembler B gets A's recipe |
 | `set_request(entity_pos, slot, item, count)` | Requester/buffer chest requests | Request reads back |
+| `set_inserter_filter(pos, items[], mode?)` | **Next release (1.1.0).** Set or clear an inserter's item filters (whitelist/blacklist), in reach. Session 7: a lead removed a lab feed's filters (by re-placing) and had no way to put them back | Filtered inserter moves only the named item; clearing restores all |
 | `connect_wire(a, b, color)` / `set_circuit_condition` | **Optional.** Only if a mission needs it (train stops, oil cracking balance) | — |
 
 ### Vehicles and trains (M5)

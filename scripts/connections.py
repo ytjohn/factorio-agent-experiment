@@ -26,7 +26,18 @@ local function add(sev, kind, e, extra)
 end
 local BELT={{['transport-belt']=true, ['underground-belt']=true, splitter=true}}
 local MACHINE={{furnace=true, ['assembling-machine']=true, lab=true}}
-local loaders, unloaders, beltIn, beltOut = {{}}, {{}}, {{}}, {{}}
+local loaders, unloaders, beltIn, beltOut, beltDest, beltHeld = {{}}, {{}}, {{}}, {{}}, {{}}, {{}}
+local research=game.forces.player.current_research
+-- what a destination accepts: a set of item names, or nil for anything (chests, belts, furnaces…)
+local function accepts(t)
+  if t.type=='lab' then local s={{}}
+    if research then for _,i in pairs(research.research_unit_ingredients) do s[i.name]=true end
+    else for _,n in pairs(t.prototype.lab_inputs or {{}}) do s[n]=true end end return s end
+  if t.type=='assembling-machine' then local s={{}} local r=t.get_recipe()
+    if r then for _,i in pairs(r.ingredients) do if i.type=='item' then s[i.name]=true end end end return s end
+  return nil
+end
+local function label(set) local o={{}} for n in pairs(set) do o[#o+1]=n end table.sort(o) return o end
 local belts, machines = {{}}, {{}}
 local function bump(t, u) if u then t[u]=(t[u] or 0)+1 end end
 for _,e in pairs(ents) do
@@ -38,7 +49,23 @@ for _,e in pairs(ents) do
     if not pt then
       if s.count_entities_filtered{{position=e.pickup_position, radius=0.5, type='item-entity'}}==0 then
         add('broken', 'inserter_picks_from_nothing', e, {{at=P(e.pickup_position)}}) end
-    elseif BELT[pt.type] then bump(beltOut, pt.unit_number) else bump(unloaders, pt.unit_number) end
+    elseif BELT[pt.type] then bump(beltOut, pt.unit_number)
+      -- the first tile of a belt (nothing flows into it) never sees the line's items
+      if pt.type=='transport-belt' and #pt.belt_neighbours.inputs==0 then
+        add('warn', 'inserter_at_belt_start', e, {{at=P(pt.position)}})
+      else
+        local u=pt.unit_number beltDest[u]=beltDest[u] or {{}} beltDest[u][#beltDest[u]+1]=dt or false
+      end
+    else bump(unloaders, pt.unit_number) end
+    -- what it holds for a belt counts as on that belt (it is about to be)
+    if dt and BELT[dt.type] and e.held_stack.valid_for_read then
+      local u=dt.unit_number beltHeld[u]=beltHeld[u] or {{}} beltHeld[u][e.held_stack.name]=true end
+    -- holding something its target won't take: it is stuck for good
+    if dt and e.held_stack.valid_for_read then
+      local acc=accepts(dt)
+      if acc and not acc[e.held_stack.name] then
+        add('broken', 'inserter_stuck_holding', e, {{item=e.held_stack.name, target=dt.name}}) end
+    end
   elseif t=='mining-drill' then
     if e.name~='pumpjack' then
       local dt=e.drop_target
@@ -56,6 +83,12 @@ for _,e in pairs(machines) do
   local u=e.unit_number
   if e.type=='assembling-machine' and not e.get_recipe() then add('warn', 'no_recipe', e) end
   if not loaders[u] then add('warn', 'nothing_loads', e) end
+  if e.type=='lab' and research then
+    local have={{}} for _,it in pairs(e.get_inventory(defines.inventory.lab_input).get_contents()) do have[it.name]=true end
+    local miss={{}} local need={{}}
+    for _,i in pairs(research.research_unit_ingredients) do need[#need+1]=i.name if not have[i.name] then miss[#miss+1]=i.name end end
+    if #miss>0 then add('warn', 'lab_missing_packs', e, {{missing=miss, research=research.name, needs=need}}) end
+  end
   if e.type~='lab' and not unloaders[u] then add('warn', 'nothing_unloads', e) end
 end
 -- belt lines: union belts that connect (neighbours both ways, underground pairs)
@@ -79,6 +112,16 @@ for i,b in ipairs(belts) do
   if not c then c={{n=0, feed=0, take=0, items=0, ends={{}}, start=P(b.position)}} comp[r]=c end
   c.n=c.n+1 c.feed=c.feed+(beltIn[b.unit_number] or 0) c.take=c.take+(beltOut[b.unit_number] or 0)
   c.items=c.items+items(b)
+  for _,dt in pairs(beltDest[b.unit_number] or {{}}) do
+    if c.acc~='any' then
+      local acc = dt and accepts(dt) or nil
+      if acc==nil then c.acc='any' else c.acc=c.acc or {{}} for n in pairs(acc) do c.acc[n]=true end end
+    end
+  end
+  for n in pairs(beltHeld[b.unit_number] or {{}}) do c.on=c.on or {{}} c.on[n]=true end
+  for i=1,b.get_max_transport_line_index() do
+    for _,it in pairs(b.get_transport_line(i).get_contents()) do c.on=c.on or {{}} c.on[it.name]=true end
+  end
 end
 for _,i in pairs(ends) do local b=belts[i] local c=comp[find(i)]
   if #c.ends<3 then c.ends[#c.ends+1]={{x=b.position.x, y=b.position.y, items=items(b)}} end end
@@ -87,6 +130,10 @@ for r,c in pairs(comp) do
   local full=false for _,x in pairs(c.ends) do if x.items>=6 then full=true end end
   local extra={{belts=c.n, items=c.items, feeders=c.feed, takers=c.take, ends=c.ends}}
   if c.items>=3*c.n then full=true end   -- mostly backed up, even if the last tile isn't
+  if c.take>0 and type(c.acc)=='table' and c.on then
+    local bad={{}} for n in pairs(c.on) do if not c.acc[n] then bad[#bad+1]=n end end
+    if #bad>0 then add('broken', 'belt_contaminated', e, {{belts=c.n, items=c.items, bad=bad, wanted=label(c.acc), ends=c.ends}}) end
+  end
   if c.feed>0 and c.take==0 then add(full and 'broken' or 'warn', 'belt_nothing_takes_off', e, extra)
   elseif c.take>0 and c.feed==0 and c.items==0 then add('warn', 'belt_nothing_feeds', e, extra)
   elseif c.feed==0 and c.take==0 and c.items==0 then add('info', 'belt_unused', e, extra) end
@@ -113,6 +160,19 @@ def describe(pr: dict) -> str:
         return f"{pr['name']} at {at} is not connected to a power pole"
     if k == "no_recipe":
         return f"{pr['name']} at {at} has no recipe (fac_set_recipe)"
+    if k == "inserter_stuck_holding":
+        return (f"{pr['name']} at {at} is stuck holding {pr['item']}, which the {pr['target']} it feeds won't take: "
+                f"take it out of the inserter (fac_extract) and remove {pr['item']} from where it picks up")
+    if k == "inserter_at_belt_start":
+        return (f"{pr['name']} at {at} picks from the first tile of a belt at {_p(pr['at'])}, where the belt's items never "
+                "pass (they flow away from it): it may be turned the wrong way (fac_rotate)")
+    if k == "lab_missing_packs":
+        return (f"{pr['name']} at {at} is missing {', '.join(pr['missing'])} (research {pr['research']} needs "
+                f"{' + '.join(pr['needs'])}): make more of the missing packs; the feed itself may be fine")
+    if k == "belt_contaminated":
+        return (f"belt line of {pr['belts']} belts carries (or is being loaded with) {', '.join(pr['bad'])}, which nothing taking from it can use "
+                f"(they take {', '.join(pr['wanted'][:6]) or 'nothing'}): it will block the belt. Remove it, and find "
+                f"what puts it on (an unfiltered inserter from a mixed chest?)")
     if k == "nothing_loads":
         return f"{pr['name']} at {at}: no inserter or drill puts anything in (hand-fed)"
     if k == "nothing_unloads":

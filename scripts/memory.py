@@ -24,7 +24,7 @@ LESSONS_JSON = SHARED / "lessons.json"
 LESSONS_MD = SHARED / "LESSONS.md"
 LESSON_STATE = ROOT / "state" / "lessons"
 MAX_LESSONS = 50
-MAX_TEXT = 300
+MAX_TEXT = 600
 
 
 class MemoryError_(Exception):

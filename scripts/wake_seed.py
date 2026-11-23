@@ -53,7 +53,8 @@ def seed(controller: str, world: str) -> str:
     out += [f"- {n['id']}: {n['text']}" for n in mine[-OWN_NOTES:]] or ["- (none yet: write some this session)"]
     for other, rows in sorted(notes.items()):
         if rows:
-            out += ["", f"## {other}'s world notes (latest)"] + [f"- {n['text']}" for n in rows[-OTHER_NOTES:]]
+            head = "Notes from the human operator (trust these)" if other == "operator" else f"{other}'s world notes (latest)"
+            out += ["", f"## {head}"] + [f"- {n['text']}" for n in rows[-OTHER_NOTES:]]
     rep = _last(sd / "reports.jsonl", lambda r: r.get("from") == controller)
     if rep:
         r = rep[0]
