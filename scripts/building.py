@@ -231,6 +231,38 @@ def rotate(d: Driver, agent: str, entity: str, pos: dict, reverse: bool = False,
     return out
 
 
+UG_REACH = {"underground-belt": 5, "fast-underground-belt": 7, "express-underground-belt": 9}
+OPPOSITE = {0: 8, 4: 12, 8: 0, 12: 4}
+
+
+def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity: str = "underground-belt") -> dict:
+    """An underground belt pair from entrance to exit (same row or column), flowing entrance -> exit.
+    The entrance is placed facing the flow; the exit facing the other way, which Factorio pairs as the
+    output (session 12: both ends placed facing the flow were two inputs and passed nothing)."""
+    a = {"x": math.floor(entrance["x"]) + 0.5, "y": math.floor(entrance["y"]) + 0.5}
+    b = {"x": math.floor(exit_["x"]) + 0.5, "y": math.floor(exit_["y"]) + 0.5}
+    if a["x"] != b["x"] and a["y"] != b["y"]:
+        raise A.ActionError("entrance and exit must be in the same row or column")
+    gap = abs(a["x"] - b["x"]) + abs(a["y"] - b["y"])
+    reach = UG_REACH.get(entity, 5)
+    if gap < 1 or gap > reach:
+        raise A.ActionError(f"{entity} spans at most {reach} tiles from entrance to exit (this is {gap:g})")
+    flow = (4 if b["x"] > a["x"] else 12) if a["y"] == b["y"] else (8 if b["y"] > a["y"] else 0)
+    B._need(d, agent, {entity: 2})
+    place(d, agent, entity, a, flow)
+    place(d, agent, entity, b, OPPOSITE[flow])
+    st = d.lua("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([a, b]) + "]==])) do "
+               f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},position={{p.x,p.y}},radius=0.3}}[1] "
+               "o[#o+1]=e and {t=e.belt_to_ground_type, d=e.direction, paired=e.underground_belt_neighbour~=nil} or {} end "
+               "rcon.print(helpers.table_to_json(o))") or [{}, {}]
+    ok = (st[0].get("t") == "input" and st[1].get("t") == "output" and st[0].get("paired")
+          and st[0].get("d") == flow and st[1].get("d") == flow)
+    out = {"entrance": a, "exit": b, "flow": DIRWORD.get(flow), "paired": bool(ok)}
+    if not ok:
+        out["WARNING"] = f"the pair did not connect as entrance->exit: {st}"
+    return out
+
+
 def place_blueprint(d: Driver, agent: str, blueprint: str, pos: dict, direction=None) -> dict:
     B._near(d, agent, pos)
     return A._ok(d.call(agent, "build_blueprint", blueprint, pos, _dir(direction) or 0, False), "build_blueprint")
@@ -315,7 +347,7 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
             raise A.ActionError(
                 f"{len(chk['blocked'])} of {len(todo)} belt tiles are blocked by things that can't be cleared: "
                 + ", ".join(f"({b['x']},{b['y']}) {b['by']}" for b in hard[:8])
-                + ". Nothing placed. Route around them, or use underground belts (max 4 tiles between).")
+                + ". Nothing placed. Route around them, or cross with fac_place_underground (entrance and exit up to 5 tiles apart).")
         obstacles = chk.get("clear") or []
         if obstacles:
             if not clear:

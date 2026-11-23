@@ -18,7 +18,7 @@ channels:
     controller: lead-a
     gateway_url: ws://127.0.0.1:27100
     coalesce_ms: 15000
-    budget_usd_per_day: 5
+    budget_usd_per_day: 10
     wait_cap_minutes: 15
 
 pi:

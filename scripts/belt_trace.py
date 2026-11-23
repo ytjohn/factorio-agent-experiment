@@ -26,7 +26,8 @@ local function items(b) local t={{}} for i=1,b.get_max_transport_line_index() do
   for _,it in pairs(b.get_transport_line(i).get_contents()) do t[it.name]=(t[it.name] or 0)+it.count end end return t end
 local function full(b) local n=0 for i=1,b.get_max_transport_line_index() do n=n+#b.get_transport_line(i) end return n end
 local function row(b, how) return {{x=b.position.x, y=b.position.y, d=b.direction, k=b.type=='transport-belt' and b.belt_shape or b.type,
-  items=items(b), n=full(b), how=how}} end
+  items=items(b), n=full(b), how=how, ug=b.type=='underground-belt' and b.belt_to_ground_type or nil,
+  unpaired=b.type=='underground-belt' and b.underground_belt_neighbour==nil or nil}} end
 local start=belt_at(q.x,q.y)
 if not start then
   local near=belt_at(q.x,q.y) or s.find_entities_filtered{{position={{q.x,q.y}}, type={{'transport-belt','underground-belt','splitter'}}, radius=2}}[1]
@@ -38,7 +39,7 @@ while b and b.valid and #down<q.max and not seen[b.unit_number] do
   seen[b.unit_number]=true down[#down+1]=row(b, how) how='belt'
   local outs=b.belt_neighbours.outputs or {{}}
   local nx=nil
-  if b.type=='underground-belt' and b.belt_to_ground_type=='input' and b.neighbours then nx=b.neighbours how='underground'
+  if b.type=='underground-belt' and b.belt_to_ground_type=='input' and b.underground_belt_neighbour then nx=b.underground_belt_neighbour how='underground'
   elseif #outs>0 then
     nx=outs[1]
     if #outs>1 then branches[#branches+1]={{x=b.position.x,y=b.position.y,outputs=#outs}} end
@@ -93,7 +94,7 @@ while ub and ub.valid and up<q.max and not useen[ub.unit_number] do
   local pick=nil
   for _,i in pairs(ins) do if i.direction==ub.direction then pick=i end end
   pick=pick or ins[1]
-  if not pick and ub.type=='underground-belt' and ub.belt_to_ground_type=='output' then pick=ub.neighbours end
+  if not pick and ub.type=='underground-belt' and ub.belt_to_ground_type=='output' then pick=ub.underground_belt_neighbour end
   if not pick then break end
   up=up+1 ub=pick
 end
@@ -144,9 +145,13 @@ def trace(d: Driver, pos: dict, max_tiles: int = 400) -> dict:
     e = r.get("endinfo") or {}
     last = tiles[-1] if tiles else None
     problems: list = []
+    if last and last.get("ug") == "input" and last.get("unpaired"):
+        problems.append(f"the line goes into an underground entrance at ({last['x']},{last['y']}) that has no exit: "
+                        f"an exit placed facing the flow is a second entrance. Pick both up and use fac_place_underground.")
+    ug_dead = bool(last and last.get("ug") == "input" and last.get("unpaired"))
     if loop:
         problems.append(f"the line loops back on itself at ({loop['x']},{loop['y']}): items circle forever")
-    elif last:
+    elif last and not ug_dead:
         nt = e.get("next_tile") or {}
         has = e.get("next_has") or []
         takers = e.get("takers_at_end") or []

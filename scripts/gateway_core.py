@@ -38,7 +38,7 @@ CRITICAL_S = 120         # critical checks re-measured this often; a change wake
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
 VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
-BUILD_JOBS = {"place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
+BUILD_JOBS = {"place_underground", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
               "pickup", "set_recipe"}   # after these, the job result says whether the area's connections work
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
@@ -1559,6 +1559,15 @@ def _capture_bp(g, c, a):
 def _belt(g, c, a):
     return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
                                  a.get("clear") is not False)
+
+
+@_job("place_underground", "An underground belt pair that carries a belt under whatever is between entrance and exit "
+      "(same row or column; yellow: up to 5 tiles apart). Flows entrance -> exit; checks the pair connected. Lay "
+      "fac_place_belt up to the entrance and on from the exit. (fac_place can't make the exit end.)",
+      {"entrance": POS, "exit": POS, "entity": {"type": "string", "description": "underground-belt (default)"}},
+      ["entrance", "exit"])
+def _underground(g, c, a):
+    return lambda: BL.place_underground(g.d, a["body"], a["entrance"], a["exit"], a.get("entity") or "underground-belt")
 
 
 @_job("scoop", "Walk next to a belt and take items off it (belts within 1.5 tiles), like the pickup key. Optional item "

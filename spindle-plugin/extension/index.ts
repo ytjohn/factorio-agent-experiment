@@ -8,8 +8,8 @@
  * - fac_wait ends the run cleanly after this turn (requestStopAfterTurn, the mud_wait
  *   pattern). The next wake event starts the next run; if nothing comes within the wait
  *   (capped by wait_cap_minutes), a "nothing happened" note does.
- * - Spend cap: assistant message costs are summed per day in .pi/factorio-spend.json.
- *   Over budget_usd_per_day, wake events are held (no new turns start) and the operator
+ * - Spend cap: assistant message costs are summed per session (per UTC day outside run_session.sh)
+ *   in .pi/factorio-spend.json. Over budget_usd_per_day, wake events are held (no new turns start) and the operator
  *   is told once; holding resumes delivery on the next day.
  */
 
@@ -20,13 +20,18 @@ import { getFactorioChannel } from "../channel/binding";
 import { GatewayCallError, type GatewayEvent } from "../channel/channel";
 import { deliver, hasDestination, isMainSession, origin, requestStopAfterTurn, sendUserMessageFrom, setQueuedHandler } from "../spindle-api";
 import { renderBatch, renderRightNow, type RightNow } from "./render";
+import { moveCacheMarker } from "./cache";
 
 type ToolResult = { content: { type: "text"; text: string }[]; details: Record<string, unknown> };
 
 const text = (t: string, details: Record<string, unknown> = {}): ToolResult => ({ content: [{ type: "text", text: t }], details });
 
+/** The spend period: one session when run by scripts/run_session.sh (FAC_SESSION_END set), else the
+ * UTC day. Per day, a lead's earlier sessions used up the cap: session 12, lead-a stopped 18 minutes
+ * in after its Sonnet runs in sessions 9-11 had spent $5 that day. */
 function day(): string {
-  return new Date().toISOString().slice(0, 10);
+  const end = process.env.FAC_SESSION_END;
+  return end ? `session-${end}` : new Date().toISOString().slice(0, 10);
 }
 
 export default function factorioExtension(pi: ExtensionAPI): void {
@@ -139,6 +144,9 @@ export default function factorioExtension(pi: ExtensionAPI): void {
       return undefined;          // never block a model call on it
     }
   });
+
+  // Anthropic: keep the cache marker on the history, not on the right-now line (extension/cache.ts).
+  pi.on("before_provider_request", (ev) => moveCacheMarker((ev as { payload: unknown }).payload));
 
   for (const evName of ["agent_start", "agent_end", "input"]) {
     pi.on(evName as never, (() => dbg(`pi ${evName}`)) as never);

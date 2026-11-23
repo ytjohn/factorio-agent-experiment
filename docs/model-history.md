@@ -29,6 +29,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 9 | or-glm-flash | claude-sonnet-5 | 352 | $2.41 | 3 / 4 |
 | Session 10 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 153 | $1.53 | 5 / 3 |
 | Session 11 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 167 | $2.36 | 4 / 4 |
+| Session 12 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 289 | $9.59 | 3 / 3 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -390,6 +391,36 @@ Notes counts include good calls under judgement; read the session for which way 
 **Unclear:**
 
 - Sonnet's passivity is now seen with bodies to spare (session 10 could blame the 3-body limit): it looks like the model's tendency or how it reads the prompt, not the setup.
+
+## Session 12
+
+2026-11-23 11:50 to 12:30. Models swapped, both leads told to keep every body busy; new trace_belt, tree-clearing place_belt, rotate-to-direction. power_fuel PASSED (boilers on a coal belt, first session without needing the keeper); furnace_fuel 0/12 at the end; iron 8.3/min, steel 8.4; red 0 at the end; 48 broken connections.
+
+**Setup:** lead-a otari/or-glm-flash (hit a $5 per-day cap 18 min in, restarted with $10 at 12:15 for the last 10 min), lead-b anthropic/claude-sonnet-5-5, reviewer anthropic/claude-sonnet-5-5. The hypothesis going in (the user): with both leads busy, Sonnet won't buy much over GLM for this workload.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 112 | $0.68 | 237k | 235 | 8 | refused 7 bad_args 1 | 17 |
+| lead-b | anthropic/claude-sonnet-5-5 | low | 116 | $8.32 | 84k | 125 | 21 | refused 21 | 7 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 9 | $0.34 | 43k | 13 | 0 |  | 0 |
+| lead-a | otari/or-glm-flash | low | 49 | $0.19 | 92k | 124 | 10 | refused 10 | 16 |
+| lead-b | anthropic/claude-sonnet-5-5 | low | 3 | $0.06 | 34k | 3 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-b (Sonnet, now busy: 116 calls): traced the coal line, found the missing tile at (44.5,-58.5) and filled it, so power_fuel passed at 12:11; replaced a dead underground crossing; retired the canyon furnaces; diagnosed that fac_place made unpaired undergrounds and that trace_belt crashed on them (both true harness bugs).
+- lead-a (GLM, 112 + 49 calls): found the root cause of the electric-drill jam (the whole field drained only through a ~4 gears/min inserter) and built a drain trunk; sent lead-b a wrong rotate tip, then corrected it; removed a coal loader that was the only fuel for a furnace row (furnace_fuel reopened).
+- Cost with the cache bug removed: Sonnet lead-b ~$1.08 for 116 calls vs GLM lead-a $0.87 for 161: about the same. Quality: each made one key find; Sonnet's came through the new tool. Supports the hypothesis so far.
+
+**Harness issues:**
+
+- The right-now line broke Anthropic prompt caching (sessions 11-12): the cache marker sat on the line, so the whole history was re-written every call ($8.32 billed for ~$1.08 of work). Fixed: the marker moves to the block before it.
+- Spend cap per UTC day: lead-a's earlier Sonnet runs used its $5, so it stopped 18 minutes in. Now per session.
+- fac_place can't make an underground exit (two placed undergrounds are two entrances); trace_belt crashed on undergrounds (wrong 2.x property name, also in the critical check). Fixed: fac_place_underground, trace handles pairs and names a dead entrance.
+
+**Unclear:**
+
+- lead-a's run was split by the cap and restart, so per-lead numbers are not a clean comparison.
 
 ## Unlabelled transcripts
 

@@ -94,5 +94,21 @@
   "curated_by": "operator",
   "t": 1795429244,
   "from": "p0fcebe"
+ },
+ {
+  "id": "L16",
+  "text": "Inserter dir = the side it picks up from (north = smaller y). Work out the pick tile from coordinates and read the placement warnings; a 180\u00b0 flip makes it drain the machine it should feed.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795454136,
+  "from": "p73eb5a"
+ },
+ {
+  "id": "L17",
+  "text": "Underground belts: build a pair with fac_place_underground (entrance, exit). Two undergrounds placed with fac_place are two entrances and pass nothing. fac_trace_belt follows underground pairs and names an entrance with no exit (fixed 2026-11-23).",
+  "by": "operator",
+  "curated_by": "operator",
+  "t": 1795455077,
+  "from": "p6f3a77"
  }
 ]

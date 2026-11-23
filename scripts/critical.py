@@ -44,7 +44,7 @@ local function belt_fuel(b)
       for i=1,e.get_max_transport_line_index() do
         for _,it in pairs(e.get_transport_line(i).get_contents()) do if is_fuel(it.name) then found=true end end end
       for _,u in pairs(e.belt_neighbours.inputs or {}) do q[#q+1]=u end
-      if e.type=='underground-belt' and e.belt_to_ground_type=='output' and e.neighbours then q[#q+1]=e.neighbours end
+      if e.type=='underground-belt' and e.belt_to_ground_type=='output' and e.underground_belt_neighbour then q[#q+1]=e.underground_belt_neighbour end
     end
   end
   seen_cache[k(b)]=found return found

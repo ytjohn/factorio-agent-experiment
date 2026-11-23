@@ -743,6 +743,16 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   (hand-carried 2000 ore, parked a body). Harness gaps: no belt-trace tool (lead-b probed with ~30
   scoops), trees invisible in reads, rotate by steps. right-now: 180 injections, 0 failures; idle
   wakes: 10.
+- Session 12 (30 min; models swapped: lead-a GLM, lead-b Sonnet 5.5; keep-busy prompt; trace_belt,
+  tree-clearing place_belt, rotate to a direction): **power_fuel passed**: lead-b traced the coal line,
+  found the missing tile and filled it; boilers fed by belt, no keeper needed. lead-a found why the
+  electric-drill field jammed (it drained only through a ~4/min gear inserter) and built a trunk;
+  its loader removal reopened furnace_fuel. lead-a hit a per-day $5 cap 18 min in (earlier Sonnet
+  runs that day) and was restarted at minute 20. Found after: the right-now line had broken
+  Anthropic prompt caching since session 11 (marker on the changing line: lead-b billed $8.32,
+  ~$1.08 with the fix); fac_place can't make underground exits; trace crashed on undergrounds.
+  All fixed (marker moved, per-session cap, fac_place_underground, trace/critical use
+  underground_belt_neighbour). Sonnet vs GLM at about the same cost; each made one key find.
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report

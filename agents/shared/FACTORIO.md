@@ -152,6 +152,9 @@ wrong. Don't design production blocks yourself:
   front, what the last belt points at (an empty tile means a missing belt; a belt facing another
   way means a bad join), what takes items off and what feeds it. Trace every belt you build, from
   its start, before saying it works. Don't probe a belt by scooping items off it.
+- `fac_place_underground` (entrance, exit; same row or column, up to 5 tiles apart) carries a belt
+  under whatever is between. `fac_place` can't make the exit end: two undergrounds placed with
+  `fac_place` are two entrances and pass nothing.
 - `fac_rotate` with `direction` (north/east/south/west) turns an entity until it faces that way
   and reports before and after. For an inserter that is the side it picks up from.
 - `fac_capture_blueprint` + `fac_place_blueprint` copy a working setup elsewhere as ghosts.

@@ -249,3 +249,21 @@ harness_issues = [
   "lead-b's context reached 305k (GLM, 129 calls).",
 ]
 unclear = ["Sonnet's passivity is now seen with bodies to spare (session 10 could blame the 3-body limit): it looks like the model's tendency or how it reads the prompt, not the setup."]
+
+[[session]]
+name = "Session 12"
+from = "2026-11-23T11:50"
+to = "2026-11-23T12:30"
+summary = "Models swapped, both leads told to keep every body busy; new trace_belt, tree-clearing place_belt, rotate-to-direction. power_fuel PASSED (boilers on a coal belt, first session without needing the keeper); furnace_fuel 0/12 at the end; iron 8.3/min, steel 8.4; red 0 at the end; 48 broken connections."
+harness = "lead-a otari/or-glm-flash (hit a $5 per-day cap 18 min in, restarted with $10 at 12:15 for the last 10 min), lead-b anthropic/claude-sonnet-5-5, reviewer anthropic/claude-sonnet-5-5. The hypothesis going in (the user): with both leads busy, Sonnet won't buy much over GLM for this workload."
+judgement = [
+  "lead-b (Sonnet, now busy: 116 calls): traced the coal line, found the missing tile at (44.5,-58.5) and filled it, so power_fuel passed at 12:11; replaced a dead underground crossing; retired the canyon furnaces; diagnosed that fac_place made unpaired undergrounds and that trace_belt crashed on them (both true harness bugs).",
+  "lead-a (GLM, 112 + 49 calls): found the root cause of the electric-drill jam (the whole field drained only through a ~4 gears/min inserter) and built a drain trunk; sent lead-b a wrong rotate tip, then corrected it; removed a coal loader that was the only fuel for a furnace row (furnace_fuel reopened).",
+  "Cost with the cache bug removed: Sonnet lead-b ~$1.08 for 116 calls vs GLM lead-a $0.87 for 161: about the same. Quality: each made one key find; Sonnet's came through the new tool. Supports the hypothesis so far.",
+]
+harness_issues = [
+  "The right-now line broke Anthropic prompt caching (sessions 11-12): the cache marker sat on the line, so the whole history was re-written every call ($8.32 billed for ~$1.08 of work). Fixed: the marker moves to the block before it.",
+  "Spend cap per UTC day: lead-a's earlier Sonnet runs used its $5, so it stopped 18 minutes in. Now per session.",
+  "fac_place can't make an underground exit (two placed undergrounds are two entrances); trace_belt crashed on undergrounds (wrong 2.x property name, also in the critical check). Fixed: fac_place_underground, trace handles pairs and names a dead entrance.",
+]
+unclear = ["lead-a's run was split by the cap and restart, so per-lead numbers are not a clean comparison."]
