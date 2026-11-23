@@ -14,6 +14,14 @@ cd "$ROOT"
 stamp="$(date +%Y%m%dT%H%M%S)"
 # the session clock in each lead's right-now block (spindle-plugin render.ts renderRightNow)
 export FAC_SESSION_MIN="$MIN" FAC_SESSION_END="$(( $(date +%s) + MIN * 60 ))"
+# even body split for the session (leases carry over and drift: session 13 started 4 to 1)
+"$ROOT/.venv/bin/python" - "${SPLIT:-lead-a:2,lead-b:2}" <<'PY' || echo "lease reset failed (continuing)"
+import sys
+sys.path.insert(0, "scripts")
+from gateway_client import GatewayClient
+split = {k: int(v) for k, v in (p.split(":") for p in sys.argv[1].split(","))}
+print("leases:", GatewayClient("operator").call("reset_leases", {"split": split})["leases"])
+PY
 pids=()
 for n in $CONTROLLERS; do
   timeout "$((MIN * 60))" "$ROOT/scripts/run_controller.sh" "$n" >"$LOGDIR/$stamp-$n.log" 2>&1 &

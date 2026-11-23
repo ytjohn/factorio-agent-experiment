@@ -33,31 +33,53 @@ local function k(e) return e.unit_number end
 local filled={}
 for _,e in pairs(s.find_entities_filtered{force='player', type={'inserter','mining-drill'}}) do
   local t=e.drop_target if t and t.valid and CHEST[t.type] then filled[k(t)]=true end end
--- does a belt carry fuel? look at it and up to 80 tiles upstream
-local seen_cache={}
+-- what feeds fuel onto each belt tile: 'auto' (a coal drill, an inserter from another belt or from a
+-- chest something fills) or 'hand' (an inserter from a chest nothing fills: a body tops it up).
+-- Session 13: hand-topped hopper chests made furnace_fuel pass, then fail as they ran dry.
+local feeds={}
+local function mark(b, how) if how=='auto' or not feeds[k(b)] then feeds[k(b)]=how end end
+for _,i in pairs(s.find_entities_filtered{force='player', type='inserter'}) do
+  local t=i.drop_target local p=i.pickup_target
+  if t and t.valid and BELT[t.type] and p and p.valid then
+    if BELT[p.type] then mark(t,'auto')
+    elseif CHEST[p.type] then mark(t, filled[k(p)] and 'auto' or 'hand')
+    else mark(t,'auto') end
+  end
+end
+for _,d in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) do
+  local t=d.drop_target local m=d.mining_target
+  if t and t.valid and BELT[t.type] and m and m.valid then
+    for _,pr in pairs(m.prototype.mineable_properties.products or {}) do if is_fuel(pr.name) then mark(t,'auto') end end
+  end
+end
+-- does a belt carry fuel, and from where? it and up to 120 tiles upstream:
+-- 'belt' (fuel on it, fed automatically), 'belt_hand' (fuel on it, fed only from hand-filled chests),
+-- 'belt_no_fuel'
+local cache={}
 local function belt_fuel(b)
-  if seen_cache[k(b)]~=nil then return seen_cache[k(b)] end
-  local q={b} local seen={} local n=0 local found=false
-  while #q>0 and n<80 and not found do
+  if cache[k(b)]~=nil then return cache[k(b)] end
+  local q={b} local seen={} local n=0 local fuel=false local auto=false local hand=false
+  while #q>0 and n<120 do
     local e=table.remove(q,1)
     if e and e.valid and not seen[k(e)] then seen[k(e)]=true n=n+1
       for i=1,e.get_max_transport_line_index() do
-        for _,it in pairs(e.get_transport_line(i).get_contents()) do if is_fuel(it.name) then found=true end end end
+        for _,it in pairs(e.get_transport_line(i).get_contents()) do if is_fuel(it.name) then fuel=true end end end
+      if feeds[k(e)]=='auto' then auto=true elseif feeds[k(e)]=='hand' then hand=true end
       for _,u in pairs(e.belt_neighbours.inputs or {}) do q[#q+1]=u end
       if e.type=='underground-belt' and e.belt_to_ground_type=='output' and e.underground_belt_neighbour then q[#q+1]=e.underground_belt_neighbour end
     end
   end
-  seen_cache[k(b)]=found return found
+  local r = auto and 'belt' or (hand and 'belt_hand') or (fuel and 'belt' or 'belt_no_fuel')
+  cache[k(b)]=r return r
 end
-local RANK={belt=6, chest_auto=5, drill=4, belt_no_fuel=3, chest_hand=2, hand=1}
+local RANK={belt=7, chest_auto=6, drill=5, belt_no_fuel=4, belt_hand=3, chest_hand=2, hand=1}
 local src={}
 local function better(t, how) local cur=src[k(t)] if not cur or RANK[how]>RANK[cur] then src[k(t)]=how end end
 for _,i in pairs(s.find_entities_filtered{force='player', type='inserter'}) do
   local t=i.drop_target
   if t and t.valid and t.burner then
     local p=i.pickup_target
-    local held=i.held_stack and i.held_stack.valid_for_read and is_fuel(i.held_stack.name)
-    if p and p.valid and BELT[p.type] then better(t, (held or belt_fuel(p)) and 'belt' or 'belt_no_fuel')
+    if p and p.valid and BELT[p.type] then better(t, belt_fuel(p))
     elseif p and p.valid and CHEST[p.type] then better(t, filled[k(p)] and 'chest_auto' or 'chest_hand') end
   end
 end
@@ -110,7 +132,8 @@ CHECKS = [
 
 
 SOURCE_WORDS = {"belt": "by belt", "chest_auto": "from an auto-filled chest", "drill": "by a coal drill",
-                "belt_no_fuel": "on a belt with no coal", "chest_hand": "from a hand-filled chest", "hand": "by hand"}
+                "belt_no_fuel": "on a belt with no coal", "belt_hand": "on a belt fed from a hand-filled chest",
+                "chest_hand": "from a hand-filled chest", "hand": "by hand"}
 
 
 def _sources(by: dict | None) -> str:

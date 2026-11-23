@@ -308,6 +308,33 @@ class Gateway:
         for c in {prev, holder} - {None}:
             self.emit(c, "wake", "lease", body=body, previous=prev, holder=holder, reason=reason)
 
+    def reset_leases(self, split: dict) -> dict:
+        """Give each controller in `split` that many bodies, the rest to the pool. A lead keeps bodies it
+        already holds where it can (fewest moves); a body running a job stays with its holder."""
+        with self.lock:
+            keep: dict = {c: [] for c in split}
+            for b in sorted(self.leases):                      # running jobs first: they can't move
+                h = self.leases[b]
+                if b in self.running and h in keep:
+                    keep[h].append(b)
+            for b in sorted(self.leases):
+                h = self.leases[b]
+                if h in keep and b not in keep[h] and b not in self.running and len(keep[h]) < split[h]:
+                    keep[h].append(b)
+            placed = {b for bs in keep.values() for b in bs}
+            free = [b for b in sorted(self.leases) if b not in placed and b not in self.running]
+            for c in split:
+                while len(keep[c]) < split[c] and free:
+                    keep[c].append(free.pop(0))
+            want = {b: c for c, bs in keep.items() for b in bs}
+            for b in sorted(self.leases):
+                if b in self.running and b not in want:
+                    continue                                    # busy and not in the split: leave it
+                to = want.get(b)
+                if self.leases.get(b) != to:
+                    self.set_lease(b, to, "operator: body split reset for the session")
+        return {"leases": dict(self.leases)}
+
     def expire_leases(self) -> None:
         now = time.time()
         for body, holder in list(self.leases.items()):
@@ -1457,6 +1484,15 @@ def _session_ending(g, c, a):
     targets = sorted(g.controllers() - {"operator"})
     g.emit(targets, "wake", "session_ending", minutes=a["minutes"], steer=True)
     return {"told": targets}
+
+
+@_t("reset_leases", "instant", "Operator: set the body split at a session start, e.g. {\"lead-a\": 2, \"lead-b\": 2}; "
+    "the rest go to the pool. Leases carry over between sessions, so the split drifts (session 13: 4 to 1).",
+    {"split": {"type": "object"}}, ["split"])
+def _reset_leases(g, c, a):
+    if c != "operator":
+        raise ToolError("not_allowed", "operator only")
+    return g.reset_leases({k: int(v) for k, v in dict(a["split"]).items()})
 
 
 GUIDE_DIR = ROOT / "agents" / "shared" / "guide"
