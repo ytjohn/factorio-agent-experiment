@@ -145,7 +145,15 @@ wrong. Don't design production blocks yourself:
   output, chest, lab); `fac_rotate`, `fac_pickup`.
 - Electric machines need a pole within reach of the power network: `fac_place_pole_line` from an
   existing pole to the new machines.
-- `fac_place_belt` lays a belt along axis-aligned waypoints and refuses blocked routes up front.
+- `fac_place_belt` lays a belt along axis-aligned waypoints, flowing first to last. It cuts trees
+  and clears rocks on the route itself (trees don't show in `fac_entities`), and names anything
+  else in the way (buildings, ghosts, water) without placing anything.
+- **`fac_trace_belt` from any tile of a line says where it goes and why items stop**: the item
+  front, what the last belt points at (an empty tile means a missing belt; a belt facing another
+  way means a bad join), what takes items off and what feeds it. Trace every belt you build, from
+  its start, before saying it works. Don't probe a belt by scooping items off it.
+- `fac_rotate` with `direction` (north/east/south/west) turns an entity until it faces that way
+  and reports before and after. For an inserter that is the side it picks up from.
 - `fac_capture_blueprint` + `fac_place_blueprint` copy a working setup elsewhere as ghosts.
 
 ## Working with the other controller

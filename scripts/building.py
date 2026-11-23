@@ -196,9 +196,39 @@ def extract(d: Driver, agent: str, entity: str, pos: dict, inventory: str, item:
     return {"extracted": item, "from": f"{entity}.{inventory}", "at": pos, "result": r, "state_before": st}
 
 
-def rotate(d: Driver, agent: str, entity: str, pos: dict, reverse: bool = False) -> dict:
+DIRWORD = {v: k for k, v in DIRS.items()}
+
+
+def _facing(d: Driver, entity: str, pos: dict) -> int | None:
+    v = d.lua(f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},"
+              f"position={{{pos['x']},{pos['y']}}},radius=0.5}}[1] rcon.print(e and e.direction or -1)")
+    return None if v is None or v == -1 else int(v)
+
+
+def rotate(d: Driver, agent: str, entity: str, pos: dict, reverse: bool = False, direction=None) -> dict:
+    """Turn an entity. With `direction` (north/east/south/west) it turns until it faces that way, so
+    nobody has to count quarter turns (session 11: a tile turned the wrong way twice). Without it, one
+    quarter turn like the R key (reverse: shift-R). Says which way it faced before and after."""
     B._near(d, agent, pos)
-    return A._ok(d.call(agent, "rotate_entity", entity, pos, bool(reverse)), f"rotate {entity}")
+    before = _facing(d, entity, pos)
+    if before is None:
+        raise A.ActionError(f"no {entity} at ({pos['x']},{pos['y']})")
+    want = _dir(direction)
+    if want is None:
+        A._ok(d.call(agent, "rotate_entity", entity, pos, bool(reverse)), f"rotate {entity}")
+        after = _facing(d, entity, pos)
+        return {"rotated": entity, "at": pos, "was": DIRWORD.get(before, before), "now": DIRWORD.get(after, after)}
+    now, turns = before, 0
+    while now != want and turns < 3:
+        # the shorter way round: a half turn is two steps either way
+        back = (now - want) % 16 == 4
+        A._ok(d.call(agent, "rotate_entity", entity, pos, back), f"rotate {entity}")
+        turns += 1
+        now = _facing(d, entity, pos)
+    out = {"rotated": entity, "at": pos, "was": DIRWORD.get(before, before), "now": DIRWORD.get(now, now), "turns": turns}
+    if now != want:
+        out["WARNING"] = f"wanted {DIRWORD.get(want, want)} but it faces {DIRWORD.get(now, now)} (this entity may not turn that way)"
+    return out
 
 
 def place_blueprint(d: Driver, agent: str, blueprint: str, pos: dict, direction=None) -> dict:
@@ -247,10 +277,12 @@ def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "
     return {"placed": len(placed), "poles": placed}
 
 
-def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-belt") -> dict:
+def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-belt", clear: bool = True) -> dict:
     """Lay a belt through axis-aligned waypoints (snapped to tile centres); each tile faces the
-    next, the last keeps the final direction. The whole route is checked first: blocked tiles are
-    reported and nothing is placed. Tiles that already hold a belt facing the right way are kept."""
+    next, the last keeps the final direction. The whole route is checked first. Trees, rocks and
+    items on the ground in the way are cleared first (clear=False: report them); anything else
+    blocking (buildings, ghosts, water) is reported by name and nothing is placed. Tiles that
+    already hold a belt are kept, turned to face the right way if needed."""
     import layouts as L
     if len(waypoints) < 2:
         raise A.ActionError("need at least two waypoints")
@@ -270,11 +302,35 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
     # (fast replace) keeps its old direction (session 9: corners and starts stayed wrong).
     turn = [it for it, h in zip(items, have) if h is not None and h >= 0 and h != it.direction]
     todo = [it for it, h in zip(items, have) if h is None or h < 0]
+    cleared = None
+    if todo:
+        # what blocks each tile: trees/rocks/items can be cleared; buildings, ghosts, water can't
+        # (session 11: trees don't show in entity reads, and three detours ran into tree patches)
+        import templates as TP
+        world = [{"name": entity, "x": it.pos["x"], "y": it.pos["y"], "w": 1, "h": 1, "direction": it.direction}
+                 for it in todo]
+        chk = d.lua(TP.CHECK_LUA.format(items=json.dumps(world))) or {}
+        hard = [b for b in chk.get("blocked") or [] if isinstance(b, dict)]
+        if chk.get("blocked"):
+            raise A.ActionError(
+                f"{len(chk['blocked'])} of {len(todo)} belt tiles are blocked by things that can't be cleared: "
+                + ", ".join(f"({b['x']},{b['y']}) {b['by']}" for b in hard[:8])
+                + ". Nothing placed. Route around them, or use underground belts (max 4 tiles between).")
+        obstacles = chk.get("clear") or []
+        if obstacles:
+            if not clear:
+                raise A.ActionError(f"{len(obstacles)} trees/rocks/items on the route, e.g. "
+                                    + ", ".join(f"{o['name']} ({o['x']},{o['y']})" for o in obstacles[:5])
+                                    + "; pass clear=true to clear them first")
+            if len(obstacles) > TP.MAX_CLEAR:
+                raise A.ActionError(f"{len(obstacles)} trees/rocks on the route (more than {TP.MAX_CLEAR}); route elsewhere")
+            cleared = TP._clear(d, agent, obstacles)
     bad = [i for i in L.dry_run(d, todo) if i > 0]
     if bad:
         blocked = [todo[i - 1].pos for i in bad[:8]]
-        raise A.ActionError(f"{len(bad)} of {len(todo)} belt tiles are blocked, e.g. {blocked}; route around them "
-                            f"(or use underground belts)")
+        raise A.ActionError(f"{len(bad)} of {len(todo)} belt tiles are still blocked, e.g. {blocked}"
+                            + (f" after clearing {cleared['cleared']} trees/rocks (failed: {cleared['failed'][:3]})" if cleared else "")
+                            + "; route around them (or use underground belts)")
     if todo:
         B._need(d, agent, {entity: len(todo)})
     for it in todo:          # in route order, so the body walks along the line
@@ -294,6 +350,8 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
     out = {"placed": len(todo), "turned": turned, "kept": len(items) - len(todo) - len(turn), "tiles": len(items),
            "start": pts[0], "end": pts[-1], "flow": "from start (first waypoint) to end (last waypoint)",
            "end_direction": items[-1].direction}
+    if cleared:
+        out["cleared_first"] = cleared
     if wrong:
         out["WRONG_DIRECTION"] = wrong[:6]
     return out

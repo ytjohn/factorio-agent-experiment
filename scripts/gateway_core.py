@@ -26,6 +26,7 @@ import connections as CN
 import memory as MEM
 import planner as PN
 import critical as CR
+import belt_trace as BT
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -1045,6 +1046,15 @@ def _chat(g, c, a):
     return {"said": t}
 
 
+@_t("trace_belt", "read", "Follow a belt line from any tile on it and say where it goes and why items stop: the "
+    "route as straight runs (with the items on each), the item front (the last tile items reach), what the last belt "
+    "points at (an empty tile, a belt facing another way, a machine) and what takes items off, plus what feeds it. "
+    "Follows corners, side-loads onto other belts, and underground pairs. Use it instead of scooping to find a gap.",
+    {"position": POS, "max_tiles": {"type": "integer", "description": "default 400"}}, ["position"])
+def _trace_belt(g, c, a):
+    return BT.trace(g.d, a["position"], int(a.get("max_tiles") or 400))
+
+
 @_t("right_now", "read", "(Plugin only.) The per-call right-now state for this controller.")
 def _right_now(g, c, a):
     return g.right_now(c)
@@ -1341,10 +1351,13 @@ def _extract(g, c, a):
     return lambda: BL.extract(g.d, a["body"], a["entity"], a["position"], a["inventory"], a["item"], a.get("count"))
 
 
-@_job("rotate", "Rotate an entity (like the R key; reverse for shift-R).",
-      {"entity": {"type": "string"}, "position": POS, "reverse": {"type": "boolean"}}, ["entity", "position"])
+@_job("rotate", "Turn an entity to face a direction: pass direction (north/east/south/west) and it turns until it "
+      "faces that way. (For an inserter that is the side it picks up from; for a belt, the way it flows.) Without "
+      "direction: one quarter turn like the R key (reverse: shift-R). The result says which way it faced before and after.",
+      {"entity": {"type": "string"}, "position": POS, "direction": DIR, "reverse": {"type": "boolean"}},
+      ["entity", "position"])
 def _rotate(g, c, a):
-    return lambda: BL.rotate(g.d, a["body"], a["entity"], a["position"], bool(a.get("reverse")))
+    return lambda: BL.rotate(g.d, a["body"], a["entity"], a["position"], bool(a.get("reverse")), a.get("direction"))
 
 
 @_job("place_blueprint", "Place a blueprint string as ghosts at a position; then build them with build_plan-style "
@@ -1536,11 +1549,16 @@ def _capture_bp(g, c, a):
 
 
 @_job("place_belt", "Lay a transport belt through axis-aligned waypoints (corners included); each tile faces "
-      "the next. Checks the whole route first and reports blocked tiles without placing anything.",
+      "the next, flowing from the first waypoint to the last. Checks the whole route first: trees, rocks and items on "
+      "the ground in the way are cleared (clear=false to only report them); buildings, ghosts or water in the way are "
+      "named and nothing is placed. Then fac_trace_belt to check items get through.",
       {"waypoints": {"type": "array", "items": POS, "minItems": 2},
-       "entity": {"type": "string", "description": "transport-belt (default)"}}, ["waypoints"])
+       "entity": {"type": "string", "description": "transport-belt (default)"},
+       "clear": {"type": "boolean", "description": "clear trees/rocks/items on the route first (default true)"}},
+      ["waypoints"])
 def _belt(g, c, a):
-    return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt")
+    return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
+                                 a.get("clear") is not False)
 
 
 @_job("scoop", "Walk next to a belt and take items off it (belts within 1.5 tiles), like the pickup key. Optional item "

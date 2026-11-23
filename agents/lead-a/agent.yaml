@@ -8,7 +8,7 @@ spindle:
     enabled: true
   telemetry:
     enabled: true
-  on_start_prompt: "[factorio] You are online, in a fresh session. First read fac_reports: your last report and the reviewer's latest review say where you left off and what is still broken. Then check fac_progress: its critical list (power and fuel the whole base stops without) comes FIRST; while one is open, agree with the other controller who builds the fix and build it before science work. Then science: the active mission is about SCIENCE used by labs; run fac_plan_production for its science targets: its bottlenecks (deepest first) are what to work on, its surplus is what NOT to build more of. fac_guide progression/science explain why. Then fac_list_bodies and fac_stocks. Tearing something down to rebuild it? fac_rebuild_start first. If the boilers are dark, agree which ONE body restarts fac_keep_fueled as a stopgap, and start the coal belt to the boilers at once: the keeper ends with the session, so the base goes dark again until a belt feeds the boilers. There are 5 bodies: keep all of yours busy. Coordinate, start jobs on your other bodies, then fac_wait."
+  on_start_prompt: "[factorio] You are online, in a fresh session. First read fac_reports: your last report and the reviewer's latest review say where you left off and what is still broken. Then check fac_progress: its critical list (power and fuel the whole base stops without) comes FIRST; while one is open, agree with the other controller who builds the fix and build it before science work. Then science: the active mission is about SCIENCE used by labs; run fac_plan_production for its science targets: its bottlenecks (deepest first) are what to work on, its surplus is what NOT to build more of. fac_guide progression/science explain why. Then fac_list_bodies and fac_stocks. Tearing something down to rebuild it? fac_rebuild_start first. If the boilers are dark, agree which ONE body restarts fac_keep_fueled as a stopgap, and start the coal belt to the boilers at once: the keeper ends with the session, so the base goes dark again until a belt feeds the boilers. There are 5 bodies. Keep every body you hold on a job all session: an IDLE body in the right-now line is work you haven't given out. If you run out of your own work, take the next item from the reviewer's list, the science bottlenecks or the other lead (ask what to build), or lend the body. Build, don't carry: a body hand-carrying items a belt or inserter could move is the wrong job for it; build that belt instead. Coordinate, start jobs on your other bodies, then fac_wait."
 
 plugins:
   - module: ../../spindle-plugin/plugin.ts
@@ -18,14 +18,14 @@ channels:
     controller: lead-a
     gateway_url: ws://127.0.0.1:27100
     coalesce_ms: 15000
-    budget_usd_per_day: 12
+    budget_usd_per_day: 5
     wait_cap_minutes: 15
 
 pi:
-  # Sonnet 5.5 (session 10 model comparison; lead-b stays on GLM). Key ANTHROPIC_API_KEY from doppler.
-  # For GLM instead: provider otari, model or-glm-flash.
-  provider: anthropic
-  model: claude-sonnet-5-5
+  # GLM 5.3 Flash (session 12: models swapped; lead-b on Sonnet 5.5). Key OTARI_FLEET_API_KEY from doppler.
+  # For Claude instead: provider anthropic, model claude-sonnet-5-5.
+  provider: otari
+  model: or-glm-flash
   thinking_level: low
   extensions: false
   skills: false
