@@ -31,6 +31,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 11 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 167 | $2.36 | 4 / 4 |
 | Session 12 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 289 | $9.59 | 3 / 3 |
 | Session 13 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 150 | $1.25 | 2 / 3 |
+| Session 14 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 224 | $1.81 | 3 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -449,6 +450,28 @@ Notes counts include good calls under judgement; read the session for which way 
 **Unclear:**
 
 - Sonnet's deference may follow from holding one body while the other lead held four; a balanced split is needed before judging.
+
+## Session 14
+
+2026-11-23 13:27 to 14:05. First with an even body split (2/2, 1 pool). Iron 45/min (up from 37), broken connections 41 -> 5, power holds; copper still 0/min (the 32 furnaces removed in session 12 not rebuilt), red packs used 0.2/min, green 0.6-1.4/min.
+
+**Setup:** lead-a otari/or-glm-flash, lead-b anthropic/claude-sonnet-5-5, reviewer anthropic/claude-sonnet-5-5; reset_leases at start; stricter fuel source check. The removal finding and the furnace_fuel rework landed during this session and took effect only after it.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 165 | $1.10 | 266k | 287 | 7 | refused 5 bad_args 2 | 26 |
+| lead-b | anthropic/claude-sonnet-5-5 | low | 56 | $0.52 | 63k | 60 | 1 | refused 1 | 8 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 3 | $0.19 | 38k | 4 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-a (GLM, 165 calls, $1.10): found a 1400-plate jam behind a collector chest whose outlet inserter was 180 degrees reversed (after first dismissing the connection check's warning as stale), fixed it: iron 1.2 -> 24.8 -> 45/min; picked up 41 orphaned inserters (no production removed); hand-carried 850+ plates to the assembler row.
+- lead-b (Sonnet, 56 calls, $0.52 with 2 bodies, twice session 13): hand-loaded 146 red packs into labs and kept copper flowing by hand (490 plates in the red asm chest); planned the copper feed and pack path but built neither; sent a body to hand-mine coal.
+- Neither lead acted on the planner's top bottleneck (copper-plate: 0 furnaces set to it).
+
+**Harness issues:**
+
+- right_now hit the gateway's 5 calls/s limit once in a burst (the line was skipped for that call). Fixed: right_now is exempt.
 
 ## Unlabelled transcripts
 

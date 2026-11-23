@@ -116,7 +116,8 @@ class Server:
 
     async def do_call(self, sess: Session, msg: dict) -> None:
         cid = msg.get("id")
-        if not sess.allow():
+        # right_now is the plugin's own cached read before each model call, not the model's: it doesn't count
+        if msg.get("tool") != "right_now" and not sess.allow():
             reply = {"type": "reply", "id": cid, "ok": False,
                      "error": {"code": "rate_limited", "message": f"over {RATE_PER_S}/s"}}
         else:
