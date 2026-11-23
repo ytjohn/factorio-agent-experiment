@@ -55,6 +55,14 @@ def seed(controller: str, world: str) -> str:
         if rows:
             head = "Notes from the human operator (trust these)" if other == "operator" else f"{other}'s world notes (latest)"
             out += ["", f"## {head}"] + [f"- {n['text']}" for n in rows[-OTHER_NOTES:]]
+    rbs = M.rebuilds(sd)
+    if rbs:
+        out += ["", "## Rebuilds in progress (declared with fac_rebuild_start)"]
+        for r in rbs:
+            who = "yours" if r["by"] == controller else r["by"] + "'s"
+            out.append(f"- {r['id']} ({who}, started {r['age_min']} min ago{', OVERDUE' if r['overdue'] else ''}): "
+                       f"{r['what']}. Expect: {r['expect']}." + (f" Needs: {r['needs']}." if r.get("needs") else ""))
+        out.append("Carry on with yours, or close it with fac_rebuild_done.")
     rep = _last(sd / "reports.jsonl", lambda r: r.get("from") == controller)
     if rep:
         r = rep[0]

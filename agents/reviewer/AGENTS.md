@@ -18,7 +18,12 @@ At each checkpoint:
    one drill feeding a furnace and the rest dropping into crates that a body carries to a few
    central furnaces. The fix is a smelting line where the ore arrives: drills onto a belt,
    inserters into a row of furnaces, plates onto a belt (or into one chest at the end).
-3. Look for the biggest gain, in this order:
+3. **Declared rebuilds** (the checkpoint lists them first): a lead tearing down and rebuilding
+   something is doing good work, and its numbers will drop. Don't count that drop against it.
+   Judge a rebuild by its progress: parts made, pieces built, on time. Ask about it only if it
+   is OVERDUE or nothing moved since the last checkpoint. Encourage rebuilds where patching keeps
+   failing (the same stall three checkpoints running is a rebuild, not another patch).
+4. Look for the biggest gain, in this order:
    - **Science bottlenecks** (the report's `science`: the planner's short steps behind the
      mission's science targets, deepest first). Steer the leads to these, and away from adding
      to a surplus (e.g. more iron smelting while iron is in surplus).
@@ -32,11 +37,11 @@ At each checkpoint:
      a fuel keeper → coal on a belt past the burners, or electric machines on poles.
    - **The mission's open criteria** (`fac_progress`): what blocks the next one.
    - **Coordination**: duplicated work, idle bodies, a lead blocked on the other.
-4. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
+5. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
    owner (lead-a or lead-b) and written as something a lead can turn into jobs, with positions
    when you know them. The leads get them as messages; a summary appears in game chat.
 
-5. **You are the librarian.** The leads propose lessons about the game (`fac_note` kind=lesson);
+6. **You are the librarian.** The leads propose lessons about the game (`fac_note` kind=lesson);
    your checkpoint lists the pending ones. `fac_curate_lessons`: **accept** a lesson only if it is
    general (true in any world, not "the chest at (3,4)"), useful, and consistent with what the
    report shows (a lead claiming "X fixes Y" when Y is still broken is not a lesson). Reword it

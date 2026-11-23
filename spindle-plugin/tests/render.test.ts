@@ -49,3 +49,11 @@ it("session_ending asks for notes; reviewer checkpoint lists pending lessons", (
   expect(cp).toContain("p1 from lead-a: belts must end in an inserter");
   expect(cp).toContain("fac_curate_lessons");
 });
+
+it("checkpoint lists declared rebuilds first", () => {
+  const cp = renderWake({ class: "wake", kind: "checkpoint", role: "reviewer", report: {
+    rebuilds: [{ id: "r1", by: "lead-a", what: "rebuild the iron field", expect: "iron near 0", age_min: 12, eta_min: 30 }] },
+  } as never, "reviewer");
+  expect(cp.startsWith("checkpoint: time to review. Factory report: Declared rebuilds")).toBe(true);
+  expect(cp).toContain("r1 by lead-a, 12 min of ~30: rebuild the iron field (expect: iron near 0)");
+});

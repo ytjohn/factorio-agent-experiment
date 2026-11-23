@@ -548,6 +548,7 @@ class Gateway:
                               "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
+                "rebuilds": MEM.rebuilds(self.dir),
                 "connections": self._connections_summary(),
                 "science": self._science_plan(active),
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
@@ -576,9 +577,17 @@ class Gateway:
 
     def _connections_summary(self) -> dict:
         try:
-            r = CN.check(self.d, limit=8, min_sev="broken")
-            return {"counts": r["counts"], "broken": [p["what"] for p in r["problems"]],
-                    "note": "fac_check_connections for the full list (warnings: hand-fed machines, unloaded outputs)"}
+            r = CN.check(self.d, limit=40, min_sev="broken")
+            areas = [(rb["id"], rb["by"], rb.get("area")) for rb in MEM.rebuilds(self.dir) if rb.get("area")]
+            broken, expected = [], []
+            for p in r["problems"]:
+                hit = next((f"{i} ({by})" for i, by, ar in areas if MEM.in_area(ar, p["x"], p["y"])), None)
+                (expected if hit else broken).append(p["what"] + (f" [inside rebuild {hit}]" if hit else ""))
+            out = {"counts": r["counts"], "broken": broken[:8],
+                   "note": "fac_check_connections for the full list (warnings: hand-fed machines, unloaded outputs)"}
+            if expected:
+                out["expected_inside_rebuilds"] = expected[:6]
+            return out
         except Exception as exc:
             return {"error": str(exc)[:120]}
 
@@ -1205,6 +1214,43 @@ def _rotate(g, c, a):
       {"blueprint": {"type": "string"}, "position": POS, "direction": DIR}, ["blueprint", "position"])
 def _place_bp(g, c, a):
     return lambda: BL.place_blueprint(g.d, a["body"], a["blueprint"], a["position"], a.get("direction"))
+
+
+@_t("rebuild_start", "instant", "Declare that you are tearing something down to rebuild it (or building a clean "
+    "replacement nearby), BEFORE you start. Production will drop while you work; declared, that reads as planned work, "
+    "not a failure. Say what, why, what will drop, what you must make first, the area, and a rough ETA. The reviewer and "
+    "the other lead are told; checkpoint reports show it with its age.",
+    {"what": {"type": "string", "description": "e.g. 'Rebuild the iron drill field as electric drills onto one belt'"},
+     "why": {"type": "string"}, "expect": {"type": "string", "description": "What drops, e.g. 'iron plates near 0 for ~30 min'"},
+     "needs": {"type": "string", "description": "What must be made first, e.g. '100 belts, 10 assemblers, 20 inserters'"},
+     "area": {"type": "array", "items": POS, "minItems": 2, "maxItems": 2}, "eta_minutes": {"type": "number"}},
+    ["what", "why", "expect"])
+def _rebuild_start(g, c, a):
+    try:
+        r = MEM.rebuild_start(g.dir, c, a["what"], a["why"], a["expect"], a.get("needs") or "", a.get("area"),
+                              a.get("eta_minutes"))
+    except MEM.MemoryError_ as exc:
+        raise ToolError("bad_args", str(exc))
+    eta = f" (about {r['eta_min']:g} min)" if r.get("eta_min") else ""
+    text = (f"Rebuild {r['id']} started by {c}{eta}: {r['what']}. Why: {r['why']}. Expect: {r['expect']}."
+            + (f" Needs first: {r['needs']}." if r["needs"] else ""))
+    others = sorted((g.controllers() - {c, "operator"}))
+    if others:
+        for o in others:
+            g.message(c, o, text)
+    return {**r, "told": others, "next": "fac_rebuild_done{id, result} when it runs again (or abandoned=true)"}
+
+
+@_t("rebuild_done", "instant", "Close a rebuild you declared: it runs again (say how well), or abandoned=true.",
+    {"id": {"type": "string"}, "result": {"type": "string"}, "abandoned": {"type": "boolean"}}, ["id", "result"])
+def _rebuild_done(g, c, a):
+    try:
+        r = MEM.rebuild_done(g.dir, c, a["id"], a["result"], bool(a.get("abandoned")))
+    except MEM.MemoryError_ as exc:
+        raise ToolError("bad_args", str(exc))
+    for o in sorted(g.controllers() - {c, "operator"}):
+        g.message(c, o, f"Rebuild {r['id']} {r['state']} after {r['minutes']} min: {r['result']}")
+    return r
 
 
 @_t("note", "instant", "Write something down for your next session (sessions start fresh; notes don't). "

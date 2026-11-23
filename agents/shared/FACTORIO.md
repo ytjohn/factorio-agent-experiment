@@ -149,6 +149,18 @@ wrong. Don't design production blocks yourself:
 - Fuel duty starts once there are 3+ burner drills or a boiler; before that the keeper-to-be
   does bootstrap work like everyone else.
 
+## Rebuilding is fine: declare it first
+
+Sometimes the right fix is to tear a broken setup down and rebuild it, or build a clean one
+nearby and retire the old. Production drops while you do. That is good work, not a failure, as
+long as you say so first: `fac_rebuild_start{what, why, expect, needs, area, eta_minutes}`, e.g.
+what "rebuild the iron drill field: electric drills onto one belt into a smelter row", expect
+"iron plates near 0 for ~30 min", needs "100 belts, 12 electric drills, 30 inserters". The
+reviewer and the other lead are told, checkpoints show it with its age, and broken connections
+inside its area are listed as expected. Make the parts first (the planner and `needs` tell you
+what), then tear down, then build. `fac_rebuild_done{id, result}` when it runs again. Don't tear
+down something that works.
+
 ## Memory: your session starts fresh
 
 Each session starts with no memory of the last one. What carries over:

@@ -57,7 +57,14 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       return `${r.by} asks for ${r.count} bod${r.count === 1 ? "y" : "ies"}: ${r.reason}. Offer with fac_lease_offer if you can spare them.${late}`;
     }
     case "checkpoint": {
-      const rep = clip(j(ev.report), 3500);
+      const rb = ((ev.report as { rebuilds?: { id: string; by: string; what: string; expect: string; age_min: number;
+        eta_min?: number; overdue?: boolean }[] } | undefined)?.rebuilds) ?? [];
+      const rebuilds = rb.length
+        ? "Declared rebuilds (planned drops, not failures): " + rb.map((r) =>
+          `${r.id} by ${r.by}, ${r.age_min} min${r.eta_min ? ` of ~${r.eta_min}` : ""}${r.overdue ? " OVERDUE" : ""}: ` +
+          `${clip(r.what, 160)} (expect: ${clip(r.expect, 120)})`).join(" | ") + "\n"
+        : "";
+      const rep = rebuilds + clip(j(ev.report), 3500);
       if (ev.role === "reviewer") {
         const pend = (ev.pending_lessons as { id: string; by: string; text: string }[] | undefined) ?? [];
         const lessons = pend.length

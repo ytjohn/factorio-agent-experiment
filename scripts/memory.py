@@ -181,3 +181,59 @@ def curate(curator: str, accept: list | None = None, reject: list | None = None,
         for e in log:
             f.write(json.dumps({"t": round(time.time()), **e}) + "\n")
     return {**done, "lessons": len(by_id), "still_pending": len(pend)}
+
+
+# ------------------------------------------------------------------ declared rebuilds
+# A lead tearing something down to rebuild it says so first, so a drop in the numbers reads as
+# planned work, not a failure (the user, 2026-11-22). state/<world>/rebuilds.json.
+
+def _rebuilds_file(state_dir: Path) -> Path:
+    return state_dir / "rebuilds.json"
+
+
+def rebuilds(state_dir: Path, active_only: bool = True) -> list:
+    p = _rebuilds_file(state_dir)
+    rows = json.loads(p.read_text()) if p.exists() else []
+    now = time.time()
+    out = []
+    for r in rows:
+        if active_only and r["state"] != "active":
+            continue
+        age = (now - r["started"]) / 60
+        out.append({**r, "age_min": round(age), "overdue": bool(r.get("eta_min")) and age > r["eta_min"] * 1.5})
+    return out
+
+
+def rebuild_start(state_dir: Path, by: str, what: str, why: str, expect: str, needs: str = "",
+                  area: list | None = None, eta_min: float | None = None) -> dict:
+    p = _rebuilds_file(state_dir)
+    rows = json.loads(p.read_text()) if p.exists() else []
+    rid = f"r{len(rows) + 1}"
+    row = {"id": rid, "by": by, "what": _clean(what), "why": _clean(why), "expect": _clean(expect),
+           "needs": str(needs or "")[:MAX_TEXT], "area": area, "eta_min": eta_min, "started": round(time.time()),
+           "state": "active"}
+    rows.append(row)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(rows, indent=1))
+    return row
+
+
+def rebuild_done(state_dir: Path, by: str, rid: str, result: str, abandoned: bool = False) -> dict:
+    p = _rebuilds_file(state_dir)
+    rows = json.loads(p.read_text()) if p.exists() else []
+    for r in rows:
+        if r["id"] == rid and r["state"] == "active":
+            if r["by"] != by and by != "operator":
+                raise MemoryError_(f"{rid} is {r['by']}'s rebuild")
+            r.update({"state": "abandoned" if abandoned else "done", "result": _clean(result),
+                      "ended": round(time.time()), "minutes": round((time.time() - r["started"]) / 60)})
+            p.write_text(json.dumps(rows, indent=1))
+            return r
+    raise MemoryError_(f"no active rebuild {rid}")
+
+
+def in_area(area: list | None, x: float, y: float) -> bool:
+    if not area:
+        return False
+    (a, b) = area
+    return min(a["x"], b["x"]) <= x <= max(a["x"], b["x"]) and min(a["y"], b["y"]) <= y <= max(a["y"], b["y"])
