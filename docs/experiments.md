@@ -698,8 +698,8 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   repeats: now deduplicated), 7 lessons proposed, 6 accepted by the reviewer, 1 rejected as a
   duplicate and merged. The operator retired L4 (a wrong claim that the drill check gives false
   positives). Problems: the connection check crashed once undergrounds existed (2.x has
-  underground_belt_neighbour, not neighbours), so build jobs said "check failed" for part of the
-  session; and the session_ending text said "finish or cancel your jobs", so lead-a cancelled the
+  underground_belt_neighbour, not neighbours): build-job checks ran (86 results), but the last
+  checkpoint's connection summary failed once undergrounds were built; and the session_ending text said "finish or cancel your jobs", so lead-a cancelled the
   fuel keeper and the base starved at the end (0 electric drills, 0 assemblers in the end
   snapshot). Both fixed.
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
