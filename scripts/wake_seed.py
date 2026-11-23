@@ -18,8 +18,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from driver import ROOT  # noqa: E402
 import memory as M  # noqa: E402
 
-OWN_NOTES = 40
-OTHER_NOTES = 15
+OWN_NOTES = 12      # the seed is in every call's context: ~500 chars a note (session 16: 27k-char seed)
+OTHER_NOTES = 6
+OPERATOR_NOTES = 10
 
 
 def _last(p: Path, pred, n=1) -> list:
@@ -51,10 +52,12 @@ def seed(controller: str, world: str) -> str:
     mine = notes.pop(controller, [])
     out.append("## Your world notes")
     out += [f"- {n['id']}: {n['text']}" for n in mine[-OWN_NOTES:]] or ["- (none yet: write some this session)"]
+    if len(mine) > OWN_NOTES:
+        out.append(f"- ({len(mine) - OWN_NOTES} older notes not shown: fac_notes lists them; fac_forget_note the stale ones)")
     for other, rows in sorted(notes.items()):
         if rows:
             head = "Notes from the human operator (trust these)" if other == "operator" else f"{other}'s world notes (latest)"
-            out += ["", f"## {head}"] + [f"- {n['text']}" for n in rows[-OTHER_NOTES:]]
+            out += ["", f"## {head}"] + [f"- {n['text']}" for n in rows[-(OPERATOR_NOTES if other == "operator" else OTHER_NOTES):]]
     rbs = M.rebuilds(sd)
     if rbs:
         out += ["", "## Rebuilds in progress (declared with fac_rebuild_start)"]

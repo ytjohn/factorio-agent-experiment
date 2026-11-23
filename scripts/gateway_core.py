@@ -38,7 +38,7 @@ CRITICAL_S = 120         # critical checks re-measured this often; a change wake
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
 VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
-BUILD_JOBS = {"place_underground", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
+BUILD_JOBS = {"place_underground", "set_inserter_filter", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
               "pickup", "set_recipe"}   # after these, the job result says whether the area's connections work
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
@@ -371,11 +371,17 @@ class Gateway:
                     self.set_lease(body, None, f"{holder} disconnected for over {LEASE_TTL_S}s")
 
     # ------------------------------------------------------------------ calls
-    def tool_list(self) -> list[dict]:
+    ROLE_TOOLS = {"curate_lessons": "reviewer", "session_ending": "operator", "reset_leases": "operator"}
+
+    def tool_list(self, controller: str | None = None) -> list[dict]:
         out = []
         for t in self.tools.values():
             if t.name in ("web_chat", "right_now"):   # called by name (viewer, plugin); not model tools
                 continue
+            role = self.ROLE_TOOLS.get(t.name)       # every tool's schema is in every call's context:
+            if controller and role and not (controller == role or (role == "reviewer" and controller in self.reviewers)
+                                            or controller == "operator"):
+                continue                             # don't show a lead tools only another role may use
             props = dict(t.properties)
             req = list(t.required)
             if t.body:
@@ -839,7 +845,7 @@ def _any_body(g: Gateway, controller: str) -> str:
 
 @_t("tools", "read", "This tool list with schemas.")
 def _tools(g, c, a):
-    return {"tools": g.tool_list()}
+    return {"tools": g.tool_list(c)}
 
 
 @_t("list_bodies", "read", "Every body: label, holder, position, busy job, inventory (inventory only for your bodies).")
@@ -1664,6 +1670,15 @@ def _capture_bp(g, c, a):
 def _belt(g, c, a):
     return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
                                  a.get("clear") is not False)
+
+
+@_job("set_inserter_filter", "Set which items an inserter moves, like a player in its window: items (up to 5) with "
+      "mode whitelist (only these) or blacklist (never these); items=[] clears the filter. The body walks within reach. "
+      "Use it where an inserter takes from a mixed belt or chest, so it can't grab something it can't drop and jam.",
+      {"position": POS, "items": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
+       "mode": {"type": "string", "description": "whitelist (default) or blacklist"}}, ["position", "items"])
+def _inserter_filter(g, c, a):
+    return lambda: BL.set_inserter_filter(g.d, a["body"], a["position"], a["items"], a.get("mode") or "whitelist")
 
 
 @_job("place_underground", "An underground belt pair that carries a belt under whatever is between entrance and exit "

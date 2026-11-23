@@ -92,7 +92,7 @@ class Server:
         sess = Session(self, ws, ctrl, int(hello.get("coalesce_ms") or 3000))
         self.sessions[ctrl] = sess
         welcome = await asyncio.to_thread(self.core.connect, ctrl, sess.listener)
-        await ws.send(json.dumps({"type": "welcome", **welcome, "controller": ctrl, "tools": self.core.tool_list()},
+        await ws.send(json.dumps({"type": "welcome", **welcome, "controller": ctrl, "tools": self.core.tool_list(ctrl)},
                                  default=str))
         sender = asyncio.create_task(sess.sender())
         try:

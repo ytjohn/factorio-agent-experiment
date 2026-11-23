@@ -241,6 +241,32 @@ def rotate(d: Driver, agent: str, entity: str, pos: dict, reverse: bool = False,
     return out
 
 
+def set_inserter_filter(d: Driver, agent: str, pos: dict, items: list, mode: str = "whitelist") -> dict:
+    """Set an inserter's item filter, as a player does in its window: the body walks within reach, then
+    the filter is set (whitelist: moves only these items; blacklist: never these). items=[] clears it.
+    Session 16: an unfiltered inserter unloading a mixed belt grabbed a stray plate and jammed, three times."""
+    if mode not in ("whitelist", "blacklist"):
+        raise A.ActionError("mode must be whitelist or blacklist")
+    items = [str(i) for i in (items or [])][:5]
+    B._near(d, agent, pos)
+    q = {"x": pos["x"], "y": pos["y"], "items": items, "mode": mode, "agent": agent}
+    r = d.lua("local q=helpers.json_to_table([==[" + json.dumps(q) + "]==]) local s=game.surfaces[1] "
+              "local e=s.find_entities_filtered{position={q.x,q.y}, type='inserter', radius=0.5}[1] "
+              "if not e then rcon.print(helpers.table_to_json({error='no inserter there'})) return end "
+              "for _,n in pairs(q.items) do if not prototypes.item[n] then "
+              "rcon.print(helpers.table_to_json({error='unknown item '..n})) return end end "
+              "if e.filter_slot_count==0 then rcon.print(helpers.table_to_json({error=e.name..' takes no filters'})) return end "
+              "for i=1,e.filter_slot_count do e.set_filter(i, nil) end "
+              "for i,n in ipairs(q.items) do e.set_filter(i, n) end "
+              "e.use_filters = #q.items>0 e.inserter_filter_mode = q.mode "
+              "local f={} for i=1,e.filter_slot_count do local x=e.get_filter(i) if x then f[#f+1]=x.name or x end end "
+              "rcon.print(helpers.table_to_json({inserter=e.name, at=e.position, filters=f, mode=e.inserter_filter_mode, "
+              "use_filters=e.use_filters}))") or {}
+    if r.get("error"):
+        raise A.ActionError(r["error"])
+    return r
+
+
 UG_REACH = {"underground-belt": 5, "fast-underground-belt": 7, "express-underground-belt": 9}
 OPPOSITE = {0: 8, 4: 12, 8: 0, 12: 4}
 

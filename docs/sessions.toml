@@ -314,3 +314,18 @@ judgement = [
 harness_issues = [
   "The planner called copper the top bottleneck ('making 0/min') while ~10k copper plates sat in chests: it judged supply by production only. 5.8k of it was stranded in chests nothing unloads. Fixed after: supply judged by what consumers use, stranded stock and backed-up machines listed separately.",
 ]
+
+[[session]]
+name = "Session 16"
+from = "2026-11-23T14:56"
+to = "2026-11-23T15:35"
+summary = "Two GLM leads again, both productive. 2 labs added (4 total), a green-pack belt from the row to the labs, red packs made at 6/min; but the labs stood on missing green packs (logistics-2 needs red+green) because green was capped ~1/min by a hand-fed gear supply. 193 carrying jobs. Lead context ~275k."
+harness = "lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5; first session with the stranded/backed-up planner output."
+judgement = [
+  "lead-b (203 calls, $1.44): built the green-pack belt to the labs end to end (underground pair under the plate bus), cleaned a contaminated chest load on the way, pre-built feeds for the new labs.",
+  "lead-a (192 calls, $1.36): added 2 labs; spent much of the session trying to unload the packed gear/circuit line into a buffer chest, then hand-looped gears to the pack maker.",
+]
+harness_issues = [
+  "No way to set an inserter filter: an unfiltered inserter unloading the mixed gear/circuit line grabbed stray plates and jammed three times. Fixed after: fac_set_inserter_filter (body walks within reach, sets whitelist/blacklist).",
+  "Context: pi sent every past thinking block back to GLM (preserve_thinking): ~68% of a lead's context was old reasoning. Fixed after: only the current turn's thinking is sent; spindle compaction at 80k with lead-specific instructions; wake seed 27k -> 14k chars; role-only tools hidden from leads.",
+]

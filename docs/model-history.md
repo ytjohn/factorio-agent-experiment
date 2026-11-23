@@ -33,6 +33,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 13 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 150 | $1.25 | 2 / 3 |
 | Session 14 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 224 | $1.81 | 3 / 1 |
 | Session 15 | or-glm-flash | claude-sonnet-5-5 | 309 | $2.23 | 3 / 1 |
+| Session 16 | or-glm-flash | claude-sonnet-5-5 | 398 | $3.01 | 2 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -496,6 +497,28 @@ Notes counts include good calls under judgement; read the session for which way 
 
 - The planner called copper the top bottleneck ('making 0/min') while ~10k copper plates sat in chests: it judged supply by production only. 5.8k of it was stranded in chests nothing unloads. Fixed after: supply judged by what consumers use, stranded stock and backed-up machines listed separately.
 
+## Session 16
+
+2026-11-23 14:56 to 15:35. Two GLM leads again, both productive. 2 labs added (4 total), a green-pack belt from the row to the labs, red packs made at 6/min; but the labs stood on missing green packs (logistics-2 needs red+green) because green was capped ~1/min by a hand-fed gear supply. 193 carrying jobs. Lead context ~275k.
+
+**Setup:** lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5; first session with the stranded/backed-up planner output.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 192 | $1.36 | 277k | 320 | 3 | bad_args 2 refused 1 | 28 |
+| lead-b | otari/or-glm-flash | low | 203 | $1.44 | 274k | 245 | 13 | refused 12 bad_args 1 | 16 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 3 | $0.20 | 38k | 4 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-b (203 calls, $1.44): built the green-pack belt to the labs end to end (underground pair under the plate bus), cleaned a contaminated chest load on the way, pre-built feeds for the new labs.
+- lead-a (192 calls, $1.36): added 2 labs; spent much of the session trying to unload the packed gear/circuit line into a buffer chest, then hand-looped gears to the pack maker.
+
+**Harness issues:**
+
+- No way to set an inserter filter: an unfiltered inserter unloading the mixed gear/circuit line grabbed stray plates and jammed three times. Fixed after: fac_set_inserter_filter (body walks within reach, sets whitelist/blacklist).
+- Context: pi sent every past thinking block back to GLM (preserve_thinking): ~68% of a lead's context was old reasoning. Fixed after: only the current turn's thinking is sent; spindle compaction at 80k with lead-specific instructions; wake seed 27k -> 14k chars; role-only tools hidden from leads.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -505,3 +528,4 @@ Tests and smoke runs outside any session window.
 | 2026-11-23 04:49 | factorio-agents | anthropic/claude-sonnet-5-5 | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents--/2026-11-23T09-49-11-525Z_01a207cf-3be5-7416-a874-03aaae81b4ef.jsonl` |
 | 2026-11-23 11:02 | lead-b | otari/or-glm-flash | 8 | $0.03 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-23T16-02-42-939Z_01a20925-347b-7dbe-882b-519ddc299b3a.jsonl` |
 | 2026-11-23 11:02 | lead-a | anthropic/claude-sonnet-5-5 | 8 | $0.14 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-23T16-02-43-071Z_01a20925-34ff-78c9-b19e-983c89e261e2.jsonl` |
+| 2026-11-23 15:43 | lead-a | otari/or-glm-flash | 20 | $0.05 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-23T20-43-48-156Z_01a20a26-8c3c-7766-8044-e2593804f98e.jsonl` |

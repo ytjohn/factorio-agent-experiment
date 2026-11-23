@@ -21,6 +21,7 @@ import { GatewayCallError, type GatewayEvent } from "../channel/channel";
 import { deliver, hasDestination, isMainSession, origin, requestStopAfterTurn, sendUserMessageFrom, setQueuedHandler } from "../spindle-api";
 import { renderBatch, renderRightNow, type RightNow } from "./render";
 import { moveCacheMarker } from "./cache";
+import { dropOldThinking } from "./thinking";
 
 type ToolResult = { content: { type: "text"; text: string }[]; details: Record<string, unknown> };
 
@@ -130,7 +131,10 @@ export default function factorioExtension(pi: ExtensionAPI): void {
   const sessionEnd = Number(process.env.FAC_SESSION_END || 0) || undefined;
   const sessionMin = Number(process.env.FAC_SESSION_MIN || 0) || undefined;
   let rnCache: { t: number; v: RightNow } | null = null;
-  pi.on("context", async (ev) => {
+  pi.on("context", async (ev, ctx) => {
+    // GLM: send only the current turn's thinking (extension/thinking.ts); Anthropic keeps its own
+    const api = (ctx as { model?: { api?: string } } | undefined)?.model?.api;
+    const base = api === "anthropic-messages" ? ev.messages : dropOldThinking(ev.messages as never[]);
     try {
       if (!rnCache || Date.now() - rnCache.t > 8_000) {
         rnCache = { t: Date.now(), v: (await ch.call("right_now", {}, 4_000)) as RightNow };
@@ -138,10 +142,10 @@ export default function factorioExtension(pi: ExtensionAPI): void {
       const line = renderRightNow(rnCache.v, new Date(), sessionEnd, sessionMin);
       dbg(`right_now ${line.length} chars: ${line.slice(0, 300)}`);
       const msg = { role: "custom", customType: "factorio-right-now", content: line, display: false, timestamp: Date.now() };
-      return { messages: [...ev.messages, msg as never] };
+      return { messages: [...base, msg as never] };
     } catch (e) {
       dbg(`right_now failed: ${(e as Error)?.message ?? e}`);
-      return undefined;          // never block a model call on it
+      return base === ev.messages ? undefined : { messages: base };   // never block a model call on it
     }
   });
 

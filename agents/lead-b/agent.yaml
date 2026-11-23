@@ -8,6 +8,13 @@ spindle:
     enabled: true
   telemetry:
     enabled: true
+  # Compaction (spindle's runner, pi's summariser). pi's own auto-compaction triggers near the model's
+  # stated window (GLM: 1.31M), i.e. never; context_limit is the practical size. Old thinking is not
+  # sent at all (spindle-plugin/extension/thinking.ts), so 80k is mostly actions and results.
+  compact:
+    enabled: true
+    context_limit: 80000
+    instructions: "You are a Factorio lead. Keep: which bodies you hold and what each is doing; what you agreed with the other lead (who builds what); what you built this session and where (positions); what is broken or half-built and where; your current plan and the reviewer's open items for you. Drop: raw tool results and entity lists, job confirmations, plans you have finished or dropped, and your old reasoning."
   on_start_prompt: "[factorio] You are online, in a fresh session. First read fac_reports: your last report and the reviewer's latest review say where you left off and what is still broken. Then check fac_progress: its critical list (power and fuel the whole base stops without) comes FIRST; while one is open, agree with the other controller who builds the fix and build it before science work. Then science: the active mission is about SCIENCE used by labs; run fac_plan_production for its science targets: its bottlenecks (deepest first) are what to work on, its surplus is what NOT to build more of. fac_guide progression/science explain why. Then fac_list_bodies and fac_stocks. Tearing something down to rebuild it? fac_rebuild_start first. If the boilers are dark, agree which ONE body restarts fac_keep_fueled as a stopgap, and start the coal belt to the boilers at once: the keeper ends with the session, so the base goes dark again until a belt feeds the boilers. There are 5 bodies. Keep every body you hold on a job all session: an IDLE body in the right-now line is work you haven't given out. If you run out of your own work, take the next item from the reviewer's list, the science bottlenecks or the other lead (ask what to build), or lend the body. Build, don't carry: a body hand-carrying items a belt or inserter could move is the wrong job for it; build that belt instead. Coordinate, start jobs on your other bodies, then fac_wait."
 
 plugins:
