@@ -1,0 +1,41 @@
+# From the user's starter blueprints (starter-blueprints.txt, "basic smelter row").
+name = "smelter-row"
+title = "Smelter row: 48 stone furnaces between two feed belts, plates out the middle"
+size = [56, 11]
+description = """
+Two rows of 24 stone furnaces each side of a middle output belt. Ore and coal arrive at the east
+end on two separate belts; splitters and undergrounds put ore on one lane and coal on the other
+of both feed belts (top and bottom). Electric inserters load the furnaces from the feed belts and
+unload plates onto the middle belt, which leaves to the west.
+One ore per row: iron OR copper (don't mix them). Needs power: 96 electric inserters.
+Full speed is ~48 stone furnaces = ~150 plates/min; it works fine part-full too."""
+string = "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"
+
+[[ports]]
+name = "ore-in"
+x = 56.5
+y = 5.5
+flow = "west"
+carries = ["iron-ore or copper-ore"]
+note = "a belt arriving here flowing west, carrying ore (both lanes fine)"
+
+[[ports]]
+name = "coal-in"
+x = 56.5
+y = 6.5
+flow = "west"
+carries = ["coal"]
+note = "a belt arriving here flowing west, carrying coal"
+
+[[ports]]
+name = "plates-out"
+x = -0.5
+y = 5.5
+flow = "west"
+carries = ["iron-plate or copper-plate"]
+note = "the middle belt leaves here flowing west; end it in an inserter into a chest, or run it on"
+
+[power]
+x = 47.5
+y = 1.5
+note = "the easternmost pole of the top row; a pole within 7 tiles of it powers the row"

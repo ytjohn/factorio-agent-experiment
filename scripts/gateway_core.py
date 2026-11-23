@@ -21,6 +21,7 @@ import behaviors as B
 import building as BL
 import plans as PL
 import progress as PG
+import templates as TP
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -1152,6 +1153,33 @@ def _rotate(g, c, a):
       {"blueprint": {"type": "string"}, "position": POS, "direction": DIR}, ["blueprint", "position"])
 def _place_bp(g, c, a):
     return lambda: BL.place_blueprint(g.d, a["body"], a["blueprint"], a["position"], a.get("direction"))
+
+
+@_t("templates", "read", "Tested layouts you can build instead of designing one (smelter rows, science "
+    "assemblers…): size, what goes in and out where (ports), power point, bill of materials.")
+def _templates(g, c, a):
+    return TP.templates()
+
+
+@_job("place_template", "Lay out a template (fac_templates) as ghosts with its top-left corner at `at`, after "
+      "checking the whole area is free (nothing is placed if not). Returns a plan id for fac_build_plan, and the "
+      "ports and power point in world coordinates.",
+      {"name": {"type": "string"}, "at": POS}, ["name", "at"])
+def _place_template(g, c, a):
+    return lambda: TP.place_template(g.d, a["body"], a["name"], a["at"])
+
+
+@_t("ghosts", "read", "Unbuilt ghosts in the world (a human or a template laid them out), grouped by area, with "
+    "the bill of materials each group needs and its plan id if one exists.")
+def _ghosts(g, c, a):
+    return TP.ghost_groups(g.d)
+
+
+@_t("adopt_ghosts", "instant", "Record the ghosts in an area (from fac_ghosts) as a plan, keeping their recipes and "
+    "settings; fac_build_plan then builds it from a body's inventory.",
+    {"area": {"type": "array", "items": POS, "minItems": 2, "maxItems": 2}, "name": {"type": "string"}}, ["area"])
+def _adopt_ghosts(g, c, a):
+    return TP.adopt_ghosts(g.d, a["area"], str(a.get("name") or "ghosts"))
 
 
 @_job("capture_blueprint", "Capture an area (two corners) as a blueprint string to reuse elsewhere.",

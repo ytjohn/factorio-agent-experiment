@@ -1,0 +1,40 @@
+# From the user's starter blueprints (starter-blueprints.txt, "Basic row of assemblers").
+name = "science-assemblers"
+title = "Red and green science: 6 assemblers between three belts"
+size = [10, 13]          # tiles, width x height; positions below are from the top-left corner
+description = """
+Top row: 3 assemblers making red science (automation-science-pack), fed from the top belt.
+Bottom row: 3 assemblers making green science (logistic-science-pack), fed from the bottom belt.
+Both rows drop their packs onto the middle belt, which carries them out to the west.
+Inserters are electric: bring power to one of the poles inside (connect within 7 tiles).
+Recipes come preset."""
+string = "0eNq1mNuOmzAQhl8l8jVU+AjkVaJoRYibWgVDbdLtKuLdaxJ1N41AmTHKVSCyv/GM//EMvpBDc9a9M3Yg2ws5al870w+ms2RLDpU39cZ175vu+6byXrcH7TxJiKk768l2dyHenGzVTFNt1eow5zasMfaUtlX9w1idUjKGKfao/5AtHZOZSYOrrO87N6QH3Qx3w9m4T4i2gxmMvhm8vny82fO0lsBLFhgJ6Ttvbo5cSECllMtvMiEf02MeHoOVo3G6vo0R08Ie4CwOrspHOGUzdB5J55ClCwxcIOMiP+HGeu2G8N8TbHgcZ0AKDcrmQXmcu8CdKrDLVMUjt5jBlmisgGBpFhkMkLAoKuM4Uln0K+VmD5InNtjVRrBg+iviPHRtNY1OfW20rXXaV/VP8m/I269z1QTzYajtXBuOpLkl8TiHgdqiYo3HSv3vcdOdjB9MvcZfGekvTD4KQ2dY+eRxdOheFZF4WGhKDJ1ia1kWRweGhtFIPCg0DFWJM2xovjLch6RoUt2E4S5kUd81+pmJhdLGIvI6e+1JxmRcFKESUCvCeK2Yc9B8TRhfcDyyYo2XS2IpI3cGlD0ck/qsRGYPp6A25p67EAXO0KSFdpDzOI+hnbvALhTWEHKJ5oI6Qq4iwwGTF6bosgIrL1jzfc9dkleJJi3IS2RxHgPlJSh2oTB5CYbmguQleGQ4YF+ymE9ZliPlJSS6vtzbeEWZFirOYai68jUev6CiiiLSX5h8MKWVKexNSBZHB+6VpJH4mdDsE/Ie3qdbtF3oeGUS+jW5T3bTTxK6GrkPI8yg2+ni7/NOMCG/tfNXhFSslIKJslRU5Hwc/wLBGX1Y"
+
+[[ports]]
+name = "red-ingredients-in"
+x = -0.5
+y = 0.5
+flow = "east"
+carries = ["copper-plate", "iron-gear-wheel"]
+note = "a belt arriving here flowing east feeds the top belt; copper plates on one lane, gears on the other"
+
+[[ports]]
+name = "green-ingredients-in"
+x = -0.5
+y = 12.5
+flow = "east"
+carries = ["inserter", "transport-belt"]
+note = "a belt arriving here flowing east feeds the bottom belt; inserters on one lane, transport belts on the other"
+
+[[ports]]
+name = "science-out"
+x = -0.5
+y = 6.5
+flow = "west"
+carries = ["automation-science-pack", "logistic-science-pack"]
+note = "the middle belt leaves here flowing west; run it to the labs (an inserter from the belt into each lab)"
+
+[power]
+x = 5.5
+y = 1.5
+note = "a pole inside the block; a pole within 7 tiles of it powers the whole block"

@@ -63,6 +63,24 @@ Once `logistics` is researched you have underground belts and splitters too. For
 Prefer building one of these over adding a second body to upkeep. When you've automated
 something, tell the other controller what no longer needs a body.
 
+## Build layouts from templates and ghosts, don't design them
+
+Wiring machines tile by tile (which way an inserter faces, where a belt ends) is where builds go
+wrong. Don't design production blocks yourself:
+
+- **Ghosts already laid out**: a human may lay out whole blocks as ghosts. `fac_ghosts` lists
+  unbuilt ghost groups with their bill of materials; `fac_adopt_ghosts{area}` turns a group into a
+  plan; `fac_build_plan` fills its ghosts from a body's inventory (recipes and settings come
+  with the ghosts); `fac_plan_status` shows what is still missing. Building these is good work:
+  make the items they need (craft, or better, assemblers), then build.
+- **Templates**: `fac_templates` lists tested layouts (smelter row, science assemblers…) with
+  their **ports** (where a belt must arrive or leaves, and in which direction) and power point.
+  `fac_place_template{name, at}` lays one out as ghosts after checking the area is free, and
+  returns the plan id and the ports in world coordinates. Then `fac_build_plan`, then belts to
+  the ports (`fac_place_belt` ending on the port tile, flowing the port's direction) and a pole
+  near the power point.
+- Don't rebuild something that is working. Check the machines' status first.
+
 ## Building anything
 
 - `fac_entities` finds machines, power (steam engine, boiler, poles) and labs near a point.
