@@ -12,6 +12,8 @@ CONTROLLERS="${CONTROLLERS:-lead-a lead-b reviewer}"
 mkdir -p "$LOGDIR"
 cd "$ROOT"
 stamp="$(date +%Y%m%dT%H%M%S)"
+# the session clock in each lead's right-now block (spindle-plugin render.ts renderRightNow)
+export FAC_SESSION_MIN="$MIN" FAC_SESSION_END="$(( $(date +%s) + MIN * 60 ))"
 pids=()
 for n in $CONTROLLERS; do
   timeout "$((MIN * 60))" "$ROOT/scripts/run_controller.sh" "$n" >"$LOGDIR/$stamp-$n.log" 2>&1 &

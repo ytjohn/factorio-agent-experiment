@@ -100,6 +100,21 @@ export function renderWake(ev: GatewayEvent, me: string): string {
     case "chat":
       return `${ev.player} (a human in the game) says${ev.mentioned ? " to you" : " in game chat"}: ${clip(String(ev.text), 1000)} ` +
         `(reply with fac_chat, briefly, if a reply fits)${late}`;
+    case "idle": {
+      const pos = ev.position as { x: number; y: number } | null | undefined;
+      const at = pos ? ` at (${Math.round(pos.x)},${Math.round(pos.y)})` : "";
+      return ev.pool
+        ? `${ev.body} is unassigned and has been idle ${ev.minutes} min${at}. fac_lease_take it if you have work for it.${late}`
+        : `your ${ev.body} has been idle ${ev.minutes} min${at}. Give it a job (or lend it with fac_lease_offer).${late}`;
+    }
+    case "critical": {
+      const opened = (ev.opened as { id: string; measured?: string; fix?: string }[] | undefined) ?? [];
+      const closed = (ev.closed as string[] | undefined) ?? [];
+      const parts: string[] = [];
+      if (opened.length) parts.push("CRITICAL now open: " + opened.map((c) => `${c.id} (${c.measured ?? ""}). Fix: ${clip(c.fix ?? "", 240)}`).join(" | "));
+      if (closed.length) parts.push(`critical now passing: ${closed.join(", ")}`);
+      return parts.join(". ") + late;
+    }
     case "gateway_restart":
       return `${ev.note}${late}`;
     case "session_ending":
@@ -158,4 +173,53 @@ export function renderBatch(events: GatewayEvent[], me: string, heldAmbient: str
     text += `\n[background: ${bg.join("; ")}]`;
   }
   return { text, steer: wake.some((e) => e.steer === true) };
+}
+
+/** What fac right_now returns (scripts/gateway_core.py Gateway.right_now). */
+export interface RightNow {
+  bodies: ({ body: string; job: string; min: number } | { body: string; idle_min: number })[];
+  pool: string[];
+  power?: { boilers: number; boilers_no_fuel: number } | null;
+  players?: { name: string; x?: number; y?: number }[];
+  critical_open?: { id: string; measured?: string }[];
+  science_per_min?: Record<string, number>;
+  my_plan?: { next: string; min_ago: number } | null;
+  others?: Record<string, { next: string; min_ago: number }>;
+  my_rebuilds?: string[];
+}
+
+/**
+ * The right-now block: one bracketed line at the end of every model call, never saved to the
+ * session (the gothmud pattern, but per call and not persisted: a lead makes ~150 calls a session,
+ * and saved snapshots would only grow the context; events already record what happened).
+ * Bracketed and impersonal so the model doesn't answer it.
+ */
+export function renderRightNow(r: RightNow, now: Date, sessionEnd?: number, sessionMin?: number): string {
+  const p: string[] = [];
+  const hhmm = now.toTimeString().slice(0, 5);
+  if (sessionEnd && sessionMin) {
+    const left = Math.max(0, Math.round((sessionEnd - now.getTime() / 1000) / 60));
+    p.push(`${hhmm}, session minute ${Math.max(0, sessionMin - left)} of ${sessionMin} (${left} left).`);
+  } else {
+    p.push(`${hhmm}.`);
+  }
+  if (r.power && r.power.boilers) {
+    p.push(r.power.boilers_no_fuel
+      ? `Power: ${r.power.boilers_no_fuel === r.power.boilers ? "OUT" : "failing"}, ${r.power.boilers_no_fuel}/${r.power.boilers} boilers without fuel.`
+      : "Power: on.");
+  }
+  if (r.critical_open?.length) {
+    p.push("Critical open: " + r.critical_open.map((c) => `${c.id} (${clip(c.measured ?? "", 90)})`).join("; ") + ".");
+  }
+  const mine = r.bodies.map((b) => ("job" in b ? `${b.body} ${b.job} ${b.min}m` : `${b.body} IDLE ${b.idle_min}m`));
+  p.push(mine.length ? `Your bodies: ${mine.join(", ")}.` : "You hold no bodies.");
+  if (r.pool.length) p.push(`Unassigned: ${r.pool.join(", ")} (fac_lease_take).`);
+  if (r.my_plan?.next) p.push(`Your plan (report ${r.my_plan.min_ago}m ago): "${clip(r.my_plan.next, 140)}".`);
+  for (const [c, v] of Object.entries(r.others ?? {})) if (v.next) p.push(`${c} is on: "${clip(v.next, 110)}".`);
+  if (r.my_rebuilds?.length) p.push(`Your rebuilds: ${r.my_rebuilds.join("; ")}.`);
+  const sci = Object.entries(r.science_per_min ?? {}).map(([k, v]) => `${k} ${v}`);
+  p.push(sci.length ? `Science/min: ${sci.join(", ")}.` : "Science/min: none.");
+  const ppl = (r.players ?? []).map((x) => (x.x !== undefined && x.x !== null ? `${x.name} near (${x.x},${x.y})` : x.name));
+  if (ppl.length) p.push(`In the game: ${ppl.join(", ")}.`);
+  return `[right now: ${p.join(" ")}]`;
 }

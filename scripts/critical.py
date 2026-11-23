@@ -109,6 +109,14 @@ CHECKS = [
 ]
 
 
+SOURCE_WORDS = {"belt": "by belt", "chest_auto": "from an auto-filled chest", "drill": "by a coal drill",
+                "belt_no_fuel": "on a belt with no coal", "chest_hand": "from a hand-filled chest", "hand": "by hand"}
+
+
+def _sources(by: dict | None) -> str:
+    return ", ".join(f"{n} {SOURCE_WORDS.get(k, k)}" for k, n in sorted((by or {}).items(), key=lambda kv: -kv[1]))
+
+
 def _state(missions: list) -> dict:
     return {m["id"]: m["state"] for m in missions}
 
@@ -128,8 +136,7 @@ def check(d: Driver, missions: list) -> list:
             b = f.get("boilers") or {}
             if not b.get("total"):
                 continue
-            row.update(ok=b["automated"] == b["total"], measured=f"{b['automated']}/{b['total']} boilers fed automatically "
-                       f"({b.get('by_source')}); {f.get('boilers_no_fuel', 0)} out of fuel now",
+            row.update(ok=b["automated"] == b["total"], measured=f"{b['automated']}/{b['total']} boilers fed automatically ({_sources(b.get('by_source'))})",
                        examples=b.get("manual_examples"))
         elif c["id"] == "power_capacity":
             row.update(ok=not f.get("low_power"), measured=f"{f.get('low_power', 0)} machines on low power")
@@ -138,7 +145,7 @@ def check(d: Driver, missions: list) -> list:
             if not fu.get("total"):
                 continue
             row.update(ok=fu["automated"] >= 0.9 * fu["total"],
-                       measured=f"{fu['automated']}/{fu['total']} burner furnaces fuelled automatically ({fu.get('by_source')})",
+                       measured=f"{fu['automated']}/{fu['total']} burner furnaces fuelled automatically ({_sources(fu.get('by_source'))})",
                        examples=fu.get("manual_examples"))
         if not row.get("ok"):
             row["fix"] = c["fix"]

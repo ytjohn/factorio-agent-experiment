@@ -57,3 +57,51 @@ it("checkpoint lists declared rebuilds first", () => {
   expect(cp.startsWith("checkpoint: time to review. Factory report: Declared rebuilds")).toBe(true);
   expect(cp).toContain("r1 by lead-a, 12 min of ~30: rebuild the iron field (expect: iron near 0)");
 });
+
+import { renderRightNow } from "../extension/render";
+
+describe("renderRightNow", () => {
+  const base = {
+    bodies: [{ body: "agent_1", job: "place_belt", min: 2 }, { body: "agent_7", idle_min: 6 }],
+    pool: ["agent_8"],
+    power: { boilers: 3, boilers_no_fuel: 3 },
+    players: [{ name: "someone", x: 40, y: -60 }],
+    critical_open: [{ id: "power_fuel", measured: "0/3 boilers fed automatically" }],
+    science_per_min: { automation: 2.5 },
+    my_plan: { next: "coal belt to the boilers", min_ago: 9 },
+    others: { "lead-b": { next: "copper terminus", min_ago: 3 } },
+  };
+  it("renders one bracketed line with the clock, bodies, power and plans", () => {
+    const now = new Date("2026-11-23T10:12:00");
+    const end = now.getTime() / 1000 + 16 * 60;
+    const out = renderRightNow(base, now, end, 30);
+    expect(out.startsWith("[right now: 10:12, session minute 14 of 30 (16 left).")).toBe(true);
+    expect(out).toContain("Power: OUT, 3/3 boilers without fuel.");
+    expect(out).toContain("Critical open: power_fuel");
+    expect(out).toContain("agent_7 IDLE 6m");
+    expect(out).toContain("Unassigned: agent_8");
+    expect(out).toContain('lead-b is on: "copper terminus"');
+    expect(out).toContain("someone near (40,-60)");
+    expect(out.endsWith("]")).toBe(true);
+    expect(out.includes("\n")).toBe(false);
+  });
+  it("works without a session clock or power and with no bodies", () => {
+    const out = renderRightNow({ bodies: [], pool: [] }, new Date("2026-11-23T10:12:00"));
+    expect(out).toBe("[right now: 10:12. You hold no bodies. Science/min: none.]");
+  });
+});
+
+describe("idle and critical wakes", () => {
+  const ev = (x: Record<string, unknown>) => ({ type: "event", class: "wake", tick: 1, t: 1, ...x }) as never;
+  it("names an idle body of yours, or an unassigned one", () => {
+    expect(renderWake(ev({ kind: "idle", body: "agent_7", minutes: 3, position: { x: 3.2, y: 5 }, pool: false }), "lead-a"))
+      .toBe("your agent_7 has been idle 3 min at (3,5). Give it a job (or lend it with fac_lease_offer).");
+    expect(renderWake(ev({ kind: "idle", body: "agent_8", minutes: 4, position: null, pool: true }), "lead-a"))
+      .toContain("agent_8 is unassigned");
+  });
+  it("says which critical items opened and closed", () => {
+    const out = renderWake(ev({ kind: "critical", opened: [{ id: "power_fuel", measured: "0/3", fix: "belt it" }], closed: ["furnace_fuel"] }), "lead-a");
+    expect(out).toContain("CRITICAL now open: power_fuel (0/3). Fix: belt it");
+    expect(out).toContain("critical now passing: furnace_fuel");
+  });
+});

@@ -32,6 +32,8 @@ from driver import ROOT, Driver, JobCancelled
 LEASE_TTL_S = 600
 POLL_S = 20
 SUMMARY_S = 300
+IDLE_WAKE_S = 180        # a held body idle this long wakes its lead (once per idle stretch); pool bodies wake all leads
+CRITICAL_S = 120         # critical checks re-measured this often; a change wakes every controller
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
 VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
@@ -113,6 +115,11 @@ class Gateway:
         self.jobs: dict[str, Job] = {}
         self.running: dict[str, Job] = {}          # body -> job
         self.messages: deque = deque(maxlen=50)
+        self.idle_since: dict[str, float] = {}     # body -> when it last became idle (job end, lease change, start)
+        self.idle_told: set = set()                # bodies whose current idle stretch was already announced
+        self.critical_cache: dict = {}             # last critical check: {"t", "open": [...], "ok": [...]}
+        self._last_critical = 0.0
+        self._cache: dict = {}                     # small read caches for right_now: key -> (t, value)
         self.offers: dict[str, dict] = {}
         self.world_cfg = self._load_json("world.json.meta", {})
         self.leases: dict[str, str | None] = self._load_json("leases.json", {})
@@ -285,6 +292,9 @@ class Gateway:
         prev = self.leases.get(body)
         self.leases[body] = holder
         self._save_json("leases.json", self.leases)
+        if body not in self.running:
+            self.idle_since[body] = time.time()
+        self.idle_told.discard(body)
         try:
             if holder:
                 self.d.call(body, "set_meta", {"owner": holder}, log=False)
@@ -308,7 +318,7 @@ class Gateway:
     def tool_list(self) -> list[dict]:
         out = []
         for t in self.tools.values():
-            if t.name == "web_chat":                # the viewer calls it by name; controllers don't see it
+            if t.name in ("web_chat", "right_now"):   # called by name (viewer, plugin); not model tools
                 continue
             props = dict(t.properties)
             req = list(t.required)
@@ -373,6 +383,8 @@ class Gateway:
             work = t.fn(self, controller, args)           # validate args before the thread starts
             self.jobs[job.id] = job
             self.running[body] = job
+            self.idle_since.pop(body, None)
+            self.idle_told.discard(body)
         note = args.get("note")
         if note:
             try:
@@ -401,6 +413,8 @@ class Gateway:
                 job.state = "interrupted"
             with self.lock:
                 self.running.pop(body, None)
+                self.idle_since[body] = time.time()
+                self.idle_told.discard(body)
             self._append_log("jobs.jsonl", job.view())
             view = job.view()
             self.emit(job.controller, "wake", "job", job=view)
@@ -508,8 +522,91 @@ class Gateway:
         if time.time() - self._last_summary >= SUMMARY_S:
             self._last_summary = time.time()
             self.emit("all", "ambient", "production", rates_per_min=self.rates())
+        if time.time() - self._last_critical >= CRITICAL_S:
+            self.refresh_critical(missions)
+        self.check_idle()
         if time.time() - self._last_checkpoint >= CHECKPOINT_S:
             self.checkpoint()
+
+    # ------------------------------------------------------------------ idle bodies and critical state
+    def check_idle(self) -> None:
+        """Wake a lead whose body has stood idle IDLE_WAKE_S (an idle body makes no event of its own:
+        session 10, lead-a waited 11 minutes holding no work). Pool bodies idle that long wake every lead."""
+        now = time.time()
+        # only connected leads: a queued idle wake would arrive next session with the wrong age
+        leads = set(self.listeners) - self.reviewers - {"operator"} - VIEWERS
+        for body, holder in list(self.leases.items()):
+            if body in self.running or body in self.idle_told:
+                continue
+            since = self.idle_since.setdefault(body, now)
+            if now - since < IDLE_WAKE_S or not (holder in leads or (holder is None and leads)):
+                continue
+            self.idle_told.add(body)
+            pos = None
+            try:
+                pos = A.position(self.d, body)
+            except Exception:
+                pass
+            mins = round((now - since) / 60)
+            if holder in leads:
+                self.emit(holder, "wake", "idle", body=body, minutes=mins, position=pos, pool=False)
+            elif holder is None and leads:
+                self.emit(sorted(leads), "wake", "idle", body=body, minutes=mins, position=pos, pool=True)
+
+    def refresh_critical(self, missions: list | None = None) -> dict:
+        self._last_critical = time.time()
+        cur = self._critical(missions if missions is not None else PG.evaluate(self.d))
+        if "error" in cur:
+            return cur
+        before = {r["id"] for r in (self.critical_cache.get("open") or [])} if self.critical_cache else None
+        self.critical_cache = {**cur, "t": time.time()}
+        now_open = {r["id"] for r in cur["open"]}
+        if before is not None and now_open != before:
+            opened, closed = sorted(now_open - before), sorted(before - now_open)
+            self.emit(sorted(self.controllers() - {"operator"}), "wake", "critical",
+                      opened=[r for r in cur["open"] if r["id"] in opened], closed=closed, steer=True)
+        return cur
+
+    def _cached(self, key: str, ttl: float, fn):
+        hit = self._cache.get(key)
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+        val = fn()
+        self._cache[key] = (time.time(), val)
+        return val
+
+    def right_now(self, controller: str) -> dict:
+        """The state a lead needs on every model call, cheap enough to ask for each one (see the plugin's
+        right-now block): its bodies and what each is doing, idle pool bodies, power, open critical items,
+        its own plan and the other leads', science now, humans in the game."""
+        now = time.time()
+        bodies = []
+        for b in self.my_bodies(controller):
+            j = self.running.get(b)
+            bodies.append({"body": b, "job": j.tool, "min": round((now - j.started) / 60)} if j else
+                          {"body": b, "idle_min": round((now - self.idle_since.get(b, now)) / 60)})
+        pool = [b for b, h in self.leases.items() if h is None]
+        world = self._cached("rn_world", 15, lambda: self.d.lua(RIGHT_NOW_LUA) or {})
+        rates = self._cached("rn_rates", 30, self.rates)
+        plans: dict = {}
+        p = self.dir / "reports.jsonl"
+        if p.exists():
+            for line in p.read_text().splitlines()[-40:]:
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if now - r.get("t", 0) > 3600:      # an earlier session's plan: the wake seed carries that
+                    continue
+                plans[r.get("from")] = {"next": r.get("next_improvement", "")[:200],
+                                        "min_ago": round((now - r.get("t", now)) / 60)}
+        crit = self.critical_cache or {}
+        return {"bodies": bodies, "pool": pool, "power": world.get("power"), "players": world.get("players") or [],
+                "critical_open": [{"id": r["id"], "measured": r.get("measured", "")} for r in crit.get("open") or []],
+                "science_per_min": {k.replace("-science-pack", ""): v for k, v in rates.items() if "science-pack" in k},
+                "my_plan": plans.get(controller),
+                "others": {c: v for c, v in plans.items() if c != controller and c not in self.reviewers and c != "operator"},
+                "my_rebuilds": [r["id"] + ": " + r["what"][:80] for r in MEM.rebuilds(self.dir) if r["by"] == controller]}
 
     # ------------------------------------------------------------------ checkpoints and review
     def factory_report(self, window_s: float = CHECKPOINT_S) -> dict:
@@ -555,7 +652,10 @@ class Gateway:
         flows["items_carried_by_bodies"] = dict(sorted(carried.items(), key=lambda kv: -kv[1]))
         ms = PG.evaluate(self.d)
         active = [m for m in ms if m["state"] == "active"]
-        return {"critical": self._critical(ms),
+        crit = self._critical(ms)
+        if "error" not in crit:
+            self.critical_cache, self._last_critical = {**crit, "t": time.time()}, time.time()
+        return {"critical": crit,
                 "window_min": round(window_s / 60), "rates_per_min": self.rates(),
                 "missions": [{"id": m["id"], "state": m["state"], "claimed_by": self.claims.get(m["id"]),
                               "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
@@ -773,6 +873,15 @@ rcon.print(helpers.table_to_json({drills_by_resource=drills, furnaces_fed_by=fur
 """
 
 
+RIGHT_NOW_LUA = """
+local s=game.surfaces[1] local b=s.find_entities_filtered{force='player', type='boiler'}
+local nf=0 for _,e in pairs(b) do if e.status==defines.entity_status.no_fuel then nf=nf+1 end end
+local pl={} for _,p in pairs(game.connected_players) do
+  pl[#pl+1]={name=p.name, x=p.character and math.floor(p.position.x) or nil, y=p.character and math.floor(p.position.y) or nil} end
+rcon.print(helpers.table_to_json({power={boilers=#b, boilers_no_fuel=nf}, players=pl}))
+"""
+
+
 STALLS_LUA = """
 local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
 local want={no_fuel=1, no_ingredients=1, no_minable_resources=1, waiting_for_space_in_destination=1, full_output=1,
@@ -934,6 +1043,11 @@ def _chat(g, c, a):
     g.d.lua(f"game.print('[{c}] ' .. [==[{t}]==], {{color={{r=1,g=0.85,b=0.4}}}}) rcon.print('1')")
     g._append_log("messages.jsonl", {"from": c, "to": "game-chat", "text": t, "t": round(time.time(), 3)})
     return {"said": t}
+
+
+@_t("right_now", "read", "(Plugin only.) The per-call right-now state for this controller.")
+def _right_now(g, c, a):
+    return g.right_now(c)
 
 
 @_t("web_chat", "instant", "(Web viewer only.) A human's chat line from the web viewer: printed in game chat and "

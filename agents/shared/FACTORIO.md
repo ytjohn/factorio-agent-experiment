@@ -22,6 +22,11 @@ their own stop conditions) and get woken when they finish.
 - Talk to the other controller with `fac_message` (it wakes them and shows in game chat).
   Claim missions with `fac_claim_mission` so you don't both work the same thing.
 - `fac_progress` shows the mission ladder (docs/missions.toml) evaluated in the live game.
+- The last thing you see before each reply is a `[right now: …]` line: the clock and time left in
+  the session, power, open critical items, each of your bodies (job and minutes, or IDLE), the
+  unassigned bodies, your plan and the other lead's, science per minute, and humans in the game.
+  It is current as of this call; no reply to it is needed. An IDLE body or an unassigned one is
+  work waiting to be given. A body idle 3 minutes also wakes you.
 
 ## Critical first: power and fuel
 

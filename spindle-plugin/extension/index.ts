@@ -19,7 +19,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getFactorioChannel } from "../channel/binding";
 import { GatewayCallError, type GatewayEvent } from "../channel/channel";
 import { deliver, hasDestination, isMainSession, origin, requestStopAfterTurn, sendUserMessageFrom, setQueuedHandler } from "../spindle-api";
-import { renderBatch } from "./render";
+import { renderBatch, renderRightNow, type RightNow } from "./render";
 
 type ToolResult = { content: { type: "text"; text: string }[]; details: Record<string, unknown> };
 
@@ -117,6 +117,29 @@ export default function factorioExtension(pi: ExtensionAPI): void {
       }
     }
   });
+  // ── right now ─────────────────────────────────────────────────────
+  // One bracketed line appended to every model call and never saved: the lead's bodies (busy/idle),
+  // unassigned bodies, power, open critical items, its plan and the other lead's, science, humans in
+  // the game, the session clock. Last in the request, so the cached prefix (system prompt + history)
+  // is untouched. The gateway read is cached here for a few seconds: a burst of tool calls asks once.
+  const sessionEnd = Number(process.env.FAC_SESSION_END || 0) || undefined;
+  const sessionMin = Number(process.env.FAC_SESSION_MIN || 0) || undefined;
+  let rnCache: { t: number; v: RightNow } | null = null;
+  pi.on("context", async (ev) => {
+    try {
+      if (!rnCache || Date.now() - rnCache.t > 8_000) {
+        rnCache = { t: Date.now(), v: (await ch.call("right_now", {}, 4_000)) as RightNow };
+      }
+      const line = renderRightNow(rnCache.v, new Date(), sessionEnd, sessionMin);
+      dbg(`right_now ${line.length} chars: ${line.slice(0, 300)}`);
+      const msg = { role: "custom", customType: "factorio-right-now", content: line, display: false, timestamp: Date.now() };
+      return { messages: [...ev.messages, msg as never] };
+    } catch (e) {
+      dbg(`right_now failed: ${(e as Error)?.message ?? e}`);
+      return undefined;          // never block a model call on it
+    }
+  });
+
   for (const evName of ["agent_start", "agent_end", "input"]) {
     pi.on(evName as never, (() => dbg(`pi ${evName}`)) as never);
   }
