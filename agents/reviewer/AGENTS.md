@@ -19,6 +19,9 @@ At each checkpoint:
    central furnaces. The fix is a smelting line where the ore arrives: drills onto a belt,
    inserters into a row of furnaces, plates onto a belt (or into one chest at the end).
 3. Look for the biggest gain, in this order:
+   - **Broken connections** (the report's `connections`: belts nothing takes items off,
+     inserters dropping on the ground, machines without power). These are cheap fixes that
+     unblock whole lines; name the position.
    - **Stalls next to the fix** (furnaces without ore beside a chest of ore, drills out of fuel).
    - **Manual work that a refactor removes.** The rule of the game: anything a body carries or tops
      up is the next thing to automate. Typical refactors: burner drills dropping into chests →

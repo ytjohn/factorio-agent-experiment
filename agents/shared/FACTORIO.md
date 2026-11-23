@@ -88,6 +88,12 @@ wrong. Don't design production blocks yourself:
   direction. Next time, `fac_place_template` builds an exact copy: a design that works once
   becomes one call. Say in your checkpoint report when you saved one.
 - Don't rebuild something that is working. Check the machines' status first.
+- **Read `connections` in every build job's result.** After place, place_many, place_belt,
+  build_plan, rotate and similar jobs, the gateway checks the area and says `ok` or what can't
+  work as built: an inserter dropping on the ground or picking from nothing, a drill dropping
+  on the ground, a belt line nothing takes items off (it backs up every drill feeding it), a
+  machine nothing loads or unloads, an electric machine without a pole. Fix "broken" ones
+  before moving on. `fac_check_connections` checks the whole base or one spot any time.
 
 ## Building anything
 

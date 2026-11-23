@@ -22,6 +22,7 @@ import building as BL
 import plans as PL
 import progress as PG
 import templates as TP
+import connections as CN
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -31,6 +32,8 @@ SUMMARY_S = 300
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
 VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
+BUILD_JOBS = {"place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
+              "pickup", "set_recipe"}   # after these, the job result says whether the area's connections work
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
                 "keep_fueled": "refuelling", "smelt": "hand-smelting", "load_labs": "carrying", "scoop": "carrying"}
@@ -366,7 +369,10 @@ class Gateway:
         def run():
             try:
                 res = work()
-                job.state, job.result = "done", _shrink(res if isinstance(res, dict) else {"result": res})
+                res = res if isinstance(res, dict) else {"result": res}
+                if job.tool in BUILD_JOBS:
+                    res = {**res, "connections": self._connections_after(job)}
+                job.state, job.result = "done", _shrink(res)
             except JobCancelled:
                 job.state, job.result = "interrupted", {"reason": "cancelled"}
             except Exception as exc:
@@ -392,6 +398,22 @@ class Gateway:
         job.thread = th
         th.start()
         return {"job_id": job.id, "body": body, "tool": t.name, "state": "running"}
+
+    def _connections_after(self, job: "Job"):
+        """Connection check around what a build job touched: 'ok', or what can't work as built."""
+        try:
+            items = None
+            if job.tool == "build_plan":
+                items = (PL._load().get(job.args.get("plan_id")) or {}).get("items")
+            pos = None
+            try:
+                pos = A.position(self.d, job.body)
+            except Exception:
+                pass
+            area = CN.job_area(job.args, pos, items)
+            return CN.brief(self.d, area) if area else None
+        except Exception as exc:
+            return f"check failed: {str(exc)[:120]}"
 
     def cancel_job(self, controller: str, job_id: str, end_duty: bool = False, reason: str = "") -> dict:
         job = self.jobs.get(job_id)
@@ -524,11 +546,20 @@ class Gateway:
                               "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
+                "connections": self._connections_summary(),
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
                 "bodies": {b: h for b, h in self.leases.items()},
                 "note": "manual_work and flows.items_carried_by_bodies are what bodies did by hand in the window; "
                         "flows shows how resources move (drill->furnace/chest/belt, furnaces fed by drill/inserter/hand). "
                         "Anything carried is a refactoring target."}
+
+    def _connections_summary(self) -> dict:
+        try:
+            r = CN.check(self.d, limit=8, min_sev="broken")
+            return {"counts": r["counts"], "broken": [p["what"] for p in r["problems"]],
+                    "note": "fac_check_connections for the full list (warnings: hand-fed machines, unloaded outputs)"}
+        except Exception as exc:
+            return {"error": str(exc)[:120]}
 
     def checkpoint(self) -> dict:
         self._last_checkpoint = time.time()
@@ -1153,6 +1184,15 @@ def _rotate(g, c, a):
       {"blueprint": {"type": "string"}, "position": POS, "direction": DIR}, ["blueprint", "position"])
 def _place_bp(g, c, a):
     return lambda: BL.place_blueprint(g.d, a["body"], a["blueprint"], a["position"], a.get("direction"))
+
+
+@_t("check_connections", "read", "Find builds that can't work as built: inserters dropping on the ground or picking "
+    "from nothing, drills dropping on the ground, belt lines nothing takes items off (they back up every drill on them), "
+    "machines nothing loads or unloads, electric machines without a pole. Whole base, or near a point.",
+    {"near": POS, "radius": {"type": "number"},
+     "min_severity": {"type": "string", "enum": ["broken", "warn", "info"], "description": "default warn"}})
+def _check_connections(g, c, a):
+    return CN.check(g.d, a.get("near"), a.get("radius"), limit=30, min_sev=a.get("min_severity") or "warn")
 
 
 @_t("templates", "read", "Tested layouts you can build instead of designing one (smelter rows, science "
