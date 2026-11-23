@@ -142,7 +142,7 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
         r = recipes.get(item) if item not in RAW else None
         if item in RAW or not r:
             row = {"item": item, "per_min": round(rate, 1), "raw": True}
-            if item in ore_time and drill:
+            if item in ore_time and drill and item != "crude-oil":     # crude comes from pumpjacks
                 per_drill = drill[1]["speed"] / ore_time[item] * 60
                 row.update({"drill": drill[0], "drills": round(rate / per_drill, 1)})
             raw[item] = row

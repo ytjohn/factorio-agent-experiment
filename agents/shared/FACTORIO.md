@@ -77,6 +77,11 @@ wasted work). Your checkpoint report includes the same for the active mission's 
 Ratios follow from it, e.g. copper cable makes 2 per craft, so one cable assembler feeds more
 than one circuit assembler at the same speed; check the numbers rather than guessing.
 
+**The playbook** (`fac_guide{topic}`): `progression` (what to do next and why), `science`
+(chains and ratios: e.g. cable : circuit assemblers = 3 : 2), `smelting`, `power`
+(1 pump : 20 boilers : 40 engines), `belts-inserters` (the mechanics behind most mistakes),
+`main-bus`. Read the relevant one before building something new.
+
 ## Build layouts from templates and ghosts, don't design them
 
 Wiring machines tile by tile (which way an inserter faces, where a belt ends) is where builds go

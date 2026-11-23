@@ -561,13 +561,10 @@ class Gateway:
         targets = {}
         for m in active:
             for c in m["criteria"]:
-                item = (c.get("spec") or {}).get("rate") if isinstance(c.get("spec"), dict) else None
-                item = item or (c["what"].split(" >=")[0] if " >= " in c["what"] and "science-pack" in c["what"] else None)
+                spec = c.get("spec") or {}
+                item = spec.get("rate") or spec.get("consumed")
                 if item and "science-pack" in item:
-                    try:
-                        targets[item] = max(targets.get(item, 0), float(c["what"].split(">=")[1].split("/")[0]))
-                    except (IndexError, ValueError):
-                        pass
+                    targets[item] = max(targets.get(item, 0), float(spec.get("per_min") or 0))
         if not targets:
             return None
         try:
@@ -1263,6 +1260,20 @@ def _session_ending(g, c, a):
     targets = sorted(g.controllers() - {"operator"})
     g.emit(targets, "wake", "session_ending", minutes=a["minutes"], steer=True)
     return {"told": targets}
+
+
+GUIDE_DIR = ROOT / "agents" / "shared" / "guide"
+
+
+@_t("guide", "read", "The playbook: how the game progresses and the mechanics behind common mistakes. Topics: "
+    "progression, science (chains and ratios), smelting, power, belts-inserters, main-bus. No topic lists them.",
+    {"topic": {"type": "string"}})
+def _guide(g, c, a):
+    topics = sorted(p.stem for p in GUIDE_DIR.glob("*.md"))
+    t = str(a.get("topic") or "").strip().lower()
+    if t not in topics:
+        return {"topics": topics, "note": "fac_guide{topic} for one" + (f" ('{t}' is not a topic)" if t else "")}
+    return {"topic": t, "text": (GUIDE_DIR / f"{t}.md").read_text()}
 
 
 @_t("plan_production", "read", "What it takes to make items at a rate, from the game's own recipes: every step down to "

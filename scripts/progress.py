@@ -26,6 +26,14 @@ for i,c in pairs(helpers.json_to_table([==[%s]==])) do
   local v
   if c.tech then local t=f.technologies[c.tech] v=t and t.researched or false
   elseif c.rate then v=st.get_flow_count{name=c.rate,category='input',precision_index=p}
+  elseif c.consumed then v=st.get_flow_count{name=c.consumed,category='output',precision_index=p}
+  elseif c.research_path then
+    local seen, stack, done = {}, {c.research_path}, 0
+    while #stack>0 do local n=table.remove(stack)
+      if not seen[n] then seen[n]=true local t=f.technologies[n]
+        if t then if t.researched then done=done+1 end
+          for pn,_ in pairs(t.prerequisites) do stack[#stack+1]=pn end end end end
+    v=done
   elseif c.produced then v=st.get_input_count(c.produced)
   elseif c.rockets then v=f.rockets_launched
   elseif c.built then
@@ -44,6 +52,10 @@ def describe(c: dict) -> str:
         return f"research {c['tech']}"
     if "rate" in c:
         return f"{c['rate']} >= {c['per_min']}/min"
+    if "consumed" in c:
+        return f"{c['consumed']} used by labs >= {c['per_min']}/min"
+    if "research_path" in c:
+        return f"{c['count']} techs on the path to {c['research_path']} researched"
     if "produced" in c:
         return f"{c['produced']} produced >= {c['count']}"
     if "rockets" in c:
@@ -70,7 +82,8 @@ def evaluate(d: Driver) -> list[dict]:
         for c in m["criteria"]:
             v = values[i] if i < len(values) else None
             i += 1
-            crit.append({"what": describe(c), "value": round(v, 2) if isinstance(v, float) else v, "ok": passes(c, v)})
+            crit.append({"what": describe(c), "value": round(v, 2) if isinstance(v, float) else v, "ok": passes(c, v),
+                         "spec": c})
         ok = all(c["ok"] for c in crit)
         if ok:
             done.add(m["id"])

@@ -6,6 +6,8 @@
 #
 #   { tech = "name" }                                      technology researched
 #   { rate = "item", per_min = N }                         produced, 10-minute average >= N/min
+#   { consumed = "item", per_min = N }                     used up (science: by labs), 10-min avg >= N/min
+#   { research_path = "tech", count = N }                  >= N techs researched on the path to "tech"
 #   { built = "entity", count = N }                        force owns >= N of the entity
 #   { built = "entity", count = N, status = "working" }    ... of which >= N are working
 #   { produced = "item", count = N }                       produced in total >= N
@@ -29,61 +31,72 @@ criteria = [
   { built = "lab", count = 2 },
 ]
 
+# Missions are about SCIENCE (2026-11-22, after session 8): research is what moves the game
+# toward the rocket, so the goal is science packs the labs actually use, plus techs researched on
+# the rocket path. Plate rates are not goals: fac_plan_production derives what each step needs
+# (the "Planner" lines below are its numbers with assembling-machine-1 and stone furnaces).
+# Earlier M1/M2 asked for iron >= 60/min and the base overbuilt iron while science starved.
+
 [[mission]]
 id = "M1"
-title = "Self-sustaining red science"
+title = "Automated red science, used by the labs"
 needs = ["M0"]
 verbs = ["rotate_entity", "copy_settings", "set_entity_recipe"]
 notes = """
-Replace burner upkeep with electric mining drills and electric inserters; more steam engines.
-Assemblers make gears and red science; belts carry plates. Must keep running with no agent
-attention for an hour (today's burner base stalls: drills out of coal, furnaces full).
-Research: logistics (splitters, undergrounds), electric-mining-drill, fast-inserter.
+Red science made by assemblers and carried to the labs by belts or inserters, with research queued
+so the labs use it. Electric mining drills and inserters replace burner upkeep where they can.
+Planner, 10 red/min: 1.7 assemblers for packs, 0.2 for gears, 20 iron/min, 10 copper/min
+(about 1 drill of iron ore). Iron is not the problem: don't build more iron smelting for this.
 """
 criteria = [
   { tech = "logistics" },
   { tech = "electric-mining-drill" },
-  { built = "electric-mining-drill", count = 12, status = "working" },
-  { built = "assembling-machine-1", count = 4, status = "working" },
-  { rate = "iron-plate", per_min = 60 },
-  { rate = "copper-plate", per_min = 30 },
-  { rate = "automation-science-pack", per_min = 5 },
+  { consumed = "automation-science-pack", per_min = 5 },
+  { research_path = "rocket-silo", count = 9 },
 ]
 
 [[mission]]
 id = "M2"
-title = "Green science and steel"
+title = "Red and green science together"
 needs = ["M1"]
 verbs = ["build_blueprint", "create_blueprint"]
 notes = """
-Logistic science needs inserters and belts as ingredients: a small mall feeding a science line.
-Steel furnaces off iron. Blueprints let one agent capture a working cell and others stamp it.
-Research: logistic-science-pack, steel-processing, automation-2, engine, fluid-handling, oil-gathering.
+Green packs need inserters and transport belts; inserters need electronic circuits, which need
+copper cable. The chain is the work: cable assemblers feed circuit assemblers directly by
+inserter; gears feed belts and inserters. Keep research queued that uses BOTH packs, or green
+sits unused. Steel and automation-2 open the next tier.
+Planner, 15 red + 15 green/min: 2.5 + 3 assemblers for packs, plus about 1.6 for gears, cable,
+circuits, inserters and belts; 112 iron/min, 37 copper/min (6 + 2 stone furnaces).
 """
 criteria = [
+  { tech = "logistic-science-pack" },
   { tech = "steel-processing" },
-  { tech = "oil-gathering" },
-  { rate = "automation-science-pack", per_min = 10 },
-  { rate = "logistic-science-pack", per_min = 10 },
-  { rate = "steel-plate", per_min = 10 },
+  { tech = "automation-2" },
+  { consumed = "automation-science-pack", per_min = 10 },
+  { consumed = "logistic-science-pack", per_min = 10 },
+  { research_path = "rocket-silo", count = 14 },
 ]
 
 [[mission]]
 id = "M3"
-title = "Oil: plastic, sulfur, blue science"
+title = "Oil and blue science"
 needs = ["M2"]
 verbs = ["set_entity_recipe"]
 notes = """
-Pumpjacks on crude oil (mining crude triggers oil-processing), refinery, chemical plants.
-Plastic -> advanced circuits; sulfur + engines + advanced circuits -> chemical science.
-Fluid layouts are the new skill: pipes, pumps, underground pipes, refinery port orientation.
-Research: oil-processing, plastics, advanced-circuit, sulfur-processing, chemical-science-pack.
+Pumpjacks on crude oil, a refinery (basic oil processing), chemical plants for plastic and
+sulfur. Blue packs need advanced circuits (plastic + circuits + cable), engine units (steel,
+gears, pipes) and sulfur. Fluid layouts are the new skill: pipes, underground pipes, refinery
+port orientation. This is where plate demand really grows.
+Planner, 10 each of red, green and blue/min: about 17 assemblers, 195 iron/min and 100 copper/min
+(10 + 5 stone furnaces), 10 steel/min, 375 petroleum gas/min (under 1 refinery), 30 plastic/min.
 """
 criteria = [
+  { tech = "oil-processing" },
   { tech = "chemical-science-pack" },
   { built = "pumpjack", count = 2, status = "working" },
-  { rate = "plastic-bar", per_min = 20 },
-  { rate = "chemical-science-pack", per_min = 5 },
+  { consumed = "chemical-science-pack", per_min = 5 },
+  { consumed = "logistic-science-pack", per_min = 5 },
+  { research_path = "rocket-silo", count = 20 },
 ]
 
 [[mission]]
@@ -146,6 +159,7 @@ needs = ["M4", "M6"]
 verbs = ["launch_rocket"]
 notes = "rocket-silo research is 1000 units of red, green and blue. Then 50 rocket parts and launch."
 criteria = [
+  { research_path = "rocket-silo", count = 29 },
   { tech = "rocket-silo" },
   { built = "rocket-silo", count = 1 },
   { produced = "rocket-part", count = 50 },

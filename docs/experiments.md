@@ -702,6 +702,13 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   checkpoint's connection summary failed once undergrounds were built; and the session_ending text said "finish or cancel your jobs", so lead-a cancelled the
   fuel keeper and the base starved at the end (0 electric drills, 0 assemblers in the end
   snapshot). Both fixed.
+- After session 8 (the user's call): missions chased plate rates, so the base overbuilt iron
+  (a second iron column with iron already over target) while science starved. Missions M1-M3
+  are now science used by labs (`consumed`) plus techs on the rocket path (`research_path`; 7
+  of 29 done); plate rates are planner-derived notes, not goals. Added fac_plan_production
+  (game recipe data, bottlenecks and surplus; in every checkpoint) and the playbook
+  (fac_guide: progression, science, smelting, power, belts-inserters, main-bus; strategy from
+  the wiki's quick-start and main-bus tutorials, numbers from the game).
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report
