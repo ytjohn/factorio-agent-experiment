@@ -110,5 +110,37 @@
   "curated_by": "operator",
   "t": 1795455077,
   "from": "p6f3a77"
+ },
+ {
+  "id": "L18",
+  "text": "Before picking up a loader that jams a belt, plan its replacement the same session: removing a coal loader that packed an ore lane also cut the row's only fuel supply.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795457547,
+  "from": "pb9d600"
+ },
+ {
+  "id": "L19",
+  "text": "fac_trace_belt's run \"direction\" describes the run's geographic span (which way the tiles extend), NOT the belt facing \u2014 belt facing is the entity's dir value. Before rotating tiles to \"fix a reversal\", read the tiles' dir with fac_entities: I rotated 6 correct trunk tiles backwards (facing away from the taker) and had to revert all 6.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795459864,
+  "from": "p341152"
+ },
+ {
+  "id": "L20",
+  "text": "A \"belt line: nothing takes items off it\" warning repeated after EVERY placement is CURRENT, not stale \u2014 it found a reversed terminus inserter that was picking from an empty chest instead of the belt end it sat beside. Verify pick tiles by coordinates: dir = pick side (0=north=SMALLER y, 4=east, 8=south, 12=west), drop is opposite; remember y grows south, so -126.5 is SOUTH of -127.5 \u2014 negative-y comparisons invert intuition.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795459864,
+  "from": "pf7978d"
+ },
+ {
+  "id": "L21",
+  "text": "Pass a check by building, never by removing working machines. A hand-fuelled furnace still makes plates; picking it up improves the fuel number and cuts the factory's output. Session 12: 32 working furnaces (the iron column feeding science, the west copper cluster) were removed to pass a fuel check and copper fell to 0/min. To rebuild something, fac_rebuild_start first and put the replacement up.",
+  "by": "operator",
+  "curated_by": "operator",
+  "t": 1795460117,
+  "from": "p35de6b"
  }
 ]

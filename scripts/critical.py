@@ -124,10 +124,15 @@ CHECKS = [
      "what": "no machine is on low power (steam supply covers demand)",
      "fix": "Add boilers and steam engines at 1 boiler : 2 engines next to the existing ones, fuelled the same way "
             "(fac_guide power)."},
-    {"id": "furnace_fuel", "after": "M1",
-     "what": "at least 90% of burner furnaces get fuel by belt, drill or an automatically filled chest",
-     "fix": "Put coal on the ore belt's second lane (side-load a coal belt onto it) so the furnace inserters take "
-            "ore and coal from one belt; or a separate coal belt along the row (fac_guide smelting)."},
+    # Not critical: an advisory. As "90% of furnaces fuelled automatically" in the critical list it was
+    # passed by REMOVING the hand-fuelled furnaces (session 12: lead-a picked up 32, the iron column
+    # that fed science and the whole copper cluster; copper fell to 0). So it counts the furnaces still
+    # fuelled by hand, never a share, and the fix says to bring coal to them.
+    {"id": "furnace_fuel", "after": "M1", "level": "advisory",
+     "what": "burner furnaces still fuelled by hand (a count to bring down by bringing coal to them)",
+     "fix": "Bring coal to those furnaces: side-load a coal belt onto the ore belt's second lane so the furnace "
+            "inserters take ore and coal from one belt, or run a coal belt along the row (fac_guide smelting). "
+            "Never remove furnaces to make this number smaller: they are the factory's plates."},
 ]
 
 
@@ -167,9 +172,12 @@ def check(d: Driver, missions: list) -> list:
             fu = f.get("furnaces") or {}
             if not fu.get("total"):
                 continue
-            row.update(ok=fu["automated"] >= 0.9 * fu["total"],
-                       measured=f"{fu['automated']}/{fu['total']} burner furnaces fuelled automatically ({_sources(fu.get('by_source'))})",
+            manual = fu["total"] - fu["automated"]
+            row.update(ok=manual == 0,
+                       measured=f"{manual} burner furnaces fuelled by hand or with no coal ({_sources(fu.get('by_source'))})",
                        examples=fu.get("manual_examples"))
+        row["level"] = c.get("level", "critical")
+        row.setdefault("level", c.get("level", "critical"))
         if not row.get("ok"):
             row["fix"] = c["fix"]
         out.append(row)

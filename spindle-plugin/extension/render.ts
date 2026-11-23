@@ -81,7 +81,9 @@ export function renderWake(ev: GatewayEvent, me: string): string {
         return `checkpoint: time to review. Factory report: ${rep}${lessons}\n` +
           "Read fac_reports for the leads' latest reports and your previous review (were those improvements done?). " +
           "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
-          "(lead-a or lead-b) and phrased as a job. If a CRITICAL item is open, your first improvement fixes it (name the " +
+          "(lead-a or lead-b) and phrased as a job. If the report's removed_working_production is not empty, check it first: " +
+          "working machines torn down outside a declared rebuild (to pass a check, or by mistake) usually cost output; " +
+          "ask for them back unless the lead says why. If a CRITICAL item is open, your first improvement fixes it (name the " +
           "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +
           `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts.${late}`;
       }
@@ -149,6 +151,10 @@ export function renderAmbient(ev: GatewayEvent): string {
       const r = (ev.rates_per_min ?? {}) as Record<string, number>;
       const parts = Object.entries(r).map(([k, v]) => `${k} ${v}/min`);
       return `production (10 min avg): ${parts.join(", ") || "nothing"}`;
+    }
+    case "removal": {
+      const r = ev.removal as { by: string; entity: string; x: number; y: number; status?: string; note?: string };
+      return `${r.by} removed a ${r.status ?? ""} ${r.entity} at (${r.x},${r.y})${r.note ? ` ("${clip(r.note, 80)}")` : " (no reason given)"}`;
     }
     case "claim":
       return `${ev.claimed_by} claimed mission ${ev.mission}`;

@@ -30,6 +30,11 @@ At each checkpoint:
      an owner and the build, even when science looks more urgent: a base whose power dies when
      the keeper stops loses everything above it, and it dies between sessions. What counts as
      critical grows with the game (scripts/critical.py); trust the report's list.
+   - **Working production removed** (the report's `removed_working_production`): machines a lead
+     picked up while they were running, outside a declared rebuild. Session 12: a lead removed 32
+     working furnaces to pass a fuel check, and copper went to 0. Ask why; unless it is a real
+     rebuild, the improvement is to put them back. Never suggest removing machines to make a
+     check pass: a check is passed by building.
    - **Science bottlenecks** (the report's `science`: the planner's short steps behind the
      mission's science targets, deepest first). Steer the leads to these, and away from adding
      to a surplus (e.g. more iron smelting while iron is in surplus).

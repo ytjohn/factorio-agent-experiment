@@ -105,3 +105,13 @@ describe("idle and critical wakes", () => {
     expect(out).toContain("critical now passing: furnace_fuel");
   });
 });
+
+import { renderAmbient } from "../extension/render";
+
+describe("removal notes", () => {
+  it("says who removed a working machine and why", () => {
+    const ev = { type: "event", class: "ambient", kind: "removal", tick: 1, t: 1,
+      removal: { by: "lead-a", entity: "stone-furnace", x: 36, y: -89, status: "working", note: null } } as never;
+    expect(renderAmbient(ev)).toBe("lead-a removed a working stone-furnace at (36,-89) (no reason given)");
+  });
+});

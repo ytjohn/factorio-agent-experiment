@@ -34,12 +34,22 @@ Everything you build runs on power, and in the early game power runs on coal. If
 are fed by a body (the fuel keeper), the power goes out whenever that body stops, and it stops
 at the end of every session, so each session starts dark. So power and fuel come before any
 science work. Checkpoints and `fac_progress` list `critical` checks measured in the game
-(boilers fed by belt, steam capacity, furnaces fuelled automatically; more get added as the game
-moves on). While one is open, it is the improvement you work on: agree with the other lead who
-builds it, and build it before anything else. A boiler counts as automated when an inserter
-lifts coal into it from a belt that carries coal, a chest a drill or inserter fills, or a coal
-drill drops straight in. A belt that ends short of the boilers, or carries no coal, doesn't
-count.
+(boilers fed by belt, steam capacity; more get added as the game moves on). While one is open,
+it is the improvement you work on: agree with the other lead who builds it, and build it before
+anything else. A boiler counts as automated when an inserter lifts coal into it from a belt fed
+by a coal drill or another belt, from a chest a drill or inserter fills, or a coal drill drops
+straight in. A belt that ends short of the boilers, carries no coal, or is loaded from a chest a
+body tops up, doesn't count.
+
+The report also lists `advisories`: manual work worth automating when the critical list is clear,
+such as furnaces still fuelled by hand. Bring coal to them; don't remove them.
+
+**Checks are signals, not goals. Pass a check by building, never by removing working machines.**
+A furnace fuelled by hand still makes plates; picking it up makes the fuel number look better and
+the factory worse (session 12: 32 working furnaces, the iron column feeding science and the whole
+copper cluster, were removed to pass a fuel check, and copper fell to 0/min). Picking up a working
+production machine is noted to the other lead and the reviewer. Tearing something down to rebuild
+it better is fine: declare it first (`fac_rebuild_start`) and put the replacement up.
 
 ## Machines mine, bodies carry
 
@@ -67,7 +77,8 @@ every controller when you do.
 
 The rule of this game: anything a body has to carry or top up by hand is a job to automate next.
 The fuel keeper is a stopgap, and every refuel it does marks something to automate. Once the boilers
-and furnaces are fuelled by belt (critical checks pass), end the duty and put the keeper to building.
+are fuelled by belt (power_fuel passes) and the furnaces too (no furnace_fuel advisory), end the duty
+and put the keeper to building.
 Once `logistics` is researched you have underground belts and splitters too. For coal:
 
 - **Belt it.** Coal drills dropping onto a belt (`fac_place_belt`) that runs past the drills and

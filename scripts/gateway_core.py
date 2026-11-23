@@ -308,6 +308,34 @@ class Gateway:
         for c in {prev, holder} - {None}:
             self.emit(c, "wake", "lease", body=body, previous=prev, holder=holder, reason=reason)
 
+    def note_removal(self, controller: str, args: dict, before: dict) -> None:
+        """A lead picked up a production machine that was running (or full, or waiting): tell the others.
+        Not refused: rebuilding is legitimate. Session 12: 32 furnaces removed to pass a check, unnoticed."""
+        p = args.get("position") or {}
+        rec = {"by": controller, "entity": args.get("entity"), "x": p.get("x"), "y": p.get("y"),
+               "status": before.get("status"), "recipe": before.get("recipe"), "note": args.get("note"),
+               "in_rebuild": any(MEM.in_area(r.get("area"), p.get("x", 0), p.get("y", 0))
+                                 for r in MEM.rebuilds(self.dir) if r["by"] == controller)}
+        self._append_log("removals.jsonl", rec)
+        if not rec["in_rebuild"]:
+            others = sorted(self.controllers() - {controller, "operator"})
+            self.emit(others, "ambient", "removal", removal=rec)
+
+    def removals(self, window_s: float) -> list:
+        p = self.dir / "removals.jsonl"
+        if not p.exists():
+            return []
+        since = time.time() - window_s
+        out = []
+        for line in p.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("t", 0) >= since:
+                out.append(r)
+        return out
+
     def reset_leases(self, split: dict) -> dict:
         """Give each controller in `split` that many bodies, the rest to the pool. A lead keeps bodies it
         already holds where it can (fewest moves); a body running a job stays with its holder."""
@@ -690,6 +718,7 @@ class Gateway:
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
                 "rebuilds": MEM.rebuilds(self.dir),
+                "removed_working_production": self._removal_summary(window_s),
                 "connections": self._connections_summary(),
                 "science": self._science_plan(active),
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
@@ -704,8 +733,22 @@ class Gateway:
             rows = CR.check(self.d, missions)
         except Exception as exc:
             return {"error": str(exc)[:160]}
-        return {"open": [r for r in rows if not r["ok"]], "ok": [r["id"] for r in rows if r["ok"]],
-                "note": "Open critical items come before science work: everything stops without them."}
+        crit = [r for r in rows if r.get("level", "critical") == "critical"]
+        adv = [r for r in rows if r.get("level") == "advisory" and not r["ok"]]
+        return {"open": [r for r in crit if not r["ok"]], "ok": [r["id"] for r in crit if r["ok"]],
+                "advisories": adv,
+                "note": "Open critical items come before science work: everything stops without them. Advisories are "
+                        "manual work to automate when you can. Pass a check by building, never by removing working "
+                        "machines."}
+
+    def _removal_summary(self, window_s: float) -> dict:
+        rs = [r for r in self.removals(window_s) if not r.get("in_rebuild")]
+        by: dict = {}
+        for r in rs:
+            k = f"{r['by']}: {r['entity']}"
+            by[k] = by.get(k, 0) + 1
+        return {"outside_declared_rebuilds": by, "examples": [{k: r[k] for k in ("by", "entity", "x", "y", "status")}
+                                                               for r in rs[:4]]} if rs else {}
 
     def _science_plan(self, active: list) -> dict | None:
         """Bottlenecks behind the active missions' science targets (the planner, measured)."""
@@ -898,6 +941,14 @@ for _,c in pairs(s.find_entities_filtered{force='player', type='container'}) do
   else chests.other=chests.other+1 end end
 rcon.print(helpers.table_to_json({drills_by_resource=drills, furnaces_fed_by=furn, chests=chests,
   belts=s.count_entities_filtered{force='player', type='transport-belt'}}))
+"""
+
+
+PICKUP_LUA = """
+local e=game.surfaces[1].find_entities_filtered{{position=helpers.json_to_table([==[{q}]==]), name={name}, radius=0.6}}[1]
+local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
+rcon.print(helpers.table_to_json(e and {{type=e.type, status=e.status and names[e.status] or nil,
+  recipe=(function() local ok,r=pcall(function() return e.get_recipe() end) return ok and r and r.name or nil end)()}} or {{}}))
 """
 
 
@@ -1352,10 +1403,25 @@ def _place_many(g, c, a):
     return lambda: BL.place_many(g.d, a["body"], a["entity"], a["positions"], a.get("direction"))
 
 
-@_job("pickup", "Pick up (mine) one of your entities back into inventory, with its contents.",
+PRODUCTION = ("furnace", "assembling-machine", "mining-drill", "lab", "boiler", "generator", "rocket-silo")
+
+
+@_job("pickup", "Pick up (mine) one of your entities back into inventory, with its contents. Picking up a "
+      "production machine (furnace, assembler, drill, lab, boiler, engine) that is working is noted to the other lead "
+      "and the reviewer: say why in `note`, or declare a rebuild first.",
       {"entity": {"type": "string"}, "position": POS}, ["entity", "position"])
 def _pickup(g, c, a):
-    return lambda: BL.pickup(g.d, a["body"], a["entity"], a["position"])
+    def run():
+        before = g.d.lua(PICKUP_LUA.format(q=json.dumps(a["position"]), name=json.dumps(a["entity"]))) or {}
+        res = BL.pickup(g.d, a["body"], a["entity"], a["position"])
+        if before.get("type") in PRODUCTION and before.get("status") in ("working", "full_output",
+                                                                          "waiting_for_space_in_destination",
+                                                                          "low_power", "no_ingredients"):
+            g.note_removal(c, a, before)
+            res["noted"] = (f"removed a {before.get('status')} {a['entity']}: the other lead and the reviewer are told. "
+                            "If this was not a planned rebuild, put it back.")
+        return res
+    return run
 
 
 @_job("set_recipe", "Set an assembler's (or chemical plant's) recipe; null clears it.",
