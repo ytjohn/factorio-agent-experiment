@@ -155,12 +155,22 @@ function groundColor(name) {
   if (n.includes("concrete") || n.includes("brick")) return "#6d6d6d";
   return "#4a4a3a";
 }
+const INSERTER_COLOR = { burner: "#a07c3a", basic: "#e5b532", long: "#d0503c", fast: "#3f93d8", filter: "#a46ad6", bulk: "#5fb04a" };
+function inserterKind(name) {
+  const n = name || "";
+  if (n.startsWith("burner")) return "burner";
+  if (n.includes("filter")) return "filter";
+  if (n.startsWith("long")) return "long";
+  if (n.startsWith("fast")) return "fast";
+  if (n.includes("stack") || n.includes("bulk")) return "bulk";
+  return "basic";
+}
 function entColor(name, type) {
   if (type === "mining-drill") return name.startsWith("burner") ? "#8b6b3b" : "#3f72b5";
   if (type === "furnace") return name.startsWith("stone") ? "#b0662c" : "#8996a8";
   if (type === "assembling-machine") return "#68809e";
   if (type === "lab") return "#cfc35a";
-  if (type === "inserter") return name.startsWith("burner") ? "#a07c3a" : "#e5b532";
+  if (type === "inserter") return INSERTER_COLOR[inserterKind(name)];
   if (type === "transport-belt" || type === "underground-belt" || type === "splitter") return "#a88722";
   if (type === "container" || type === "logistic-container") return "#9a6a33";
   if (type === "electric-pole") return "#6f5034";
@@ -362,6 +372,129 @@ addEventListener("resize", resize); resize();
 const sx = (x) => (x - S.cam.x) * S.cam.z + cv.width / 2 / (devicePixelRatio || 1);
 const sy = (y) => (y - S.cam.y) * S.cam.z + cv.height / 2 / (devicePixelRatio || 1);
 
+// ---------------------------------------------------------------- building glyphs
+// Drawn inside the entity's footprint on top of its coloured box, only when the footprint is at least GLYPH_PX
+// on screen; below that the plain box (and the inserter/belt line) stays. X, Y: screen centre; w, h: footprint in px.
+const GLYPH_PX = 10, LABEL_PX = 40;
+const dirVec = (dir) => { const a = (dir || 0) / 16 * Math.PI * 2; return [Math.sin(a), -Math.cos(a)]; };   // 0 north, y down
+function arrowHead(g, x, y, vx, vy, s) {   // filled triangle with its tip at (x, y) pointing along (vx, vy)
+  g.beginPath(); g.moveTo(x, y);
+  g.lineTo(x - vx * s - vy * s * 0.6, y - vy * s + vx * s * 0.6);
+  g.lineTo(x - vx * s + vy * s * 0.6, y - vy * s - vx * s * 0.6);
+  g.closePath(); g.fill();
+}
+// An inserter's direction is the side it picks up from; it drops on the opposite side. The arm runs from the
+// pickup side (a dot, the hand) to an arrowhead on the drop side; long-handed ones reach further.
+function drawInserter(g, X, Y, z, dir, kind) {
+  const [vx, vy] = dirVec(dir), reach = kind === "long" ? 0.95 : 0.6;
+  const px = X + vx * reach * z, py = Y + vy * reach * z, dx = X - vx * reach * z, dy = Y - vy * reach * z;
+  const lw = Math.max(1.5, z / 8), head = z * (kind === "long" ? 0.3 : 0.34);
+  const hx = dx + vx * head * 0.8, hy = dy + vy * head * 0.8;   // the shaft stops where the head begins
+  g.lineCap = "round";
+  for (const [col, extra] of [[INSERTER_COLOR[kind], lw * 1.6], ["#16120a", 0]]) {
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw + extra;
+    g.beginPath(); g.moveTo(px, py); g.lineTo(hx, hy); g.stroke();
+    g.beginPath(); g.arc(px, py, lw * 0.9 + extra / 2, 0, 7); g.fill();
+    arrowHead(g, dx - vx * extra * 0.5, dy - vy * extra * 0.5, vx * -1, vy * -1, head + extra);
+  }
+  g.lineCap = "butt";
+}
+function drawGear(g, X, Y, w, h, fill) {
+  const R = Math.min(w, h) * 0.36, r = R * 0.74, n = 8;
+  g.fillStyle = fill; g.beginPath();
+  for (let i = 0; i < n * 4; i++) {
+    const a = (i / (n * 4)) * Math.PI * 2, rr = (i % 4 < 2) ? R : r;
+    i ? g.lineTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr) : g.moveTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr);
+  }
+  g.closePath(); g.arc(X, Y, R * 0.42, 0, Math.PI * 2, true); g.fill("evenodd");
+}
+function recipeAbbr(r) {
+  const parts = String(r).replace(/-pack$/, "").split("-").filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 3).replace(/^./, (c) => c.toUpperCase());
+  return parts.slice(0, 3).map((p) => p[0].toUpperCase()).join("");
+}
+function drawLabel(g, X, Y, text, px) {
+  g.font = `700 ${px}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.8)"; g.fillStyle = "#fff";
+  g.strokeText(text, X, Y); g.fillText(text, X, Y);
+  g.textAlign = "start"; g.textBaseline = "alphabetic";
+}
+function drawAssembler(g, X, Y, w, h, recipe) {
+  drawGear(g, X, Y, w, h, "#3b4a5e");
+  if (recipe && Math.min(w, h) >= LABEL_PX) drawLabel(g, X, Y, recipeAbbr(recipe), Math.round(Math.min(w, h) * 0.2));
+}
+function drawFlame(g, X, Y, w, h, lit) {
+  const s = Math.min(w, h) * 0.34;
+  const tongue = (k, col) => {
+    g.fillStyle = col; g.beginPath(); g.moveTo(X, Y - s * k);
+    g.bezierCurveTo(X + s * 0.75 * k, Y - s * 0.15 * k, X + s * 0.6 * k, Y + s * 0.75 * k, X, Y + s * 0.75 * k);
+    g.bezierCurveTo(X - s * 0.6 * k, Y + s * 0.75 * k, X - s * 0.75 * k, Y - s * 0.15 * k, X, Y - s * k);
+    g.fill();
+  };
+  tongue(1, lit ? "#ff7a1a" : "#5a4a3c");
+  tongue(0.55, lit ? "#ffd84a" : "#7a6a5a");
+}
+// Drills drop in the direction they face: an arrow sits just outside the footprint on that side.
+function drawDrill(g, X, Y, w, h, dir) {
+  const R = Math.min(w, h) * 0.3;
+  g.strokeStyle = "#1c2a3c"; g.fillStyle = "#1c2a3c"; g.lineWidth = Math.max(1.5, R / 5);
+  g.beginPath(); g.arc(X, Y, R, 0, 7); g.stroke();
+  g.beginPath();
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 - Math.PI / 2; g.moveTo(X, Y); g.lineTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); }
+  g.stroke();
+  const [vx, vy] = dirVec(dir), edge = Math.abs(vx) * w / 2 + Math.abs(vy) * h / 2, s = Math.min(w, h) * 0.2;
+  g.fillStyle = "#f2f2f2"; g.strokeStyle = "#111"; g.lineWidth = 1;
+  arrowHead(g, X + vx * (edge + s * 0.7), Y + vy * (edge + s * 0.7), vx, vy, s);
+  g.stroke();
+}
+function drawFlask(g, X, Y, w, h) {
+  const s = Math.min(w, h) * 0.36;
+  g.beginPath();
+  g.moveTo(X - s * 0.22, Y - s); g.lineTo(X + s * 0.22, Y - s); g.lineTo(X + s * 0.22, Y - s * 0.25);
+  g.lineTo(X + s * 0.8, Y + s * 0.85); g.lineTo(X - s * 0.8, Y + s * 0.85); g.lineTo(X - s * 0.22, Y - s * 0.25);
+  g.closePath();
+  g.fillStyle = "#f4f1d8"; g.fill();
+  g.fillStyle = "#d8423a"; g.beginPath();
+  g.moveTo(X - s * 0.52, Y + s * 0.35); g.lineTo(X + s * 0.52, Y + s * 0.35); g.lineTo(X + s * 0.8, Y + s * 0.85); g.lineTo(X - s * 0.8, Y + s * 0.85);
+  g.closePath(); g.fill();
+}
+function drawTank(g, X, Y, w, h, bands) {   // a cylinder lying along the footprint's long axis, with ribs
+  const along = w >= h, L = (along ? w : h) * 0.4, T = (along ? h : w) * 0.3, rr = T;
+  g.fillStyle = "#5d6266"; g.strokeStyle = "#2a2d30"; g.lineWidth = Math.max(1, T / 6);
+  g.beginPath();
+  if (along) g.roundRect(X - L, Y - T, 2 * L, 2 * T, rr); else g.roundRect(X - T, Y - L, 2 * T, 2 * L, rr);
+  g.fill(); g.stroke();
+  g.beginPath();
+  for (let i = 1; i <= bands; i++) {
+    const o = -L + (2 * L * i) / (bands + 1);
+    if (along) { g.moveTo(X + o, Y - T); g.lineTo(X + o, Y + T); } else { g.moveTo(X - T, Y + o); g.lineTo(X + T, Y + o); }
+  }
+  g.stroke();
+}
+function drawPump(g, X, Y, w, h) {
+  const R = Math.min(w, h) * 0.3;
+  g.strokeStyle = "#173e38"; g.lineWidth = Math.max(1, R / 4);
+  g.beginPath(); g.arc(X, Y, R, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(X - R * 0.6, Y); g.quadraticCurveTo(X - R * 0.3, Y - R * 0.4, X, Y); g.quadraticCurveTo(X + R * 0.3, Y + R * 0.4, X + R * 0.6, Y);
+  g.stroke();
+}
+// Returns true when a glyph was drawn (the caller then skips the plain inserter line).
+function drawGlyph(g, e, type, X, Y, w, h, z) {
+  if (Math.min(w, h) < GLYPH_PX) return false;
+  const name = e[1], dir = e[4], st = e[5], det = e[6] || {};
+  switch (type) {
+    case "inserter": drawInserter(g, X, Y, z, dir, inserterKind(name)); return true;
+    case "assembling-machine": drawAssembler(g, X, Y, w, h, det.r); return true;
+    case "furnace": drawFlame(g, X, Y, w, h, st === "working"); return true;
+    case "mining-drill": drawDrill(g, X, Y, w, h, dir); return true;
+    case "lab": drawFlask(g, X, Y, w, h); return true;
+    case "boiler": drawTank(g, X, Y, w, h, 1); drawFlame(g, X, Y, w * 0.5, h * 0.5, st === "working"); return true;
+    case "generator": drawTank(g, X, Y, w, h, 3); return true;
+    case "offshore-pump": drawPump(g, X, Y, w, h); return true;
+  }
+  return false;
+}
+
 function centerOnBodies(snap) {
   const bs = bodiesAt(S.clock);
   const pick = S.follow === "all" ? bs : bs.filter((b) => "agent_" + b.id === S.follow);
@@ -382,9 +515,10 @@ function draw(now) {
     ctx.drawImage(S.terrainCanvas, sx(x0), sy(y0), (x1 - x0) * z, (y1 - y0) * z);
   }
   const pulse = 0.5 + 0.5 * Math.sin(now / 250);
-  // buildings: belts and poles first, then machines
+  // buildings: belts first, then machines, inserters, poles
   const ents = [...S.ents.values()];
-  const order = (e) => { const ty = (S.protos[e[1]] || [])[2]; return ty && ty.includes("belt") ? 0 : ty === "electric-pole" ? 2 : 1; };
+  // inserter arms reach into the next tile, so they go over the machines they serve
+  const order = (e) => { const ty = (S.protos[e[1]] || [])[2]; return ty && ty.includes("belt") ? 0 : ty === "electric-pole" ? 3 : ty === "inserter" ? 2 : 1; };
   ents.sort((a, b) => order(a) - order(b));
   for (const e of ents) {
     const [, name, x, y, dir, st] = e;
@@ -399,7 +533,8 @@ function draw(now) {
     }
     const pad = type && type.includes("belt") ? 0.06 : 0.1;
     ctx.fillRect(X - (w / 2 - pad) * z, Y - (h / 2 - pad) * z, (w - 2 * pad) * z, (h - 2 * pad) * z);
-    if ((type && type.includes("belt")) || type === "inserter") {
+    const glyph = drawGlyph(ctx, e, type, X, Y, (w - 2 * pad) * z, (h - 2 * pad) * z, z);
+    if ((type && type.includes("belt")) || (type === "inserter" && !glyph)) {
       const a = (dir || 0) / 16 * Math.PI * 2, vx = Math.sin(a), vy = -Math.cos(a), L = z * 0.32;
       ctx.strokeStyle = type === "inserter" ? "#3a2a08" : "#f7e08a"; ctx.lineWidth = Math.max(1, z / 9);
       ctx.beginPath(); ctx.moveTo(X - vx * L, Y - vy * L); ctx.lineTo(X + vx * L, Y + vy * L);
