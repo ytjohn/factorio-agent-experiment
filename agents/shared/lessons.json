@@ -142,5 +142,45 @@
   "curated_by": "operator",
   "t": 1795460117,
   "from": "p35de6b"
+ },
+ {
+  "id": "L22",
+  "text": "fac_fetch pulls from the NEAREST chest, even one you just stocked; use fac_collect on a named chest to take from a specific one.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795461697,
+  "from": "p9bf099"
+ },
+ {
+  "id": "L23",
+  "text": "fac_place_belt flows from the FIRST waypoint to the LAST: list waypoints in flow order, source first. With y growing south, \"from the buffer to the row\" means the LAST waypoint has the LARGER y \u2014 I listed them backwards and built a 17-belt lane flowing the wrong way.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795462904,
+  "from": "pc3b1d1"
+ },
+ {
+  "id": "L24",
+  "text": "Two 3x3 machines facing each other across a 1-tile slot trap bodies permanently (no_path). Leave 2+ tiles between machines.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795465063,
+  "from": "pa0cd5c"
+ },
+ {
+  "id": "L25",
+  "text": "Before hand-feeding a machine, fac_recipe its recipe: a rejected insert may just mean the item is not an ingredient.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795465063,
+  "from": "p797f91"
+ },
+ {
+  "id": "L26",
+  "text": "Recipes here can differ from vanilla (logistic-science-pack = 1 belt + 1 inserter, no gears): fac_recipe before hand-feeding a machine.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795468091,
+  "from": "p9e9a32"
  }
 ]
