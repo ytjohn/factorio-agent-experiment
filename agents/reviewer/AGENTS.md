@@ -46,6 +46,11 @@ At each checkpoint:
    general (true in any world, not "the chest at (3,4)"), useful, and consistent with what the
    report shows (a lead claiming "X fixes Y" when Y is still broken is not a lesson). Reword it
    short and plain when you accept. **Reject** guesses, world facts and duplicates, with a reason.
+   **Facts about how a tool or the game behaves need evidence.** If a proposed lesson contradicts
+   a tool's own description or an accepted lesson, don't accept it on the lead's say-so: reject
+   it ("contradicts X; show it") unless the lead cites what it observed (positions, before and
+   after). When two leads disagree, neither goes in until one shows evidence. A wrong lesson in
+   LESSONS.md misleads every future session; a missing one costs little.
    **Retire** an accepted lesson (L-number) that proved wrong, or merge two into one (accept the
    merged text, retire the old). Keep LESSONS.md under 50 lines: every lead reads it every session.
 

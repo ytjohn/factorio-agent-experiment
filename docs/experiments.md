@@ -709,6 +709,19 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   (game recipe data, bottlenecks and surplus; in every checkpoint) and the playbook
   (fac_guide: progression, science, smelting, power, belts-inserters, main-bus; strategy from
   the wiki's quick-start and main-bus tutorials, numbers from the game).
+- Session 9 (45 min; first under the science missions; lead-a $1.07 / 174 calls, lead-b $0.90 / 165,
+  reviewer $0.36 / 10; total $2.33): **poor**. Red science peaked at 5.3/min (lead-b walked copper
+  in and built a gear line) but ended at 1.6/min; iron fell to 8/min (34 furnaces: 24 full
+  output, 10 no ingredients). Neither lead called plan_production, guide or rebuild_start: the
+  start prompt still named only the old tools. Two WRONG lessons were accepted: L10 (inserter
+  direction = drop side; the game says pickup side for all 124 inserters) and L11 (place_belt
+  flows last->first; the real cause: placing a belt over an existing one keeps its old
+  direction, fast replace). lead-a's correct counter-lesson was rejected as a duplicate of L10.
+  The leads then spent much of the session on belt and inserter orientation. Fixes: operator
+  retired L10/L11 and added correct L13/L14; the reviewer must now require evidence for lessons
+  about tool or game behaviour; place_belt rotates existing belts and reports WRONG_DIRECTION;
+  memory writes locked (3 notes failed on a temp-file race, retried OK); start prompt and lead
+  checkpoints point at plan_production, guide and rebuild_start. Context rose to 256k (cost).
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report

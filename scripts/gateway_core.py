@@ -323,7 +323,18 @@ class Gateway:
 
     def call(self, controller: str, tool: str, args: dict | None = None) -> dict:
         """Run one tool for a controller. Returns the result or raises ToolError."""
+        if isinstance(args, str):      # some models send the arguments object as a JSON string
+            try:
+                args = json.loads(args)
+            except json.JSONDecodeError:
+                raise ToolError("bad_args", "arguments must be an object, not a string")
         args = dict(args or {})
+        for k, v in list(args.items()):   # ...or one argument (an object/array) as a JSON string
+            if isinstance(v, str) and v[:1] in "{[" and k not in ("text", "note", "summary", "description", "reason"):
+                try:
+                    args[k] = json.loads(v)
+                except json.JSONDecodeError:
+                    pass
         self.touch(controller)
         t = self.tools.get(tool)
         if not t:

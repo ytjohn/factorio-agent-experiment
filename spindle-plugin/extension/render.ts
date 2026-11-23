@@ -80,8 +80,9 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       }
       return `checkpoint: factory report ${rep}\n` +
         "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
-        "next. Prefer an improvement that removes manual work shown in manual_work (hand-mining, carrying, " +
-        "refuelling). fac_note anything worth remembering next session (world facts, or a lesson about the game). " +
+        "next. Start from the report's science.bottlenecks (what the mission's science is short of, deepest first; " +
+        "fac_plan_production for the whole chain) and never add to science.surplus; then prefer removing manual work. " +
+        "fac_note anything worth remembering next session (world facts, or a lesson about the game). " +
         `Then carry on.${late}`;
     }
     case "report": {

@@ -11,8 +11,10 @@ Two kinds, with different lifetimes:
 At session start scripts/wake_seed.py writes agents/<controller>/.pi/wake-seed.md from these.
 """
 
+import functools
 import json
 import re
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -31,6 +33,17 @@ class MemoryError_(Exception):
     pass
 
 
+_LOCK = threading.RLock()     # gateway tool calls run in parallel threads; writes read-modify-write
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrap(*a, **k):
+        with _LOCK:
+            return fn(*a, **k)
+    return wrap
+
+
 def _read_jsonl(p: Path) -> list:
     if not p.exists():
         return []
@@ -45,7 +58,7 @@ def _read_jsonl(p: Path) -> list:
 
 def _write_jsonl(p: Path, rows: list) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
+    tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex[:6]}.tmp")
     tmp.write_text("".join(json.dumps(r) + "\n" for r in rows))
     tmp.replace(p)
 
@@ -68,6 +81,7 @@ def _same(a: str, b: str) -> bool:
     return na == nb
 
 
+@_locked
 def add_world_note(state_dir: Path, controller: str, text: str, session: str | None = None) -> dict:
     p = notes_file(state_dir, controller)
     rows = _read_jsonl(p)
@@ -84,6 +98,7 @@ def add_world_note(state_dir: Path, controller: str, text: str, session: str | N
     return {"saved": nid, "world_notes": len(rows)}
 
 
+@_locked
 def forget_world_note(state_dir: Path, controller: str, nid: str) -> dict:
     p = notes_file(state_dir, controller)
     rows = _read_jsonl(p)
@@ -113,6 +128,7 @@ def pending() -> list:
     return _read_jsonl(LESSON_STATE / "pending.jsonl")
 
 
+@_locked
 def propose_lesson(controller: str, text: str, world: str) -> dict:
     rows = pending()
     for r in rows:
@@ -135,6 +151,7 @@ def _render() -> None:
     LESSONS_MD.write_text("\n".join(lines) + "\n")
 
 
+@_locked
 def curate(curator: str, accept: list | None = None, reject: list | None = None, retire: list | None = None) -> dict:
     """accept: [{id, text?}] (text rewords it); reject: [{id, reason}]; retire: [{id, reason}] (accepted ones)."""
     pend = {r["id"]: r for r in pending()}
@@ -204,6 +221,7 @@ def rebuilds(state_dir: Path, active_only: bool = True) -> list:
     return out
 
 
+@_locked
 def rebuild_start(state_dir: Path, by: str, what: str, why: str, expect: str, needs: str = "",
                   area: list | None = None, eta_min: float | None = None) -> dict:
     p = _rebuilds_file(state_dir)
@@ -218,6 +236,7 @@ def rebuild_start(state_dir: Path, by: str, what: str, why: str, expect: str, ne
     return row
 
 
+@_locked
 def rebuild_done(state_dir: Path, by: str, rid: str, result: str, abandoned: bool = False) -> dict:
     p = _rebuilds_file(state_dir)
     rows = json.loads(p.read_text()) if p.exists() else []

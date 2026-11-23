@@ -261,18 +261,39 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
     items = L.belt_route(pts)
     for it in items:
         it.name = entity
-    have = d.lua("local o={} for _,it in pairs(helpers.json_to_table([==[" + json.dumps(
-        [{"pos": it.pos, "dir": it.direction} for it in items]) + "]==])) do "
+    dirs_lua = ("local o={} for _,it in pairs(helpers.json_to_table([==[" + json.dumps(
+        [{"pos": it.pos} for it in items]) + "]==])) do "
         f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},position=it.pos,radius=0.3}}[1] "
-        "o[#o+1]=(e and e.direction==it.dir) and 1 or 0 end rcon.print(helpers.table_to_json(o))") or []
-    todo = [it for it, h in zip(items, have) if not h]
+        "o[#o+1]=e and e.direction or -1 end rcon.print(helpers.table_to_json(o))")
+    have = d.lua(dirs_lua) or []
+    # An existing belt facing the wrong way must be rotated: placing the same belt over it
+    # (fast replace) keeps its old direction (session 9: corners and starts stayed wrong).
+    turn = [it for it, h in zip(items, have) if h is not None and h >= 0 and h != it.direction]
+    todo = [it for it, h in zip(items, have) if h is None or h < 0]
     bad = [i for i in L.dry_run(d, todo) if i > 0]
     if bad:
         blocked = [todo[i - 1].pos for i in bad[:8]]
         raise A.ActionError(f"{len(bad)} of {len(todo)} belt tiles are blocked, e.g. {blocked}; route around them "
                             f"(or use underground belts)")
-    B._need(d, agent, {entity: len(todo)})
+    if todo:
+        B._need(d, agent, {entity: len(todo)})
     for it in todo:          # in route order, so the body walks along the line
         place(d, agent, entity, it.pos, it.direction)
-    return {"placed": len(todo), "kept": len(items) - len(todo), "tiles": len(items),
-            "start": pts[0], "end": pts[-1], "end_direction": items[-1].direction}
+    turned = 0
+    for it in turn:
+        for _ in range(3):                      # a belt rotates a quarter turn at a time
+            rotate(d, agent, entity, it.pos)
+            now = d.lua(f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},"
+                        f"position={{{it.pos['x']},{it.pos['y']}}},radius=0.3}}[1] rcon.print(e and e.direction or -1)")
+            if now == it.direction:
+                turned += 1
+                break
+    final = d.lua(dirs_lua) or []
+    wrong = [{"x": it.pos["x"], "y": it.pos["y"], "wants": it.direction, "is": f}
+             for it, f in zip(items, final) if f != it.direction]
+    out = {"placed": len(todo), "turned": turned, "kept": len(items) - len(todo) - len(turn), "tiles": len(items),
+           "start": pts[0], "end": pts[-1], "flow": "from start (first waypoint) to end (last waypoint)",
+           "end_direction": items[-1].direction}
+    if wrong:
+        out["WRONG_DIRECTION"] = wrong[:6]
+    return out

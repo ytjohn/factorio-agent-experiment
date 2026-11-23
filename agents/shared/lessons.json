@@ -38,5 +38,53 @@
   "curated_by": "reviewer",
   "t": 1795400816,
   "from": "pca3445"
+ },
+ {
+  "id": "L7",
+  "text": "Every belt line needs a terminus (inserter into a chest or machine) that removes items. A line fed from both ends with no terminus recirculates and jams every machine feeding it. Also: chests/inserters can't be placed on ore tiles \u2014 route ore onto a belt to machines on clear ground.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795406646,
+  "from": "p7d85cf"
+ },
+ {
+  "id": "L8",
+  "text": "When a build's middle section is structurally broken (e.g. walled in on both sides, no terminus possible), stop micro-fixing it \u2014 retire that area and rebuild from a plan/template instead.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795406646,
+  "from": "p1c20cc"
+ },
+ {
+  "id": "L9",
+  "text": "If a mission criterion is met in one window but open again next, its feed is intermittent (hand-fed or buffered) rather than belt-fed. Treat a one-time pass as a warning, not done, and fix the feed to be continuous.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795406872,
+  "from": "p5e1b53"
+ },
+ {
+  "id": "L12",
+  "text": "Before feeding any belt line, verify what its terminus actually consumes (not just what feeds it) \u2014 misreading a middle belt's direction can mean feeding ore into what is actually a plate-output line for a long time undetected.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795409279,
+  "from": "pcb5d5e"
+ },
+ {
+  "id": "L13",
+  "text": "An inserter's direction (dir) is the side it PICKS UP from; it drops on the opposite side. Verified on all 124 inserters in the base (2026-11-22).",
+  "by": "operator",
+  "curated_by": "operator",
+  "t": 1795409438,
+  "from": "p1b369a"
+ },
+ {
+  "id": "L14",
+  "text": "fac_place_belt flows from the first waypoint to the last. A belt already on a tile is rotated to fit (placing over it never turned it); check WRONG_DIRECTION in the result.",
+  "by": "operator",
+  "curated_by": "operator",
+  "t": 1795409438,
+  "from": "pb107c6"
  }
 ]
