@@ -229,3 +229,23 @@ harness_issues = [
   "Three bodies for two leads: with one body on fuel duty, lead-a had nothing to do once it lent agent_1.",
 ]
 unclear = ["lead-a's passivity: Sonnet's judgement, or a lead with only a keeper body having no work? A run with the bodies swapped would tell."]
+
+[[session]]
+name = "Session 11"
+from = "2026-11-23T11:08"
+to = "2026-11-23T11:45"
+summary = "First with 5 bodies, critical checks, the right-now block and idle wakes. The coal belt to the boilers was laid but never delivered (a one-tile gap at (44.5,-58.5)); red packs up to 4.4/min mid-session; green 1.3/min; iron 0 at the end."
+harness = "lead-a anthropic/claude-sonnet-5-5, lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. New: critical checks first in checkpoints/progress, right-now line on every call (43 + 137 injections, 0 failures), idle wakes (10 sent), 5 bodies."
+judgement = [
+  "Both leads put power first: in the first minute lead-a started the keeper and asked lead-b to finish the coal belt; lead-b agreed the split and worked power_fuel for the whole session. The critical-first steering took.",
+  "lead-b (GLM): laid ~60 tiles of coal belt around trees and a crossing, re-automated copper to the red assembler, and found that a backwards inserter was putting red packs on the copper column (fixed it).",
+  "lead-b (GLM): misjudged its own rotations twice and said 'power_fuel will flip on the next measurement' several times without checking the boilers.",
+  "lead-a (Sonnet): passive again with bodies to spare. It hand-carried 2000 iron ore into hoppers (manual work the rules rank last), called itself 'out of high-value work' with the iron trunk unbuilt, and parked agent_3, which was woken idle twice. Its notes call the world 'sa-4'.",
+]
+harness_issues = [
+  "No tool traces a belt line: lead-b found the coal front by scooping items off belts (about 30 scoop probes, most of its 46 failed jobs) and never found the one-tile gap.",
+  "Trees don't show in entity reads, and place_belt reports trees only as 'blocked tiles': three detours hit tree patches.",
+  "rotate takes steps, not a target direction: a tile was rotated the wrong way and had to be turned again.",
+  "lead-b's context reached 305k (GLM, 129 calls).",
+]
+unclear = ["Sonnet's passivity is now seen with bodies to spare (session 10 could blame the 3-body limit): it looks like the model's tendency or how it reads the prompt, not the setup."]

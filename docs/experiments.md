@@ -733,6 +733,16 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   the wrong items), rejected it and added L15. The reviewer had rejected lead-b's earlier, correct
   side-loading lesson for lack of evidence. Model history from the transcripts:
   docs/model-history.md (scripts/model_history.py, labels in docs/sessions.toml).
+- Session 11 (30 min; first with 5 bodies, critical checks, the right-now line and idle wakes;
+  lead-a Sonnet 5.5 $1.14 / 35 calls, lead-b GLM $1.03 / 129, reviewer $0.20 / 3): **the priority
+  took, the build didn't land.** Both leads put power first within a minute; lead-b worked the coal
+  belt to the boilers all session (~60 tiles around trees and a crossing) but a one-tile gap at
+  (44.5,-58.5) kept coal from the boilers (power_fuel still 0/3). lead-b also re-automated copper
+  to the red assembler and found a backwards inserter putting red packs on the copper column; red
+  reached 4.4/min mid-session, green 1.3. lead-a (Sonnet) was passive again with bodies to spare
+  (hand-carried 2000 ore, parked a body). Harness gaps: no belt-trace tool (lead-b probed with ~30
+  scoops), trees invisible in reads, rotate by steps. right-now: 180 injections, 0 failures; idle
+  wakes: 10.
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report

@@ -28,6 +28,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 8 | or-glm-flash | claude-sonnet-5 | 318 | $1.39 | 4 / 3 |
 | Session 9 | or-glm-flash | claude-sonnet-5 | 352 | $2.41 | 3 / 4 |
 | Session 10 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 153 | $1.53 | 5 / 3 |
+| Session 11 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 167 | $2.36 | 4 / 4 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -360,6 +361,36 @@ Notes counts include good calls under judgement; read the session for which way 
 
 - lead-a's passivity: Sonnet's judgement, or a lead with only a keeper body having no work? A run with the bodies swapped would tell.
 
+## Session 11
+
+2026-11-23 11:08 to 11:45. First with 5 bodies, critical checks, the right-now block and idle wakes. The coal belt to the boilers was laid but never delivered (a one-tile gap at (44.5,-58.5)); red packs up to 4.4/min mid-session; green 1.3/min; iron 0 at the end.
+
+**Setup:** lead-a anthropic/claude-sonnet-5-5, lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. New: critical checks first in checkpoints/progress, right-now line on every call (43 + 137 injections, 0 failures), idle wakes (10 sent), 5 bodies.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | anthropic/claude-sonnet-5-5 | low | 35 | $1.14 | 47k | 39 | 0 |  | 4 |
+| lead-b | otari/or-glm-flash | low | 129 | $1.03 | 305k | 251 | 8 | refused 8 | 46 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 3 | $0.20 | 38k | 6 | 1 | bad_args 1 | 0 |
+
+**Model judgement:**
+
+- Both leads put power first: in the first minute lead-a started the keeper and asked lead-b to finish the coal belt; lead-b agreed the split and worked power_fuel for the whole session. The critical-first steering took.
+- lead-b (GLM): laid ~60 tiles of coal belt around trees and a crossing, re-automated copper to the red assembler, and found that a backwards inserter was putting red packs on the copper column (fixed it).
+- lead-b (GLM): misjudged its own rotations twice and said 'power_fuel will flip on the next measurement' several times without checking the boilers.
+- lead-a (Sonnet): passive again with bodies to spare. It hand-carried 2000 iron ore into hoppers (manual work the rules rank last), called itself 'out of high-value work' with the iron trunk unbuilt, and parked agent_3, which was woken idle twice. Its notes call the world 'sa-4'.
+
+**Harness issues:**
+
+- No tool traces a belt line: lead-b found the coal front by scooping items off belts (about 30 scoop probes, most of its 46 failed jobs) and never found the one-tile gap.
+- Trees don't show in entity reads, and place_belt reports trees only as 'blocked tiles': three detours hit tree patches.
+- rotate takes steps, not a target direction: a tile was rotated the wrong way and had to be turned again.
+- lead-b's context reached 305k (GLM, 129 calls).
+
+**Unclear:**
+
+- Sonnet's passivity is now seen with bodies to spare (session 10 could blame the 3-body limit): it looks like the model's tendency or how it reads the prompt, not the setup.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -367,3 +398,5 @@ Tests and smoke runs outside any session window.
 | start | agent | model | calls | cost | file |
 |---|---|---|---|---|---|
 | 2026-11-23 04:49 | factorio-agents | anthropic/claude-sonnet-5-5 | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents--/2026-11-23T09-49-11-525Z_01a207cf-3be5-7416-a874-03aaae81b4ef.jsonl` |
+| 2026-11-23 11:02 | lead-b | otari/or-glm-flash | 8 | $0.03 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-23T16-02-42-939Z_01a20925-347b-7dbe-882b-519ddc299b3a.jsonl` |
+| 2026-11-23 11:02 | lead-a | anthropic/claude-sonnet-5-5 | 8 | $0.14 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-23T16-02-43-071Z_01a20925-34ff-78c9-b19e-983c89e261e2.jsonl` |
