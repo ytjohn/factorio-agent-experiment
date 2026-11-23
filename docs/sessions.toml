@@ -299,3 +299,18 @@ judgement = [
 harness_issues = [
   "right_now hit the gateway's 5 calls/s limit once in a burst (the line was skipped for that call). Fixed: right_now is exempt.",
 ]
+
+[[session]]
+name = "Session 15"
+from = "2026-11-23T14:12"
+to = "2026-11-23T14:50"
+summary = "Both leads on GLM. Best session yet: green packs used 4.1-5.2/min (labs fed directly from the row), 9 rocket-path techs (M1 criterion met), iron 4.7 -> 35-70/min, plate bus to the assembler row, red chain rebuilt end to end; red packs used 0.9/min (2 labs); no production removed; broken connections 4."
+harness = "lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5; 2/2 split; furnace_fuel as an advisory, removal notes, L21 and the operator note on the removed furnaces. Test going in (the user): if two GLM leads split into deferring vs productive, the deferral is the role, not the model."
+judgement = [
+  "Both leads productive, no deferral: they split the work by message (lead-a plates and the assembler row, lead-b the red chain and labs) and planned a lab hand-off together.",
+  "lead-a (148 calls, $0.92): built and traced a plate bus (3 underground pairs) from the smelting buffer to the assembler row, swapped a hand-fuelled outlet for an electric inserter.",
+  "lead-b (154 calls, $0.98): rebuilt the copper feed to the red assembler (corner fix, 22-tile column, underground under the coal lane) and found the lab corner sabotaged by earlier reversals (lab inserters draining labs, feeders backwards); restored every inserter.",
+]
+harness_issues = [
+  "The planner called copper the top bottleneck ('making 0/min') while ~10k copper plates sat in chests: it judged supply by production only. 5.8k of it was stranded in chests nothing unloads. Fixed after: supply judged by what consumers use, stranded stock and backed-up machines listed separately.",
+]

@@ -85,12 +85,15 @@ export function renderWake(ev: GatewayEvent, me: string): string {
           "working machines torn down outside a declared rebuild (to pass a check, or by mistake) usually cost output; " +
           "ask for them back unless the lead says why. If a CRITICAL item is open, your first improvement fixes it (name the " +
           "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +
-          `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts.${late}`;
+          `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts. ` +
+          `The report's science.stranded lists stock in chests nothing unloads: a chest-to-belt inserter is usually ` +
+          `the cheapest gain there is.${late}`;
       }
       return `checkpoint: factory report ${rep}\n` +
         "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
         "next. If a CRITICAL item is open, that is your improvement (agree with the other lead who builds it); " +
-        "otherwise start from the report's science.bottlenecks (what the mission's science is short of, deepest first; " +
+        "otherwise start from the report's science.bottlenecks and science.stranded (stock sitting in chests nothing " +
+        "unloads: an inserter from the chest onto the belt that needs it makes it flow; never hand-carry it) (what the mission's science is short of, deepest first; " +
         "fac_plan_production for the whole chain) and never add to science.surplus; then prefer removing manual work. " +
         "fac_note anything worth remembering next session (world facts, or a lesson about the game). " +
         `Then carry on.${late}`;

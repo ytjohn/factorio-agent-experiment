@@ -41,6 +41,12 @@ by a coal drill or another belt, from a chest a drill or inserter fills, or a co
 straight in. A belt that ends short of the boilers, carries no coal, or is loaded from a chest a
 body tops up, doesn't count.
 
+Stock in a chest that nothing unloads goes nowhere on its own: the report's `science.stranded` lists
+those piles (thousands of plates sitting next to a starved belt is common). An inserter from the chest
+onto the belt that needs it makes the stock flow; carrying it by hand doesn't. `science.backed_up`
+lists machines stopped with full output: what takes their output is the limit, so don't build more of
+them.
+
 The report also lists `advisories`: manual work worth automating when the critical list is clear,
 such as furnaces still fuelled by hand. Bring coal to them; don't remove them.
 

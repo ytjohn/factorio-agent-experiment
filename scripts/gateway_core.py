@@ -763,8 +763,11 @@ class Gateway:
             return None
         try:
             p = PN.plan(self.d, targets)
-            return {"targets": targets, "bottlenecks": p.get("bottlenecks"), "surplus": p.get("surplus"),
-                    "note": "fac_plan_production for the full chain"}
+            return {"targets": targets, "bottlenecks": p.get("bottlenecks"), "stranded": p.get("stranded"),
+                    "backed_up": p.get("backed_up"), "surplus": p.get("surplus"),
+                    "note": "stranded: stock in chests nothing unloads (put an inserter from the chest onto the belt "
+                            "that needs it); backed_up: machines stopped with full output (their consumer is the "
+                            "limit). fac_plan_production for the full chain"}
         except Exception as exc:
             return {"error": str(exc)[:120]}
 

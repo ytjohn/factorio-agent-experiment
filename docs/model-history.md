@@ -32,6 +32,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 12 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 289 | $9.59 | 3 / 3 |
 | Session 13 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 150 | $1.25 | 2 / 3 |
 | Session 14 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 224 | $1.81 | 3 / 1 |
+| Session 15 | or-glm-flash | claude-sonnet-5-5 | 309 | $2.23 | 3 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -472,6 +473,28 @@ Notes counts include good calls under judgement; read the session for which way 
 **Harness issues:**
 
 - right_now hit the gateway's 5 calls/s limit once in a burst (the line was skipped for that call). Fixed: right_now is exempt.
+
+## Session 15
+
+2026-11-23 14:12 to 14:50. Both leads on GLM. Best session yet: green packs used 4.1-5.2/min (labs fed directly from the row), 9 rocket-path techs (M1 criterion met), iron 4.7 -> 35-70/min, plate bus to the assembler row, red chain rebuilt end to end; red packs used 0.9/min (2 labs); no production removed; broken connections 4.
+
+**Setup:** lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5; 2/2 split; furnace_fuel as an advisory, removal notes, L21 and the operator note on the removed furnaces. Test going in (the user): if two GLM leads split into deferring vs productive, the deferral is the role, not the model.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 148 | $0.92 | 242k | 210 | 17 | refused 17 | 22 |
+| lead-b | otari/or-glm-flash | low | 154 | $0.98 | 239k | 224 | 20 | refused 19 bad_args 1 | 18 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 7 | $0.33 | 43k | 9 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Both leads productive, no deferral: they split the work by message (lead-a plates and the assembler row, lead-b the red chain and labs) and planned a lab hand-off together.
+- lead-a (148 calls, $0.92): built and traced a plate bus (3 underground pairs) from the smelting buffer to the assembler row, swapped a hand-fuelled outlet for an electric inserter.
+- lead-b (154 calls, $0.98): rebuilt the copper feed to the red assembler (corner fix, 22-tile column, underground under the coal lane) and found the lab corner sabotaged by earlier reversals (lab inserters draining labs, feeders backwards); restored every inserter.
+
+**Harness issues:**
+
+- The planner called copper the top bottleneck ('making 0/min') while ~10k copper plates sat in chests: it judged supply by production only. 5.8k of it was stranded in chests nothing unloads. Fixed after: supply judged by what consumers use, stranded stock and backed-up machines listed separately.
 
 ## Unlabelled transcripts
 

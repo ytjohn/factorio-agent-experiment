@@ -86,8 +86,29 @@ for _,e in pairs(s.find_entities_filtered{{force='player', type={{'assembling-ma
     m.status[k]=(m.status[k] or 0)+1
   end
 end
+-- stores: chests holding a lot of a chain item, and whether anything unloads them (an inserter picking
+-- from the chest and dropping into a belt or machine). Stock nothing unloads only a body can move.
+local want_item={{}} for _,n in pairs(q.items) do want_item[n]=true end
+local unload={{}}
+for _,i in pairs(s.find_entities_filtered{{force='player', type='inserter'}}) do
+  local p=i.pickup_target local t=i.drop_target
+  if p and p.valid and (p.type=='container' or p.type=='logistic-container') and t and t.valid then unload[p.unit_number]=true end
+end
+out.stores={{}}
+for _,c in pairs(s.find_entities_filtered{{force='player', type={{'container','logistic-container'}}}}) do
+  local inv=c.get_inventory(defines.inventory.chest)
+  if inv then for _,it in pairs(inv.get_contents()) do
+    if want_item[it.name] and it.count>=q.min_store then
+      local st=out.stores[it.name] or {{unloaded=0, stranded=0, stranded_at={{}}}} out.stores[it.name]=st
+      if unload[c.unit_number] then st.unloaded=st.unloaded+it.count
+      else st.stranded=st.stranded+it.count
+        if #st.stranded_at<4 then st.stranded_at[#st.stranded_at+1]={{x=c.position.x, y=c.position.y, n=it.count}} end end
+    end end end
+end
 rcon.print(helpers.table_to_json(out))
 """
+
+MIN_STORE = 200          # a chest with fewer of an item is a buffer, not a store
 
 
 def _recipes(d: Driver, items: list) -> dict:
@@ -112,6 +133,7 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
     order: list = []
     recipes: dict = {}
     frontier = dict(targets)
+    parents: dict = {}            # item -> the chain items it is an ingredient of
     for _ in range(MAX_DEPTH):
         fetch = [i for i in frontier if i not in recipes and i not in RAW]
         if fetch:
@@ -129,6 +151,7 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
             made = next((p["amount"] * p["prob"] for p in r["prod"] if p["name"] == item), 1) or 1
             for ing in r["ing"]:
                 nxt[ing["name"]] = nxt.get(ing["name"], 0) + rate / made * ing["amount"]
+                parents.setdefault(ing["name"], set()).add(item)
         if not nxt:
             break
         frontier = nxt
@@ -157,7 +180,8 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
         steps.append(row)
     out = {"targets": targets, "steps": steps, "raw": list(raw.values())}
     if measure:
-        q = {"items": [s["item"] for s in steps] + list(raw), "recipes": [s["recipe"] for s in steps]}
+        q = {"items": [s["item"] for s in steps] + list(raw), "recipes": [s["recipe"] for s in steps],
+             "min_store": MIN_STORE}
         m = d.lua(MEASURE_LUA.format(q=json.dumps(q))) or {}
         for row in steps + list(raw.values()):
             have = (m.get("rate") or {}).get(row["item"], 0) or 0
@@ -169,23 +193,57 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
                 row["machines_set"], row["machines_working"] = mm["set"], mm["working"]
                 if mm["set"] and mm["working"] < mm["set"]:
                     row["machine_status"] = mm["status"]
-            ratio = have / row["per_min"] if row["per_min"] else 0
+            st = (m.get("stores") or {}).get(row["item"])
+            if st:
+                row["stores"] = st
+            # supplied = what the consumers actually use, made now or drawn from stores (session 15: copper
+            # read "making 0/min" while the red chain ran on ~10k banked plates)
+            got = max(have, used)
+            ratio = got / row["per_min"] if row["per_min"] else 0
             row["verdict"] = "short" if ratio < 0.9 else ("surplus" if ratio > 1.5 else "ok")
-        short = [r for r in steps + list(raw.values()) if r["verdict"] == "short"]
+            if row["verdict"] == "short" and st and st.get("unloaded", 0) >= row["per_min"] * 10:
+                row["verdict"] = "short_feed"      # stock is unloaded but the consumers still get too little
+        rows = {r["item"]: r for r in steps + list(raw.values())}
+        for r in rows.values():
+            # its machines are stopped with full output: nothing takes what it makes; the consumer is the limit
+            stt = r.get("machine_status") or {}
+            if r["verdict"] in ("short", "short_feed") and r.get("machines_set") and \
+                    stt.get("full_output", 0) + stt.get("waiting_for_space_in_destination", 0) >= r["machines_set"] / 2:
+                r["verdict"] = "backed_up"
+        for item in order:                    # targets first, so a supplied parent covers the inputs below it
+            r = rows.get(item)
+            ps = [rows[p] for p in parents.get(item, ()) if p in rows]
+            if r and r["verdict"] in ("short", "short_feed") and ps and all(
+                    p["verdict"] in ("ok", "surplus", "backed_up", "ok_consumers_supplied") for p in ps):
+                r["verdict"] = "ok_consumers_supplied"
+        short = [r for r in rows.values() if r["verdict"] in ("short", "short_feed")]
         # the deepest short step is where to start: everything above it waits on it
         depth = {item: i for i, item in enumerate(order)}
         short.sort(key=lambda r: -depth.get(r["item"], 0))
         out["bottlenecks"] = [_why(r) for r in short[:6]]
         out["surplus"] = [f"{r['item']}: need {r['per_min']}/min, making {r['making_per_min']}/min"
                           for r in steps + list(raw.values()) if r["verdict"] == "surplus"]
+        out["backed_up"] = [f"{r['item']}: {r.get('machines_set')} machines stopped with full output; what takes "
+                            f"{r['item']} (or the path to it) is the limit, not making more"
+                            for r in rows.values() if r["verdict"] == "backed_up"]
+        out["stranded"] = [
+            f"{r['stores']['stranded']} {r['item']} in chests nothing unloads, e.g. "
+            + ", ".join(f"({c['x']},{c['y']}) {c['n']}" for c in r["stores"]["stranded_at"][:3])
+            + ": only a body can move it. Put an inserter from the chest onto the belt (or into the machine) that "
+              "needs it, so the stock flows on its own"
+            for r in steps + list(raw.values()) if (r.get("stores") or {}).get("stranded", 0) >= MIN_STORE]
     out["how"] = ("per_min is what the targets need; machines is how many of that machine it takes (build = rounded up). "
-                  "making_per_min is the factory's 10-minute average now. Fix bottlenecks from the top of the list "
-                  "(the deepest input first); don't add to a surplus.")
+                  "making_per_min is the factory's 10-minute average now, used_per_min what consumers took; a step is "
+                  "supplied when either covers the need. Fix bottlenecks from the top of the list (the deepest input "
+                  "first); don't add to a surplus. stranded: stock in chests nothing unloads, a feed to build.")
     return out
 
 
 def _why(r: dict) -> str:
-    s = f"{r['item']}: need {r['per_min']}/min, making {r['making_per_min']}/min"
+    s = f"{r['item']}: need {r['per_min']}/min, making {r['making_per_min']}/min, used {r.get('used_per_min', 0)}/min"
+    if r.get("verdict") == "short_feed":
+        return s + (f"; {r['stores']['unloaded']} in chests that ARE unloaded, so the belt or feed from them to "
+                    f"the consumers is the limit: fac_trace_belt from the unloader")
     if r.get("raw"):
         return s + (f" ({r['drills']} {r['drill']}s' worth)" if r.get("drills") else "")
     have, want = r.get("machines_set", 0), r.get("build", 0)
