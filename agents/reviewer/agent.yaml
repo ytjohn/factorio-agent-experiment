@@ -18,14 +18,14 @@ channels:
     controller: reviewer
     gateway_url: ws://127.0.0.1:27100
     coalesce_ms: 3000
-    budget_usd_per_day: 2
+    budget_usd_per_day: 3
     wait_cap_minutes: 25
 
 pi:
   # Judgment matters more than volume here and it wakes rarely: Claude Sonnet, capped at $2/day.
   # For GLM instead: provider otari, model or-glm-flash.
   provider: anthropic
-  model: claude-sonnet-5
+  model: claude-sonnet-5-5
   thinking_level: low
   extensions: false
   skills: false

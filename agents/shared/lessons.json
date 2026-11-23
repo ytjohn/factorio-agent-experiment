@@ -86,5 +86,13 @@
   "curated_by": "operator",
   "t": 1795409438,
   "from": "pb107c6"
+ },
+ {
+  "id": "L15",
+  "text": "A belt ending into the SIDE of another belt (side-loading) does transfer: its items go onto the near lane of the other belt. It stops only when that lane is full and not moving, which looks like 'the merge doesn't work'. Check the target lane's contents (fac_entities / check_connections contamination): a lane packed with the wrong item (e.g. science packs on a copper line) blocks every join into it. Verified at (29.5,-30.5) and (34.5,-87.5), 2026-11-23.",
+  "by": "operator",
+  "curated_by": "operator",
+  "t": 1795429244,
+  "from": "p0fcebe"
  }
 ]

@@ -28,3 +28,5 @@ print(GatewayClient("operator").call("session_ending", {"minutes": float(sys.arg
 PY
 wait "${pids[@]}" || true
 echo "session $stamp ended $(date +%T)"
+# which model ran what (from the transcripts); label the session in docs/sessions.toml
+"$ROOT/.venv/bin/python" "$ROOT/scripts/model_history.py" --write || true

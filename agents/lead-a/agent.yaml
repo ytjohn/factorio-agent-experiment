@@ -18,14 +18,14 @@ channels:
     controller: lead-a
     gateway_url: ws://127.0.0.1:27100
     coalesce_ms: 15000
-    budget_usd_per_day: 5
+    budget_usd_per_day: 12
     wait_cap_minutes: 15
 
 pi:
-  # otari GLM 5.3 Flash (agents/pi-models.json, key OTARI_FLEET_API_KEY from doppler).
-  # For Claude instead: provider anthropic, model claude-sonnet-5 (ANTHROPIC_API_KEY).
-  provider: otari
-  model: or-glm-flash
+  # Sonnet 5.5 (session 10 model comparison; lead-b stays on GLM). Key ANTHROPIC_API_KEY from doppler.
+  # For GLM instead: provider otari, model or-glm-flash.
+  provider: anthropic
+  model: claude-sonnet-5-5
   thinking_level: low
   extensions: false
   skills: false

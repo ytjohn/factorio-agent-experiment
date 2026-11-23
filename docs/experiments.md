@@ -722,6 +722,17 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   about tool or game behaviour; place_belt rotates existing belts and reports WRONG_DIRECTION;
   memory writes locked (3 notes failed on a temp-file race, retried OK); start prompt and lead
   checkpoints point at plan_production, guide and rebuild_start. Context rose to 256k (cost).
+- Session 10 (30 min; **model comparison**: lead-a on Sonnet 5.5, lead-b on GLM, reviewer on
+  Sonnet 5.5; lead-a $0.57 / 17 calls, lead-b $0.76 / 132, reviewer $0.21 / 4; total $1.54): the
+  base started with the power out (keep_fueled ends with each session). lead-a saw it at once and
+  restarted the keeper, then lent its building body to lead-b and waited 11 minutes; it never
+  used the planner or guide. lead-b did the repairs (75-belt loop, 22-tile copper gap, a 140-tile
+  coal belt); red packs 2.5-3.2/min mid-session, then the red assembler ran out of copper; iron
+  0/min (12 electric drills still blocked). lead-b proposed "T-merges don't transfer"; the
+  operator checked both joins in game (a corner and a side-load, each blocked by a lane packed with
+  the wrong items), rejected it and added L15. The reviewer had rejected lead-b's earlier, correct
+  side-loading lesson for lack of evidence. Model history from the transcripts:
+  docs/model-history.md (scripts/model_history.py, labels in docs/sessions.toml).
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report

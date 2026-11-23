@@ -1,0 +1,369 @@
+# Model history
+
+Which model ran each agent in each session, read from the transcripts by
+`scripts/model_history.py` (regenerate with `--write`). Session labels, harness state and the
+judgement-vs-harness notes come from `docs/sessions.toml`; per-session detail is in
+`docs/experiments.md`.
+
+Columns: model calls, cost (as the harness priced it), the largest context sent in one call,
+tool calls, tool calls that returned an error (kinds: bad_args = the schema rejected the arguments;
+refused = the game or a gateway rule said no; internal = a harness bug), and jobs that failed.
+
+## Timeline
+
+| session | leads | reviewer | calls | cost | judgement / harness notes |
+|---|---|---|---|---|---|
+| E10 expedition lead | claude-opus-5-5 | - | 8 | $0.09 | 1 / 1 |
+| E11 lead build run | claude-opus-5-5 | - | 45 | $0.39 | 0 / 1 |
+| E12 mission run | claude-opus-5-5 | - | 58 | $0.80 | 1 / 2 |
+| E14 runs 1-3 | claude-sonnet-5 | - | 394 | $14.09 | 0 / 3 |
+| E14 run 4 | or-glm-flash | - | 23 | $0.03 | 1 / 1 |
+| Duo runs 1-3 | or-glm-flash | - | 258 | $0.38 | 2 / 4 |
+| Sessions 1-2 | or-glm-flash | - | 535 | $1.47 | 2 / 2 |
+| Session 3 | or-glm-flash | claude-sonnet-5 | 537 | $1.70 | 1 / 3 |
+| Session 4 | or-glm-flash | claude-sonnet-5 | 1081 | $5.03 | 1 / 2 |
+| Session 5 | - | claude-sonnet-5 | 18 | $0.41 | 2 / 2 |
+| Session 6 | or-glm-flash | claude-sonnet-5 | 244 | $1.10 | 2 / 1 |
+| Session 7 | or-glm-flash | claude-sonnet-5 | 333 | $1.56 | 2 / 1 |
+| Session 8 | or-glm-flash | claude-sonnet-5 | 318 | $1.39 | 4 / 3 |
+| Session 9 | or-glm-flash | claude-sonnet-5 | 352 | $2.41 | 3 / 4 |
+| Session 10 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 153 | $1.53 | 5 / 3 |
+
+Notes counts include good calls under judgement; read the session for which way each went.
+
+## E10 expedition lead
+
+2026-11-21 21:35 to 21:55. One Opus mind directs three explorers (explore legs, world memory). Found 3 patches.
+
+**Setup:** scripts/lead.py: manual tool loop, Python SDK, claude-opus-5-5, effort medium, 5 tools, auto caching.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead.py | anthropic/claude-opus-5-5 |  | 8 | $0.09 | 6k | 15 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Good: read the world first, spread agents to the least-charted directions, dropped coal from a stop_on after a find, accurate summary.
+
+**Harness issues:**
+
+- agent_1's unstick back-offs at the water's edge did not move it (walk recovery bug, fixed after).
+
+## E11 lead build run
+
+2026-11-21 22:05 to 22:30. Opus lead with the new gather/craft/build tools: drills on patches.
+
+**Setup:** scripts/lead.py, claude-opus-5-5, effort medium; build tools gather, craft, smelt, build_drill, collect, refuel; goto added after.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead.py | anthropic/claude-opus-5-5 |  | 45 | $0.39 | 22k | 60 | 1 | tool 1 | 0 |
+
+**Harness issues:**
+
+- agent_2 left idle with no hint that it was idle (goto tool and idle-agent hints added after).
+
+## E12 mission run
+
+2026-11-21 22:55 to 23:30. Unattended: build a 4-per-side iron smelting column from agent-made parts. Built and running, 58 turns, $0.80.
+
+**Setup:** scripts/lead.py, claude-opus-5-5, effort medium, 19 tools (strict schemas dropped: grammar too large).
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead.py | anthropic/claude-opus-5-5 |  | 58 | $0.80 | 39k | 111 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Good: sensible work split across three agents, furnace hand-off via chest, honest summary of what limits the build.
+
+**Harness issues:**
+
+- load_plan 'out of reach' (approach walk not verified); gather 'not within reach' (arrival tolerance > mining reach); load_plan starved the right coal hopper. All fixed after.
+- Coal ran out on every drill after the run: no upkeep behaviour existed yet.
+
+## E14 runs 1-3
+
+2026-11-22 10:30 to 11:00. First spindle-next controller through the gateway, lead-a on Sonnet 5. Run 1 cost $13.19 in 7 minutes.
+
+**Setup:** spindle-next + pi, plugin spindle-plugin/, gateway on the dev world; lead-a anthropic/claude-sonnet-5, thinking low.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | anthropic/claude-sonnet-5 | low | 1 | $0.00 | 0k | 0 | 0 |  | 0 |
+| lead-a | anthropic/claude-sonnet-5 | low | 314 | $13.19 | 419k | 386 | 1 | refused 1 | 0 |
+| lead-a | anthropic/claude-sonnet-5 | low | 46 | $0.55 | 61k | 54 | 0 |  | 0 |
+| lead-a | anthropic/claude-sonnet-5 | low | 33 | $0.34 | 37k | 56 | 0 |  | 0 |
+
+**Harness issues:**
+
+- Run 1: no gateway event ever reached the model (pi follow-ups lost after fac_wait), so it ran blind and polled fac_jobs; 314 calls, context 419k. Events now always steer.
+- The spend cap held new events but could not stop a run in progress (fixed).
+- Agents hand-mined while stores were full: no stocks/fetch tools yet (added).
+
+## E14 run 4
+
+2026-11-22 11:00 to 11:15. Same test on otari GLM 5.3 Flash: 13x cheaper. Controllers default to GLM from here.
+
+**Setup:** As runs 1-3; lead-a otari/or-glm-flash.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 23 | $0.03 | 30k | 50 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Good: claimed M1, checked stocks, fetched, crafted, planned two columns; noticed two plans got the same id.
+
+**Harness issues:**
+
+- Plan ids reused after cleanup (len+1), so one plan overwrote another (fixed).
+
+## Duo runs 1-3
+
+2026-11-22 11:15 to 12:30. Both leads on GLM, dev world: role split by message, first lease trade, fuel keeper.
+
+**Setup:** Gateway building tools arrive between runs (entities, find_spot, place, place_belt, keep_fueled...).
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 27 | $0.03 | 32k | 48 | 7 | refused 7 | 1 |
+| lead-b | otari/or-glm-flash | low | 36 | $0.03 | 25k | 47 | 2 | refused 2 | 0 |
+| lead-a | otari/or-glm-flash | low | 35 | $0.05 | 36k | 56 | 0 |  | 0 |
+| lead-b | otari/or-glm-flash | low | 24 | $0.03 | 35k | 40 | 1 | refused 1 | 1 |
+| lead-a | otari/or-glm-flash | low | 93 | $0.18 | 71k | 107 | 3 | refused 3 | 7 |
+| lead-b | otari/or-glm-flash | low | 43 | $0.06 | 37k | 61 | 0 |  | 1 |
+
+**Model judgement:**
+
+- lead-a twice cancelled its own fuel keeper to use the body elsewhere; in duo 3 it cancelled it to load labs and the furnaces ran dry.
+- Six hand-picked offshore-pump positions, all invalid, before using find_spot.
+
+**Harness issues:**
+
+- Duo 1: no general placement tool, and structures listed only burner-era entities, so the steam plant and labs were invisible (tools added).
+- place_pole_line's last pole snapped onto a burner drill (fixed).
+- find_spot placed big entities edge to edge, so a builder walled itself in (1-tile gap added).
+- fetch of an item with no stores 'succeeded' with got: 0.
+
+## Sessions 1-2
+
+2026-11-22 12:35 to 13:30. First sa-1 sessions (15 + 25 min, the second continued the first: one transcript per lead). M0 done.
+
+**Setup:** Both leads otari/or-glm-flash, continuing sessions, no reviewer. Game chat to controllers added between the two.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 358 | $1.17 | 159k | 430 | 6 | refused 5 bad_args 1 | 18 |
+| lead-b | otari/or-glm-flash | low | 177 | $0.30 | 70k | 204 | 3 | refused 2 bad_args 1 | 11 |
+
+**Model judgement:**
+
+- About 8 messages to settle roles: each accepted the other's earlier proposal as they crossed.
+- The keeper stood idle by the spawn chest with 60 iron ore in it beside two fuelled, empty furnaces; bodies jammed at the chest. Fixed only after an operator message.
+
+**Harness issues:**
+
+- keep_fueled could start with 2 furnaces to tend (now needs 3+ drills or a boiler); no stall list in progress (added).
+- Continuing sessions: lead-a made 157 runs, cost growing with context.
+
+## Session 3
+
+2026-11-22 14:15 to 15:05. First with the reviewer. Iron 63/min (M1 criterion met), 4 electric drills on a pole line.
+
+**Setup:** Leads otari/or-glm-flash, fresh sessions; reviewer anthropic/claude-sonnet-5 (checkpoints, factory_report).
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 287 | $0.71 | 130k | 323 | 0 |  | 21 |
+| lead-b | otari/or-glm-flash | low | 212 | $0.46 | 104k | 223 | 0 |  | 7 |
+| reviewer | anthropic/claude-sonnet-5 | low | 38 | $0.52 | 42k | 41 | 1 | bad_args 1 | 0 |
+
+**Model judgement:**
+
+- Reviewer good: suggestions tracked the real state and followed up checkpoint to checkpoint; weighed a human's chat suggestion.
+
+**Harness issues:**
+
+- Bodies wedged: walk stall detection skipped walks with a path_id, which the mod keeps for the whole walk (fixed mid-session).
+- The gateway restart orphaned a walk; the mod refused new walks for ~6 min and both lead-a and the reviewer reported it as wedged (fixed).
+- Reviewer woke on every research/mission event: 7 reviews instead of 2-3 (wake filter added).
+
+## Session 4
+
+2026-11-22 15:05 to 16:30. Copper 37/min and red science 9.9/min met. Lead transcripts continue into session 5 (cost split in experiments.md).
+
+**Setup:** Leads otari/or-glm-flash, continue_session true; reviewer anthropic/claude-sonnet-5.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 619 | $2.68 | 221k | 663 | 2 | bad_args 1 refused 1 | 34 |
+| lead-b | otari/or-glm-flash | low | 455 | $2.16 | 270k | 463 | 0 |  | 18 |
+| reviewer | anthropic/claude-sonnet-5 | low | 7 | $0.19 | 23k | 7 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Heavy carrying: 1079 iron and 813 copper plates by hand in the reviewer's window instead of automating.
+
+**Harness issues:**
+
+- Approach aimed 2 tiles from the target inside a pocket of machines (reach is 10): 91 s to reach a chest; stall check missed a twitching body (both fixed mid-session).
+- A turn per job result, many short jobs: 187 and 175 runs.
+
+## Session 5
+
+2026-11-22 17:05 to 18:00. A step back: iron 0/min, 0 of 12 electric drills working. The leads continued their session 4 transcripts, so their rows are under session 4.
+
+**Setup:** As session 4; leads batch events over 15 s. Lead context 150-270k per call from carried sessions.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| reviewer | anthropic/claude-sonnet-5 | low | 18 | $0.41 | 39k | 19 | 6 | bad_args 6 | 0 |
+
+**Model judgement:**
+
+- All 12 electric iron drills on waiting_for_space all session; the reviewer flagged it every checkpoint; lead-b reported it fixed because its jobs succeeded, not because the drills ran.
+- lead-a took all three bodies for green science, leaving lead-b none; a furnace imbalance stayed open 4 checkpoints.
+
+**Harness issues:**
+
+- Carried history (continue_session) made each call 150-270k tokens; stale history may be why leads believed old fixes.
+- Jobs reported 'placed N' with no sign the build worked (connection check added in session 7).
+
+**Unclear:**
+
+- Whether lead-b's 'fixed' belief was judgement or stale context: both were present.
+
+## Session 6
+
+2026-11-22 18:00 to 19:00. Recovery: iron 46/min, copper 34.5/min, cost halved.
+
+**Setup:** Fresh lead sessions with a fac_reports handoff; each lead keeps a body; rule: fixed means the status says so.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 131 | $0.44 | 133k | 156 | 11 | refused 10 bad_args 1 | 7 |
+| lead-b | otari/or-glm-flash | low | 100 | $0.28 | 103k | 123 | 0 |  | 1 |
+| reviewer | anthropic/claude-sonnet-5 | low | 13 | $0.38 | 33k | 14 | 3 | bad_args 3 | 0 |
+
+**Model judgement:**
+
+- Good: lead-b automated the west copper row and checked it by status.
+- The drill jam at the belt end (52.5,-84.5) stayed open for a 3rd session; red science 0 at the end (labs missing packs).
+
+**Harness issues:**
+
+- No way to see why a belt line was dead (connection check came next).
+
+## Session 7
+
+2026-11-22 19:45 to 20:40. Best yet: iron 76/min, copper 41/min, 10 of 12 electric drills working.
+
+**Setup:** Templates, save_template, ghost plans, the connection check in every build job and report.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 204 | $0.90 | 189k | 233 | 1 | refused 1 | 16 |
+| lead-b | otari/or-glm-flash | low | 118 | $0.37 | 116k | 138 | 1 | refused 1 | 6 |
+| reviewer | anthropic/claude-sonnet-5 | low | 11 | $0.29 | 32k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Good: lead-a traced the drill jam with the connection check (five dead belt ends, a 79-belt loop) and fixed it; found the green-only lab filter.
+- Looked at templates once and placed none (the work was repair).
+
+**Harness issues:**
+
+- Lead context reached 190k by the end (cost).
+
+## Session 8
+
+2026-11-22 20:40 to 21:40. First with memory. Iron 91/min, copper 34/min, green science started.
+
+**Setup:** World notes, shared lessons curated by the reviewer, wake seed, session_ending warning.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 154 | $0.50 | 156k | 187 | 6 | refused 6 | 16 |
+| lead-b | otari/or-glm-flash | low | 154 | $0.47 | 144k | 185 | 8 | refused 8 | 5 |
+| reviewer | anthropic/claude-sonnet-5 | low | 10 | $0.41 | 37k | 17 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Good: lead-b built a 12-furnace column from a plan (94/94 ghosts).
+- A lead proposed a wrong lesson (L4: the drill check gives false positives) and the reviewer accepted it; the operator retired it.
+- lead-a broke the working lab feed by removing an inserter filter and putting stone in the box (the user fixed it).
+- Missions chased plate rates, so the leads overbuilt iron while science starved (mission design, but they followed it literally).
+
+**Harness issues:**
+
+- The connection check crashed once undergrounds existed (2.x API name) at the last checkpoint.
+- The session_ending text said 'finish or cancel your jobs', so lead-a cancelled the fuel keeper and the base starved at the end.
+- No tool to set an inserter filter (mod backlog).
+
+## Session 9
+
+2026-11-22 23:00 to 23:55. Poor: red science peaked at 5.3/min, ended 1.6; iron fell to 8/min.
+
+**Setup:** Science missions, plan_production, fac_guide, declared rebuilds; lessons L1-L12 in context.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 175 | $1.08 | 256k | 216 | 4 | refused 3 bad_args 1 | 9 |
+| lead-b | otari/or-glm-flash | low | 166 | $0.90 | 220k | 203 | 3 | refused 3 | 4 |
+| reviewer | anthropic/claude-sonnet-5 | low | 11 | $0.43 | 47k | 17 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Two wrong lessons proposed and accepted (L10 inserter faces its drop side; L11 place_belt flows backwards); the reviewer rejected lead-a's correct counter-lesson as a duplicate. The leads then spent much of the session on orientation.
+- Neither lead called plan_production, guide or rebuild_start (but see harness: the start prompt didn't name them).
+- Contaminated belts: transport belts on a red-ingredient belt, gears on a cable/iron belt.
+
+**Harness issues:**
+
+- place_belt over an existing belt kept the old direction (fast replace): the real cause behind L11 (fixed, now reports WRONG_DIRECTION).
+- The start prompt still named only the old tools.
+- Memory temp-file race: 3 notes failed and were retried (fixed).
+- Lead context reached 256k.
+
+**Unclear:**
+
+- L11: the leads saw belts flowing the wrong way, which was real; blaming the direction rule rather than the fast replace was judgement.
+
+## Session 10
+
+2026-11-23 04:45 to 05:25. Model comparison: lead-a on Sonnet 5.5, lead-b on GLM, same world and harness, 30 min. Started with the power out; red packs recovered to 2.5-3.2/min mid-session, then the red assembler ran out of copper. Iron 0/min all session (12 electric drills blocked).
+
+**Setup:** As session 9 plus its fixes; lead-a anthropic/claude-sonnet-5-5, lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | anthropic/claude-sonnet-5-5 | low | 17 | $0.57 | 66k | 22 | 1 | refused 1 | 1 |
+| lead-b | otari/or-glm-flash | low | 132 | $0.76 | 233k | 166 | 1 | refused 1 | 4 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 4 | $0.21 | 37k | 9 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-a (Sonnet): saw at once that the boilers were out of coal and restarted the keeper; terse and cheap per decision (17 calls, $0.57).
+- lead-a (Sonnet): passive. It lent its only building body to lead-b, then spent 11 minutes in fac_wait; it asked for a body back only 7 minutes before the end. It never called plan_production or guide, although the start prompt names both. Its world note calls the world 'sa-2'.
+- lead-b (GLM): did all the repair work (132 calls, $0.76): plan_production once, check_connections 7x; fixed a 75-belt loop and a 22-tile gap in the copper line; laid a 140-tile coal belt.
+- lead-b (GLM): misread two belts packed with the wrong items as 'T-merges don't transfer' and proposed that as a lesson (operator rejected it with evidence, added L15). Its earlier, correct lesson (side-fed belts do pass items) was rejected by the reviewer.
+- Reviewer (Sonnet 5.5): accurate assessments, but rejected lead-b's correct lesson as 'lacks before/after evidence': the evidence rule from session 9 now cuts both ways.
+
+**Harness issues:**
+
+- The base starts each session with the power out: keep_fueled ends with the session, so the boilers run dry between sessions ('the same keeper lapse as every session start', the reviewer).
+- fac_gather for 150 coal timed out after 630 s (mining timeout), costing lead-a's only body 10 minutes.
+- Three bodies for two leads: with one body on fuel duty, lead-a had nothing to do once it lent agent_1.
+
+**Unclear:**
+
+- lead-a's passivity: Sonnet's judgement, or a lead with only a keeper body having no work? A run with the bodies swapped would tell.
+
+## Unlabelled transcripts
+
+Tests and smoke runs outside any session window.
+
+| start | agent | model | calls | cost | file |
+|---|---|---|---|---|---|
+| 2026-11-23 04:49 | factorio-agents | anthropic/claude-sonnet-5-5 | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents--/2026-11-23T09-49-11-525Z_01a207cf-3be5-7416-a874-03aaae81b4ef.jsonl` |

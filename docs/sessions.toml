@@ -1,0 +1,231 @@
+# Every LLM-driven run, labelled for judging the model against the harness.
+#
+# The transcripts say which model ran (scripts/model_history.py reads them; a transcript belongs to
+# the session whose window holds its start). This file adds what the transcripts can't: which
+# session it was, what the harness had at the time, and what went wrong, split three ways:
+#   judgement       the model had what it needed (tools, information, rules) and chose badly
+#   harness_issues  the tools, prompts, events or game API misled it, broke, or were missing
+#   unclear         both, or not known yet
+# Times are local (the server's clock). Details: docs/experiments.md.
+# Render: .venv/bin/python scripts/model_history.py --write  ->  docs/model-history.md
+
+# ---------------------------------------------------------------- Python era: scripts/lead.py
+[[session]]
+name = "E10 expedition lead"
+from = "2026-11-21T21:35"
+to = "2026-11-21T21:55"
+summary = "One Opus mind directs three explorers (explore legs, world memory). Found 3 patches."
+harness = "scripts/lead.py: manual tool loop, Python SDK, claude-opus-5-5, effort medium, 5 tools, auto caching."
+judgement = [
+  "Good: read the world first, spread agents to the least-charted directions, dropped coal from a stop_on after a find, accurate summary.",
+]
+harness_issues = [
+  "agent_1's unstick back-offs at the water's edge did not move it (walk recovery bug, fixed after).",
+]
+
+[[session]]
+name = "E11 lead build run"
+from = "2026-11-21T22:05"
+to = "2026-11-21T22:30"
+summary = "Opus lead with the new gather/craft/build tools: drills on patches."
+harness = "scripts/lead.py, claude-opus-5-5, effort medium; build tools gather, craft, smelt, build_drill, collect, refuel; goto added after."
+harness_issues = [
+  "agent_2 left idle with no hint that it was idle (goto tool and idle-agent hints added after).",
+]
+
+[[session]]
+name = "E12 mission run"
+from = "2026-11-21T22:55"
+to = "2026-11-21T23:30"
+summary = "Unattended: build a 4-per-side iron smelting column from agent-made parts. Built and running, 58 turns, $0.80."
+harness = "scripts/lead.py, claude-opus-5-5, effort medium, 19 tools (strict schemas dropped: grammar too large)."
+judgement = [
+  "Good: sensible work split across three agents, furnace hand-off via chest, honest summary of what limits the build.",
+]
+harness_issues = [
+  "load_plan 'out of reach' (approach walk not verified); gather 'not within reach' (arrival tolerance > mining reach); load_plan starved the right coal hopper. All fixed after.",
+  "Coal ran out on every drill after the run: no upkeep behaviour existed yet.",
+]
+
+# ---------------------------------------------------------------- spindle era: E14 on the dev world
+[[session]]
+name = "E14 runs 1-3"
+from = "2026-11-22T10:30"
+to = "2026-11-22T11:00"
+summary = "First spindle-next controller through the gateway, lead-a on Sonnet 5. Run 1 cost $13.19 in 7 minutes."
+harness = "spindle-next + pi, plugin spindle-plugin/, gateway on the dev world; lead-a anthropic/claude-sonnet-5, thinking low."
+harness_issues = [
+  "Run 1: no gateway event ever reached the model (pi follow-ups lost after fac_wait), so it ran blind and polled fac_jobs; 314 calls, context 419k. Events now always steer.",
+  "The spend cap held new events but could not stop a run in progress (fixed).",
+  "Agents hand-mined while stores were full: no stocks/fetch tools yet (added).",
+]
+
+[[session]]
+name = "E14 run 4"
+from = "2026-11-22T11:00"
+to = "2026-11-22T11:15"
+summary = "Same test on otari GLM 5.3 Flash: 13x cheaper. Controllers default to GLM from here."
+harness = "As runs 1-3; lead-a otari/or-glm-flash."
+judgement = [
+  "Good: claimed M1, checked stocks, fetched, crafted, planned two columns; noticed two plans got the same id.",
+]
+harness_issues = ["Plan ids reused after cleanup (len+1), so one plan overwrote another (fixed)."]
+
+[[session]]
+name = "Duo runs 1-3"
+from = "2026-11-22T11:15"
+to = "2026-11-22T12:30"
+summary = "Both leads on GLM, dev world: role split by message, first lease trade, fuel keeper."
+harness = "Gateway building tools arrive between runs (entities, find_spot, place, place_belt, keep_fueled...)."
+judgement = [
+  "lead-a twice cancelled its own fuel keeper to use the body elsewhere; in duo 3 it cancelled it to load labs and the furnaces ran dry.",
+  "Six hand-picked offshore-pump positions, all invalid, before using find_spot.",
+]
+harness_issues = [
+  "Duo 1: no general placement tool, and structures listed only burner-era entities, so the steam plant and labs were invisible (tools added).",
+  "place_pole_line's last pole snapped onto a burner drill (fixed).",
+  "find_spot placed big entities edge to edge, so a builder walled itself in (1-tile gap added).",
+  "fetch of an item with no stores 'succeeded' with got: 0.",
+]
+
+# ---------------------------------------------------------------- sa-1 (Space Age), the play world
+[[session]]
+name = "Sessions 1-2"
+from = "2026-11-22T12:35"
+to = "2026-11-22T13:30"
+summary = "First sa-1 sessions (15 + 25 min, the second continued the first: one transcript per lead). M0 done."
+harness = "Both leads otari/or-glm-flash, continuing sessions, no reviewer. Game chat to controllers added between the two."
+judgement = [
+  "About 8 messages to settle roles: each accepted the other's earlier proposal as they crossed.",
+  "The keeper stood idle by the spawn chest with 60 iron ore in it beside two fuelled, empty furnaces; bodies jammed at the chest. Fixed only after an operator message.",
+]
+harness_issues = [
+  "keep_fueled could start with 2 furnaces to tend (now needs 3+ drills or a boiler); no stall list in progress (added).",
+  "Continuing sessions: lead-a made 157 runs, cost growing with context.",
+]
+
+[[session]]
+name = "Session 3"
+from = "2026-11-22T14:15"
+to = "2026-11-22T15:05"
+summary = "First with the reviewer. Iron 63/min (M1 criterion met), 4 electric drills on a pole line."
+harness = "Leads otari/or-glm-flash, fresh sessions; reviewer anthropic/claude-sonnet-5 (checkpoints, factory_report)."
+judgement = [
+  "Reviewer good: suggestions tracked the real state and followed up checkpoint to checkpoint; weighed a human's chat suggestion.",
+]
+harness_issues = [
+  "Bodies wedged: walk stall detection skipped walks with a path_id, which the mod keeps for the whole walk (fixed mid-session).",
+  "The gateway restart orphaned a walk; the mod refused new walks for ~6 min and both lead-a and the reviewer reported it as wedged (fixed).",
+  "Reviewer woke on every research/mission event: 7 reviews instead of 2-3 (wake filter added).",
+]
+
+[[session]]
+name = "Session 4"
+from = "2026-11-22T15:05"
+to = "2026-11-22T16:30"
+summary = "Copper 37/min and red science 9.9/min met. Lead transcripts continue into session 5 (cost split in experiments.md)."
+harness = "Leads otari/or-glm-flash, continue_session true; reviewer anthropic/claude-sonnet-5."
+judgement = [
+  "Heavy carrying: 1079 iron and 813 copper plates by hand in the reviewer's window instead of automating.",
+]
+harness_issues = [
+  "Approach aimed 2 tiles from the target inside a pocket of machines (reach is 10): 91 s to reach a chest; stall check missed a twitching body (both fixed mid-session).",
+  "A turn per job result, many short jobs: 187 and 175 runs.",
+]
+
+[[session]]
+name = "Session 5"
+from = "2026-11-22T17:05"
+to = "2026-11-22T18:00"
+summary = "A step back: iron 0/min, 0 of 12 electric drills working. The leads continued their session 4 transcripts, so their rows are under session 4."
+harness = "As session 4; leads batch events over 15 s. Lead context 150-270k per call from carried sessions."
+judgement = [
+  "All 12 electric iron drills on waiting_for_space all session; the reviewer flagged it every checkpoint; lead-b reported it fixed because its jobs succeeded, not because the drills ran.",
+  "lead-a took all three bodies for green science, leaving lead-b none; a furnace imbalance stayed open 4 checkpoints.",
+]
+harness_issues = [
+  "Carried history (continue_session) made each call 150-270k tokens; stale history may be why leads believed old fixes.",
+  "Jobs reported 'placed N' with no sign the build worked (connection check added in session 7).",
+]
+unclear = ["Whether lead-b's 'fixed' belief was judgement or stale context: both were present."]
+
+[[session]]
+name = "Session 6"
+from = "2026-11-22T18:00"
+to = "2026-11-22T19:00"
+summary = "Recovery: iron 46/min, copper 34.5/min, cost halved."
+harness = "Fresh lead sessions with a fac_reports handoff; each lead keeps a body; rule: fixed means the status says so."
+judgement = [
+  "Good: lead-b automated the west copper row and checked it by status.",
+  "The drill jam at the belt end (52.5,-84.5) stayed open for a 3rd session; red science 0 at the end (labs missing packs).",
+]
+harness_issues = ["No way to see why a belt line was dead (connection check came next)."]
+
+[[session]]
+name = "Session 7"
+from = "2026-11-22T19:45"
+to = "2026-11-22T20:40"
+summary = "Best yet: iron 76/min, copper 41/min, 10 of 12 electric drills working."
+harness = "Templates, save_template, ghost plans, the connection check in every build job and report."
+judgement = [
+  "Good: lead-a traced the drill jam with the connection check (five dead belt ends, a 79-belt loop) and fixed it; found the green-only lab filter.",
+  "Looked at templates once and placed none (the work was repair).",
+]
+harness_issues = ["Lead context reached 190k by the end (cost)."]
+
+[[session]]
+name = "Session 8"
+from = "2026-11-22T20:40"
+to = "2026-11-22T21:40"
+summary = "First with memory. Iron 91/min, copper 34/min, green science started."
+harness = "World notes, shared lessons curated by the reviewer, wake seed, session_ending warning."
+judgement = [
+  "Good: lead-b built a 12-furnace column from a plan (94/94 ghosts).",
+  "A lead proposed a wrong lesson (L4: the drill check gives false positives) and the reviewer accepted it; the operator retired it.",
+  "lead-a broke the working lab feed by removing an inserter filter and putting stone in the box (the user fixed it).",
+  "Missions chased plate rates, so the leads overbuilt iron while science starved (mission design, but they followed it literally).",
+]
+harness_issues = [
+  "The connection check crashed once undergrounds existed (2.x API name) at the last checkpoint.",
+  "The session_ending text said 'finish or cancel your jobs', so lead-a cancelled the fuel keeper and the base starved at the end.",
+  "No tool to set an inserter filter (mod backlog).",
+]
+
+[[session]]
+name = "Session 9"
+from = "2026-11-22T23:00"
+to = "2026-11-22T23:55"
+summary = "Poor: red science peaked at 5.3/min, ended 1.6; iron fell to 8/min."
+harness = "Science missions, plan_production, fac_guide, declared rebuilds; lessons L1-L12 in context."
+judgement = [
+  "Two wrong lessons proposed and accepted (L10 inserter faces its drop side; L11 place_belt flows backwards); the reviewer rejected lead-a's correct counter-lesson as a duplicate. The leads then spent much of the session on orientation.",
+  "Neither lead called plan_production, guide or rebuild_start (but see harness: the start prompt didn't name them).",
+  "Contaminated belts: transport belts on a red-ingredient belt, gears on a cable/iron belt.",
+]
+harness_issues = [
+  "place_belt over an existing belt kept the old direction (fast replace): the real cause behind L11 (fixed, now reports WRONG_DIRECTION).",
+  "The start prompt still named only the old tools.",
+  "Memory temp-file race: 3 notes failed and were retried (fixed).",
+  "Lead context reached 256k.",
+]
+unclear = ["L11: the leads saw belts flowing the wrong way, which was real; blaming the direction rule rather than the fast replace was judgement."]
+
+[[session]]
+name = "Session 10"
+from = "2026-11-23T04:45"
+to = "2026-11-23T05:25"
+summary = "Model comparison: lead-a on Sonnet 5.5, lead-b on GLM, same world and harness, 30 min. Started with the power out; red packs recovered to 2.5-3.2/min mid-session, then the red assembler ran out of copper. Iron 0/min all session (12 electric drills blocked)."
+harness = "As session 9 plus its fixes; lead-a anthropic/claude-sonnet-5-5, lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5."
+judgement = [
+  "lead-a (Sonnet): saw at once that the boilers were out of coal and restarted the keeper; terse and cheap per decision (17 calls, $0.57).",
+  "lead-a (Sonnet): passive. It lent its only building body to lead-b, then spent 11 minutes in fac_wait; it asked for a body back only 7 minutes before the end. It never called plan_production or guide, although the start prompt names both. Its world note calls the world 'sa-2'.",
+  "lead-b (GLM): did all the repair work (132 calls, $0.76): plan_production once, check_connections 7x; fixed a 75-belt loop and a 22-tile gap in the copper line; laid a 140-tile coal belt.",
+  "lead-b (GLM): misread two belts packed with the wrong items as 'T-merges don't transfer' and proposed that as a lesson (operator rejected it with evidence, added L15). Its earlier, correct lesson (side-fed belts do pass items) was rejected by the reviewer.",
+  "Reviewer (Sonnet 5.5): accurate assessments, but rejected lead-b's correct lesson as 'lacks before/after evidence': the evidence rule from session 9 now cuts both ways.",
+]
+harness_issues = [
+  "The base starts each session with the power out: keep_fueled ends with the session, so the boilers run dry between sessions ('the same keeper lapse as every session start', the reviewer).",
+  "fac_gather for 150 coal timed out after 630 s (mining timeout), costing lead-a's only body 10 minutes.",
+  "Three bodies for two leads: with one body on fuel duty, lead-a had nothing to do once it lent agent_1.",
+]
+unclear = ["lead-a's passivity: Sonnet's judgement, or a lead with only a keeper body having no work? A run with the bodies swapped would tell."]
