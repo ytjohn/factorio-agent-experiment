@@ -34,6 +34,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 14 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 224 | $1.81 | 3 / 1 |
 | Session 15 | or-glm-flash | claude-sonnet-5-5 | 309 | $2.23 | 3 / 1 |
 | Session 16 | or-glm-flash | claude-sonnet-5-5 | 398 | $3.01 | 2 / 2 |
+| Session 17 | or-glm-flash | claude-sonnet-5-5 | 248 | $0.88 | 2 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -518,6 +519,27 @@ Notes counts include good calls under judgement; read the session for which way 
 
 - No way to set an inserter filter: an unfiltered inserter unloading the mixed gear/circuit line grabbed stray plates and jammed three times. Fixed after: fac_set_inserter_filter (body walks within reach, sets whitelist/blacklist).
 - Context: pi sent every past thinking block back to GLM (preserve_thinking): ~68% of a lead's context was old reasoning. Fixed after: only the current turn's thinking is sent; spindle compaction at 80k with lead-specific instructions; wake seed 27k -> 14k chars; role-only tools hidden from leads.
+
+## Session 17
+
+2026-11-23 15:45 to 16:25. First with old thinking not sent, compaction at 80k, the smaller wake seed and the inserter filter tool. Science from red 0.1 / green 0 to red 2.6-2.9 / green 1.7/min; lead-b filtered the row's pack loader to green packs only (first use of the filter tool); 185 carrying jobs; 9k copper plates still stranded.
+
+**Setup:** lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Lead context peaked at 80k/74k (vs ~275k in session 16); one compaction (lead-a, 80k -> ~48k, a good structured summary); lead cost $0.38/$0.31 (vs ~$1.40 each). GLM served ~80-90 tokens/s (vs ~200), so the opening 7-12k-token orientation calls took 1.5-2.5 min and bodies stood idle ~5 min; median call afterwards 2-3 s.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 134 | $0.38 | 80k | 224 | 25 | refused 22 bad_args 3 | 35 |
+| lead-b | otari/or-glm-flash | low | 110 | $0.31 | 74k | 181 | 3 | refused 2 bad_args 1 | 25 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 4 | $0.19 | 36k | 5 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-b (110 calls): root-caused the labs' green starvation (ore and coal from the unfiltered row loader gridlocked the green line), swept 300+ junk items, set a green-only filter on the loader so it can't recur, restarted labs.
+- lead-a (134 calls): powered the line-taker so the gear/circuit line drains to the buffer chest, gave the circuit maker an output path, re-armed the green pack maker; also hand-topped 10+ south furnaces with ore and coal as a stopgap.
+
+**Harness issues:**
+
+- The opening orientation calls are long (7-12k tokens of reasoning); with a slow model service that leaves bodies idle for the first minutes.
 
 ## Unlabelled transcripts
 
