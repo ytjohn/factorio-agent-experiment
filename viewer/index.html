@@ -298,7 +298,7 @@ function setTerrain(t) {
   const names = t.ground.names, key = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
   t.ground.rows.forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
-      g.fillStyle = groundColor(names[key.indexOf(row[i]) - 1]);
+      g.fillStyle = groundColor(names[key.indexOf(row[i])]);   // the recorder writes the first name as "0" (Lua key:sub(1,1))
       g.fillRect(i * C * P, j * C * P, C * P, C * P);
     }
   });
