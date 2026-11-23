@@ -691,6 +691,17 @@ Space Age rocket path: 29 techs, red/green/blue only, 50 rocket parts of 1+1+1 (
   repair, not new blocks). lead-a's context reached 190k by the end (204 calls).
 - Memory built after session 7 (live from session 8): world notes, shared lessons curated by the
   reviewer, wake seed at start, session_ending warning (scripts/run_session.sh).
+- Session 8 (45 min; first with memory: notes, shared lessons, wake seed, session_ending; the user
+  had restored the lab corner; lead-a $0.50 / 154 calls, lead-b $0.47 / 154, reviewer $0.41 / 10;
+  total $1.38): iron 91/min and copper 34/min (both met), green science started (3.1/min); lead-b
+  built a 12-furnace smelting column from a plan (94/94 ghosts). Memory: 18 world notes (with
+  repeats: now deduplicated), 7 lessons proposed, 6 accepted by the reviewer, 1 rejected as a
+  duplicate and merged. The operator retired L4 (a wrong claim that the drill check gives false
+  positives). Problems: the connection check crashed once undergrounds existed (2.x has
+  underground_belt_neighbour, not neighbours), so build jobs said "check failed" for part of the
+  session; and the session_ending text said "finish or cancel your jobs", so lead-a cancelled the
+  fuel keeper and the base starved at the end (0 electric drills, 0 assemblers in the end
+  snapshot). Both fixed.
 - The user's read of the builds: agents struggle to connect machines (belts, inserters,
   assembler I/O). They rebuilt a working lab feed into two runs; the green-science area has
   chests and inserters that connect nothing. Nothing tells them a build is broken: jobs report
