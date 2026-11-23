@@ -705,7 +705,10 @@ async function inspectAt(cx, cy) {
     if (ent.recipe) rows.push(["making", esc(itemName(ent.recipe))]);
     if (ent.filters && ent.filters.length) rows.push([ent.filter_mode === "blacklist" ? "never moves" : "only moves", esc(ent.filters.map(itemName).join(", "))]);
     const items = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${esc(itemName(k))}`).join(", ");
-    rows.push(["contains", items(ent.contents) || "nothing"]);
+    if (ent.lanes) {
+      rows.push(["left lane", items(ent.lanes.left) || "empty"]);
+      rows.push(["right lane", items(ent.lanes.right) || "empty"]);
+    } else rows.push(["contains", items(ent.contents) || "nothing"]);
     if (ent.holding) rows.push(["holding", items(ent.holding)]);
     live = `<div class="live"><b>now</b> <span style="color:var(--dim)">(${hhmmss(res.now)}, not replay time)</span>` +
       `<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div></div>`;

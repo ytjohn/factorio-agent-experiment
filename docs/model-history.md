@@ -30,6 +30,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 10 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 153 | $1.53 | 5 / 3 |
 | Session 11 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 167 | $2.36 | 4 / 4 |
 | Session 12 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 289 | $9.59 | 3 / 3 |
+| Session 13 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 150 | $1.25 | 2 / 3 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 
@@ -421,6 +422,33 @@ Notes counts include good calls under judgement; read the session for which way 
 **Unclear:**
 
 - lead-a's run was split by the cap and restart, so per-lead numbers are not a clean comparison.
+
+## Session 13
+
+2026-11-23 12:48 to 13:25. Same models as session 12, first with the cache fix and per-session caps. Iron 36.8/min, gears 29, green 2/min; red packs used 0.2/min (copper ore 0/min: the copper feed cut in session 12 was never restored); rocket path 8/29 (advanced-material-processing); power_fuel holds; furnace_fuel flapped open/closed.
+
+**Setup:** lead-a otari/or-glm-flash, lead-b anthropic/claude-sonnet-5-5, reviewer anthropic/claude-sonnet-5-5. Leases carried over: lead-a held 4 bodies, lead-b 1.
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 119 | $0.76 | 228k | 227 | 5 | refused 3 bad_args 2 | 31 |
+| lead-b | anthropic/claude-sonnet-5-5 | low | 28 | $0.29 | 50k | 38 | 1 | refused 1 | 0 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 3 | $0.19 | 38k | 4 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-b (Sonnet, 28 calls, $0.29 with the cache working): deferred to lead-a all session ('lead-a owns it; I'll stay out') with its single body; picked up orphaned inserters one at a time; ignored lead-a's message that copper ore was at 0/min and the next bottleneck; finally put its body on keep_fueled.
+- lead-a (GLM, 119 calls, $0.76): worked furnace_fuel by topping up the column coal hoppers by hand, which made the check pass and fail as they ran dry; flagged the copper bottleneck to lead-b instead of fixing it.
+
+**Harness issues:**
+
+- Leases persist between sessions, so the body split drifts (lead-a 4, lead-b 1): the per-lead comparison is confounded again.
+- furnace_fuel counted a belt with coal as automated even when the coal came from a hopper chest topped by hand: the check passed on manual work.
+- Viewer: belt tiles showed 'nothing' (only inventories were read; belts hold items on lanes). Fixed after the session: entities read reports lanes, viewer shows left/right lane.
+
+**Unclear:**
+
+- Sonnet's deference may follow from holding one body while the other lead held four; a balanced split is needed before judging.
 
 ## Unlabelled transcripts
 

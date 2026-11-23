@@ -267,3 +267,20 @@ harness_issues = [
   "fac_place can't make an underground exit (two placed undergrounds are two entrances); trace_belt crashed on undergrounds (wrong 2.x property name, also in the critical check). Fixed: fac_place_underground, trace handles pairs and names a dead entrance.",
 ]
 unclear = ["lead-a's run was split by the cap and restart, so per-lead numbers are not a clean comparison."]
+
+[[session]]
+name = "Session 13"
+from = "2026-11-23T12:48"
+to = "2026-11-23T13:25"
+summary = "Same models as session 12, first with the cache fix and per-session caps. Iron 36.8/min, gears 29, green 2/min; red packs used 0.2/min (copper ore 0/min: the copper feed cut in session 12 was never restored); rocket path 8/29 (advanced-material-processing); power_fuel holds; furnace_fuel flapped open/closed."
+harness = "lead-a otari/or-glm-flash, lead-b anthropic/claude-sonnet-5-5, reviewer anthropic/claude-sonnet-5-5. Leases carried over: lead-a held 4 bodies, lead-b 1."
+judgement = [
+  "lead-b (Sonnet, 28 calls, $0.29 with the cache working): deferred to lead-a all session ('lead-a owns it; I'll stay out') with its single body; picked up orphaned inserters one at a time; ignored lead-a's message that copper ore was at 0/min and the next bottleneck; finally put its body on keep_fueled.",
+  "lead-a (GLM, 119 calls, $0.76): worked furnace_fuel by topping up the column coal hoppers by hand, which made the check pass and fail as they ran dry; flagged the copper bottleneck to lead-b instead of fixing it.",
+]
+harness_issues = [
+  "Leases persist between sessions, so the body split drifts (lead-a 4, lead-b 1): the per-lead comparison is confounded again.",
+  "furnace_fuel counted a belt with coal as automated even when the coal came from a hopper chest topped by hand: the check passed on manual work.",
+  "Viewer: belt tiles showed 'nothing' (only inventories were read; belts hold items on lanes). Fixed after the session: entities read reports lanes, viewer shows left/right lane.",
+]
+unclear = ["Sonnet's deference may follow from holding one body while the other lead held four; a balanced split is needed before judging."]

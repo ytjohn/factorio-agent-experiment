@@ -38,6 +38,16 @@ for _,e in pairs(s.find_entities_filtered(f)) do
           pcall(function() local inv=e.get_inventory(i) if inv then for _,it in pairs(inv.get_contents()) do
             c[it.name]=(c[it.name] or 0)+it.count end end end) end
         end
+        -- belts hold items on two lanes, not in an inventory (the viewer showed every belt as empty)
+        if e.type=='transport-belt' or e.type=='underground-belt' or e.type=='splitter' then
+          local lanes={{}}
+          for li=1,e.get_max_transport_line_index() do
+            local t={{}} for _,it in pairs(e.get_transport_line(li).get_contents()) do t[it.name]=(t[it.name] or 0)+it.count
+              c[it.name]=(c[it.name] or 0)+it.count end
+            lanes[li]=t
+          end
+          r.lanes={{left=lanes[1] or {{}}, right=lanes[2] or {{}}}}
+        end
         if next(c) then r.contents=c end
         pcall(function() if e.held_stack and e.held_stack.valid_for_read then r.holding={{[e.held_stack.name]=e.held_stack.count}} end end)
       end
