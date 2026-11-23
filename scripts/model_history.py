@@ -31,6 +31,7 @@ PI_DIRS = [ROOT / "agents" / ".pi-agent" / "sessions", Path.home() / ".pi" / "ag
            ROOT / "runs" / "archive"]
 SESSIONS_TOML = ROOT / "docs" / "sessions.toml"
 OUT_MD = ROOT / "docs" / "model-history.md"
+RUNS = ROOT / "docs" / "session-runs.jsonl"     # harness version per session (scripts/session_record.py)
 
 
 def _ts(s) -> float:
@@ -183,6 +184,9 @@ def label(rows: list) -> list:
         s["_from"] = datetime.fromisoformat(s["from"]).timestamp()
         s["_to"] = datetime.fromisoformat(s["to"]).timestamp()
         s["rows"] = []
+    runs = [json.loads(l) for l in RUNS.read_text().splitlines() if l.strip()] if RUNS.exists() else []
+    for s in sessions:
+        s["run"] = next((x for x in runs if s["_from"] - 600 <= datetime.fromisoformat(x["from"]).timestamp() <= s["_to"]), None)
     for r in rows:
         if r["agent"] == ROOT.name:              # pi run from the repo root: an operator's test call
             continue
@@ -200,6 +204,13 @@ def _fmt_row(r: dict) -> str:
             f"{_kinds(r)} | {r['jobs_failed']} |")
 
 
+def _harness(run: dict | None) -> str:
+    """Short harness id: commit (+ uncommitted files) / tool-schema hash. Equal ids = same harness."""
+    if not run:
+        return "-"
+    return f"`{run['commit'][:7]}`{'+%d' % len(run['dirty']) if run.get('dirty') else ''} / `{run.get('tools_hash', '?')[:7]}`"
+
+
 def _kinds(r: dict) -> str:
     return " ".join(f"{k} {v}" for k, v in r["error_kinds"].most_common())
 
@@ -213,21 +224,30 @@ def render(rows: list, sessions: list) -> str:
            "Columns: model calls, cost (as the harness priced it), the largest context sent in one call,",
            "tool calls, tool calls that returned an error (kinds: bad_args = the schema rejected the arguments;",
            "refused = the game or a gateway rule said no; internal = a harness bug), and jobs that failed.", ""]
-    out += ["## Timeline", "", "| session | leads | reviewer | calls | cost | judgement / harness notes |",
-            "|---|---|---|---|---|---|"]
+    out += ["## Timeline", "", "| session | harness | leads | reviewer | calls | cost | judgement / harness notes |",
+            "|---|---|---|---|---|---|---|"]
     for s in sessions:
         leads = sorted({r["model"].split("/")[-1] for r in s["rows"] if r["agent"] != "reviewer"})
         rev = sorted({r["model"].split("/")[-1] for r in s["rows"] if r["agent"] == "reviewer"})
-        out.append(f"| {s['name']} | {', '.join(leads) or '-'} | {', '.join(rev) or '-'} | "
+        out.append(f"| {s['name']} | {_harness(s.get('run'))} | {', '.join(leads) or '-'} | {', '.join(rev) or '-'} | "
                    f"{sum(r['calls'] for r in s['rows'])} | ${sum(r['cost'] for r in s['rows']):.2f} | "
                    f"{len(s.get('judgement', []))} / {len(s.get('harness_issues', []))} |")
-    out += ["", "Notes counts include good calls under judgement; read the session for which way each went.", ""]
+    out += ["", "Notes counts include good calls under judgement; read the session for which way each went.",
+            "Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded",
+            "at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions: see Setup).", ""]
     head = ("| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |\n"
             "|---|---|---|---|---|---|---|---|---|---|")
     for s in sessions:
         out += [f"## {s['name']}", "", f"{_local(s['_from'])} to {_local(s['_to'])[11:]}. {s.get('summary', '')}".strip(), ""]
         if s.get("harness"):
             out += [f"**Setup:** {s['harness']}", ""]
+        if s.get("run"):
+            run = s["run"]
+            prompts = ", ".join(f"{n} `{c['prompt_hash'][:7]}`" for n, c in run["controllers"].items())
+            out += [f"**Harness:** commit `{run['commit']}`"
+                    + (f", uncommitted: {', '.join(run['dirty'])}" if run.get("dirty") else "")
+                    + f"; {run.get('tools', '?')} lead tools ({run.get('tools_chars', '?')} chars, `{run.get('tools_hash', '?')}`)"
+                    + f"; prompts {prompts}", ""]
         if s["rows"]:
             out += [head] + [_fmt_row(r) for r in s["rows"]] + [""]
         elif s.get("models"):

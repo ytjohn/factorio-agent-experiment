@@ -11,32 +11,34 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 
 ## Timeline
 
-| session | leads | reviewer | calls | cost | judgement / harness notes |
-|---|---|---|---|---|---|
-| E10 expedition lead | claude-opus-5-5 | - | 8 | $0.09 | 1 / 1 |
-| E11 lead build run | claude-opus-5-5 | - | 45 | $0.39 | 0 / 1 |
-| E12 mission run | claude-opus-5-5 | - | 58 | $0.80 | 1 / 2 |
-| E14 runs 1-3 | claude-sonnet-5 | - | 394 | $14.09 | 0 / 3 |
-| E14 run 4 | or-glm-flash | - | 23 | $0.03 | 1 / 1 |
-| Duo runs 1-3 | or-glm-flash | - | 258 | $0.38 | 2 / 4 |
-| Sessions 1-2 | or-glm-flash | - | 535 | $1.47 | 2 / 2 |
-| Session 3 | or-glm-flash | claude-sonnet-5 | 537 | $1.70 | 1 / 3 |
-| Session 4 | or-glm-flash | claude-sonnet-5 | 1081 | $5.03 | 1 / 2 |
-| Session 5 | - | claude-sonnet-5 | 18 | $0.41 | 2 / 2 |
-| Session 6 | or-glm-flash | claude-sonnet-5 | 244 | $1.10 | 2 / 1 |
-| Session 7 | or-glm-flash | claude-sonnet-5 | 333 | $1.56 | 2 / 1 |
-| Session 8 | or-glm-flash | claude-sonnet-5 | 318 | $1.39 | 4 / 3 |
-| Session 9 | or-glm-flash | claude-sonnet-5 | 352 | $2.41 | 3 / 4 |
-| Session 10 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 153 | $1.53 | 5 / 3 |
-| Session 11 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 167 | $2.36 | 4 / 4 |
-| Session 12 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 289 | $9.59 | 3 / 3 |
-| Session 13 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 150 | $1.25 | 2 / 3 |
-| Session 14 | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 224 | $1.81 | 3 / 1 |
-| Session 15 | or-glm-flash | claude-sonnet-5-5 | 309 | $2.23 | 3 / 1 |
-| Session 16 | or-glm-flash | claude-sonnet-5-5 | 398 | $3.01 | 2 / 2 |
-| Session 17 | or-glm-flash | claude-sonnet-5-5 | 248 | $0.88 | 2 / 1 |
+| session | harness | leads | reviewer | calls | cost | judgement / harness notes |
+|---|---|---|---|---|---|---|
+| E10 expedition lead | - | claude-opus-5-5 | - | 8 | $0.09 | 1 / 1 |
+| E11 lead build run | - | claude-opus-5-5 | - | 45 | $0.39 | 0 / 1 |
+| E12 mission run | - | claude-opus-5-5 | - | 58 | $0.80 | 1 / 2 |
+| E14 runs 1-3 | - | claude-sonnet-5 | - | 394 | $14.09 | 0 / 3 |
+| E14 run 4 | - | or-glm-flash | - | 23 | $0.03 | 1 / 1 |
+| Duo runs 1-3 | - | or-glm-flash | - | 258 | $0.38 | 2 / 4 |
+| Sessions 1-2 | - | or-glm-flash | - | 535 | $1.47 | 2 / 2 |
+| Session 3 | - | or-glm-flash | claude-sonnet-5 | 537 | $1.70 | 1 / 3 |
+| Session 4 | - | or-glm-flash | claude-sonnet-5 | 1081 | $5.03 | 1 / 2 |
+| Session 5 | - | - | claude-sonnet-5 | 18 | $0.41 | 2 / 2 |
+| Session 6 | - | or-glm-flash | claude-sonnet-5 | 244 | $1.10 | 2 / 1 |
+| Session 7 | - | or-glm-flash | claude-sonnet-5 | 333 | $1.56 | 2 / 1 |
+| Session 8 | - | or-glm-flash | claude-sonnet-5 | 318 | $1.39 | 4 / 3 |
+| Session 9 | - | or-glm-flash | claude-sonnet-5 | 352 | $2.41 | 3 / 4 |
+| Session 10 | - | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 153 | $1.53 | 5 / 3 |
+| Session 11 | - | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 167 | $2.36 | 4 / 4 |
+| Session 12 | - | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 289 | $9.59 | 3 / 3 |
+| Session 13 | - | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 150 | $1.25 | 2 / 3 |
+| Session 14 | - | claude-sonnet-5-5, or-glm-flash | claude-sonnet-5-5 | 224 | $1.81 | 3 / 1 |
+| Session 15 | - | or-glm-flash | claude-sonnet-5-5 | 309 | $2.23 | 3 / 1 |
+| Session 16 | - | or-glm-flash | claude-sonnet-5-5 | 398 | $3.01 | 2 / 2 |
+| Session 17 | - | or-glm-flash | claude-sonnet-5-5 | 248 | $0.88 | 2 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
+Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
+at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions: see Setup).
 
 ## E10 expedition lead
 

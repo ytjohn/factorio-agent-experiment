@@ -22,6 +22,8 @@ from gateway_client import GatewayClient
 split = {k: int(v) for k, v in (p.split(":") for p in sys.argv[1].split(","))}
 print("leases:", GatewayClient("operator").call("reset_leases", {"split": split})["leases"])
 PY
+# the harness this session ran on (commit, uncommitted files, tool and prompt hashes): docs/session-runs.jsonl
+"$ROOT/.venv/bin/python" "$ROOT/scripts/session_record.py" start "$stamp" "$MIN" $CONTROLLERS || echo "session record failed (continuing)"
 pids=()
 for n in $CONTROLLERS; do
   timeout "$((MIN * 60))" "$ROOT/scripts/run_controller.sh" "$n" >"$LOGDIR/$stamp-$n.log" 2>&1 &
@@ -38,5 +40,6 @@ print(GatewayClient("operator").call("session_ending", {"minutes": float(sys.arg
 PY
 wait "${pids[@]}" || true
 echo "session $stamp ended $(date +%T)"
+"$ROOT/.venv/bin/python" "$ROOT/scripts/session_record.py" end "$stamp" || true
 # which model ran what (from the transcripts); label the session in docs/sessions.toml
 "$ROOT/.venv/bin/python" "$ROOT/scripts/model_history.py" --write || true
