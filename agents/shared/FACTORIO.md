@@ -63,6 +63,20 @@ Once `logistics` is researched you have underground belts and splitters too. For
 Prefer building one of these over adding a second body to upkeep. When you've automated
 something, tell the other controller what no longer needs a body.
 
+## Decide what to build with the planner
+
+The point of the factory is **science**: research moves the game forward, and every science pack
+is a chain (green packs need inserters and belts, which need circuits, which need copper cable).
+Raw plates are only useful as far as the chain needs them.
+
+`fac_plan_production{targets: {"logistic-science-pack": 10}}` gives the whole chain from the
+game's own recipes: rate per step, which machine and how many, drills for the ores, and what the
+factory makes now. Its **bottlenecks** (deepest first) are what to build or fix next; its
+**surplus** is what NOT to build more of (more iron smelting when iron is already in surplus is
+wasted work). Your checkpoint report includes the same for the active mission's science targets.
+Ratios follow from it, e.g. copper cable makes 2 per craft, so one cable assembler feeds more
+than one circuit assembler at the same speed; check the numbers rather than guessing.
+
 ## Build layouts from templates and ghosts, don't design them
 
 Wiring machines tile by tile (which way an inserter faces, where a belt ends) is where builds go

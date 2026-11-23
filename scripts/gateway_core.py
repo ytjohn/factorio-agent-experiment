@@ -24,6 +24,7 @@ import progress as PG
 import templates as TP
 import connections as CN
 import memory as MEM
+import planner as PN
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -548,11 +549,33 @@ class Gateway:
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
                 "connections": self._connections_summary(),
+                "science": self._science_plan(active),
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
                 "bodies": {b: h for b, h in self.leases.items()},
                 "note": "manual_work and flows.items_carried_by_bodies are what bodies did by hand in the window; "
                         "flows shows how resources move (drill->furnace/chest/belt, furnaces fed by drill/inserter/hand). "
                         "Anything carried is a refactoring target."}
+
+    def _science_plan(self, active: list) -> dict | None:
+        """Bottlenecks behind the active missions' science targets (the planner, measured)."""
+        targets = {}
+        for m in active:
+            for c in m["criteria"]:
+                item = (c.get("spec") or {}).get("rate") if isinstance(c.get("spec"), dict) else None
+                item = item or (c["what"].split(" >=")[0] if " >= " in c["what"] and "science-pack" in c["what"] else None)
+                if item and "science-pack" in item:
+                    try:
+                        targets[item] = max(targets.get(item, 0), float(c["what"].split(">=")[1].split("/")[0]))
+                    except (IndexError, ValueError):
+                        pass
+        if not targets:
+            return None
+        try:
+            p = PN.plan(self.d, targets)
+            return {"targets": targets, "bottlenecks": p.get("bottlenecks"), "surplus": p.get("surplus"),
+                    "note": "fac_plan_production for the full chain"}
+        except Exception as exc:
+            return {"error": str(exc)[:120]}
 
     def _connections_summary(self) -> dict:
         try:
@@ -1240,6 +1263,20 @@ def _session_ending(g, c, a):
     targets = sorted(g.controllers() - {"operator"})
     g.emit(targets, "wake", "session_ending", minutes=a["minutes"], steer=True)
     return {"told": targets}
+
+
+@_t("plan_production", "read", "What it takes to make items at a rate, from the game's own recipes: every step down to "
+    "ore, with rates, the machine and how many, drills for the ores; and (measure, default true) what the factory makes "
+    "now, how many machines are set to each recipe and working, and the BOTTLENECKS (short steps, deepest first) and "
+    "SURPLUS (don't add more of those). Use it to decide what to build next: e.g. {\"logistic-science-pack\": 10}.",
+    {"targets": {"type": "object", "additionalProperties": {"type": "number"},
+                 "description": "item -> per minute, e.g. {\"automation-science-pack\": 10, \"logistic-science-pack\": 10}"},
+     "measure": {"type": "boolean"}}, ["targets"])
+def _plan_production(g, c, a):
+    try:
+        return PN.plan(g.d, a["targets"], a.get("measure", True) is not False)
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
 
 
 @_t("check_connections", "read", "Find builds that can't work as built: inserters dropping on the ground or picking "

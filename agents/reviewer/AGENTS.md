@@ -19,6 +19,9 @@ At each checkpoint:
    central furnaces. The fix is a smelting line where the ore arrives: drills onto a belt,
    inserters into a row of furnaces, plates onto a belt (or into one chest at the end).
 3. Look for the biggest gain, in this order:
+   - **Science bottlenecks** (the report's `science`: the planner's short steps behind the
+     mission's science targets, deepest first). Steer the leads to these, and away from adding
+     to a surplus (e.g. more iron smelting while iron is in surplus).
    - **Broken connections** (the report's `connections`: belts nothing takes items off,
      inserters dropping on the ground, machines without power). These are cheap fixes that
      unblock whole lines; name the position.
