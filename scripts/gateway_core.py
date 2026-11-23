@@ -1164,9 +1164,28 @@ def _templates(g, c, a):
 @_job("place_template", "Lay out a template (fac_templates) as ghosts with its top-left corner at `at`, after "
       "checking the whole area is free (nothing is placed if not). Returns a plan id for fac_build_plan, and the "
       "ports and power point in world coordinates.",
-      {"name": {"type": "string"}, "at": POS}, ["name", "at"])
+      {"name": {"type": "string"}, "at": POS,
+       "clear": {"type": "boolean", "description": "Clear trees, rocks and items in the way first (default true)"}},
+      ["name", "at"])
 def _place_template(g, c, a):
-    return lambda: TP.place_template(g.d, a["body"], a["name"], a["at"])
+    return lambda: TP.place_template(g.d, a["body"], a["name"], a["at"], a.get("clear", True) is not False)
+
+
+@_job("save_template", "Save a build that WORKS as a template, so the next one is a copy instead of a new design. "
+      "Refused unless at least half the machines in the area are working and nothing is unbuilt. Give the ports in "
+      "world coordinates: the tile just outside the block where a belt must arrive or leaves, and its flow direction.",
+      {"name": {"type": "string", "description": "e.g. iron-smelter-8"},
+       "area": {"type": "array", "items": POS, "minItems": 2, "maxItems": 2},
+       "ports": {"type": "array", "items": {"type": "object", "properties": {
+           "name": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"},
+           "flow": {"type": "string", "enum": ["north", "east", "south", "west"]},
+           "carries": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}},
+           "required": ["name", "x", "y", "flow"]}},
+       "power": POS, "description": {"type": "string"}, "replace": {"type": "boolean"}},
+      ["name", "area", "ports", "description"])
+def _save_template(g, c, a):
+    return lambda: TP.save_template(g.d, a["body"], c, a["name"], a["area"], a["ports"], a["description"],
+                                    a.get("power"), bool(a.get("replace")))
 
 
 @_t("ghosts", "read", "Unbuilt ghosts in the world (a human or a template laid them out), grouped by area, with "

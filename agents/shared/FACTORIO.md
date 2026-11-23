@@ -79,6 +79,14 @@ wrong. Don't design production blocks yourself:
   returns the plan id and the ports in world coordinates. Then `fac_build_plan`, then belts to
   the ports (`fac_place_belt` ending on the port tile, flowing the port's direction) and a pole
   near the power point.
+  Trees, rocks and items in the way are cleared first; buildings, ghosts and water are not
+  (pick another spot).
+- **Make your own templates.** When a layout you built works (its machines show `working`, it
+  keeps running) and you will want it again, save it: `fac_save_template{name, area, ports,
+  description}`. The gateway refuses unless at least half the machines in the area are working.
+  Ports are the tiles just outside the block where a belt arrives or leaves, with the flow
+  direction. Next time, `fac_place_template` builds an exact copy: a design that works once
+  becomes one call. Say in your checkpoint report when you saved one.
 - Don't rebuild something that is working. Check the machines' status first.
 
 ## Building anything

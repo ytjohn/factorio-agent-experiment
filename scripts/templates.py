@@ -16,12 +16,14 @@ top-left corner lands at position - half its size.
 import base64
 import json
 import math
+import re
 import tomllib
 import zlib
 from pathlib import Path
 
 import actions as A
 import behaviors as B
+import building as BL
 import plans as PL
 from driver import ROOT, Driver
 
@@ -39,9 +41,21 @@ def _sizes(d: Driver, names: list) -> dict:
                  "if p then o[n]={p.tile_width,p.tile_height} end end rcon.print(helpers.table_to_json(o))") or {}
 
 
+AGENT_LIB = LIB / "agents"          # templates the leads saved from their own working builds
+
+
+def _file(name: str) -> Path | None:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,40}", name or ""):
+        return None
+    for f in (LIB / f"{name}.toml", AGENT_LIB / f"{name}.toml"):
+        if f.exists():
+            return f
+    return None
+
+
 def load(name: str) -> dict:
-    f = LIB / f"{name}.toml"
-    if not f.exists() or "/" in name:
+    f = _file(name)
+    if not f:
         raise A.ActionError(f"no template {name}; see fac_templates")
     return tomllib.loads(f.read_text())
 
@@ -55,14 +69,16 @@ def _bom(entities: list) -> dict:
 
 def templates() -> dict:
     out = []
-    for f in sorted(LIB.glob("*.toml")):
+    for f in sorted(LIB.glob("*.toml")) + sorted(AGENT_LIB.glob("*.toml")):
         t = tomllib.loads(f.read_text())
         bp = decode(t["string"])
         out.append({"name": t["name"], "title": t.get("title", ""), "size": t["size"],
+                    "by": t.get("author", "human"), "verified": t.get("verified"),
                     "description": t.get("description", "").strip(), "ports": t.get("ports", []),
                     "power": t.get("power"), "bill_of_materials": _bom(bp["entities"])})
     return {"templates": out,
-            "how": "fac_place_template{name, at: top-left corner} lays it out as ghosts (it checks the space first) "
+            "how": "fac_place_template{name, at: top-left corner} lays it out as ghosts (it checks the space first, "
+                   "and clears trees and rocks) "
                    "and returns a plan id; fac_build_plan fills the ghosts from a body's inventory. Ports and power "
                    "come back in world coordinates: connect belts to the ports, a pole near the power point."}
 
@@ -91,31 +107,70 @@ def _layout(d: Driver, t: dict, at: dict):
 
 
 CHECK_LUA = """
-local s=game.surfaces[1] local bad={{}} local n=0
+local s=game.surfaces[1] local bad={{}} local clear={{}} local seen={{}} local n=0
+local CLEARABLE={{tree=true, ['simple-entity']=true, ['item-entity']=true}}
 for _,e in pairs(helpers.json_to_table([==[{items}]==])) do
   n=n+1
+  local box={{{{e.x-e.w/2+0.1,e.y-e.h/2+0.1}},{{e.x+e.w/2-0.1,e.y+e.h/2-0.1}}}}
   local ok=s.can_place_entity{{name=e.name, position={{e.x,e.y}}, direction=e.direction, force='player',
                                build_check_type=defines.build_check_type.manual}}
-  local box={{{{e.x-e.w/2+0.1,e.y-e.h/2+0.1}},{{e.x+e.w/2-0.1,e.y+e.h/2-0.1}}}}
   if ok and s.count_entities_filtered{{area=box, name='entity-ghost'}}>0 then ok=false end
   if not ok then
-    local why=nil
-    local w=s.count_tiles_filtered{{area=box, collision_mask='water_tile'}}
-    if w>0 then why='water' else
-      for _,x in pairs(s.find_entities_filtered{{area=box}}) do
-        if x.type~='resource' and x.type~='character' then why=x.name break end end
+    local hard=nil
+    if s.count_tiles_filtered{{area=box, collision_mask='water_tile'}}>0 then hard='water' end
+    for _,x in pairs(s.find_entities_filtered{{area=box}}) do
+      if CLEARABLE[x.type] then
+        local k=x.position.x..','..x.position.y
+        if not seen[k] then seen[k]=true clear[#clear+1]={{type=x.type, name=x.name, x=x.position.x, y=x.position.y}} end
+      elseif x.type~='resource' and x.type~='character' and x.type~='corpse' then hard=hard or x.name end
     end
     -- only a body in the way: a ghost can go there, and building steps the body aside
-    if why then
-      if #bad<8 then bad[#bad+1]={{name=e.name,x=e.x,y=e.y,by=why}} else bad[#bad+1]=1 end
+    if hard then
+      if #bad<8 then bad[#bad+1]={{name=e.name,x=e.x,y=e.y,by=hard}} else bad[#bad+1]=1 end
     end
   end
 end
-rcon.print(helpers.table_to_json({{checked=n, blocked=bad}}))
+rcon.print(helpers.table_to_json({{checked=n, blocked=bad, clear=clear}}))
 """
 
+MAX_CLEAR = 80
 
-def place_template(d: Driver, agent: str, name: str, at: dict) -> dict:
+
+def _clear(d: Driver, agent: str, obstacles: list) -> dict:
+    """Mine trees and rocks, pick up items on the ground: nearest first, re-checking each still exists."""
+    cleared, failed = 0, []
+    todo = list(obstacles)
+    while todo:
+        here = A.position(d, agent)
+        todo.sort(key=lambda o: A.dist(here, o))
+        o = todo.pop(0)
+        alive = d.lua(f"rcon.print(game.surfaces[1].count_entities_filtered{{position={{{o['x']},{o['y']}}},radius=0.2,"
+                      f"type={json.dumps(o['type'])}}})")
+        if not alive:
+            continue
+        try:
+            if o["type"] == "item-entity":
+                if A.dist(here, o) > 8:
+                    A.walk(d, agent, o, timeout_s=60)
+                A._ok(d.call(agent, "pickup_entity", "item-on-ground", {"x": o["x"], "y": o["y"]}), "pick up item")
+            else:
+                kind = "tree" if o["type"] == "tree" else "rock"
+                for _ in range(4):
+                    if A.dist(A.position(d, agent), o) > 2.2:
+                        A.walk(d, agent, o, timeout_s=60)
+                    A.mine(d, agent, kind, 1)
+                    if not d.lua(f"rcon.print(game.surfaces[1].count_entities_filtered{{position={{{o['x']},{o['y']}}},"
+                                 f"radius=0.2,type={json.dumps(o['type'])}}})"):
+                        break
+            cleared += 1
+        except Exception as exc:
+            failed.append(f"{o['name']}@({o['x']},{o['y']}): {str(exc)[:60]}")
+            if len(failed) > 4:
+                break
+    return {"cleared": cleared, "failed": failed}
+
+
+def place_template(d: Driver, agent: str, name: str, at: dict, clear: bool = True) -> dict:
     t = load(name)
     pos, world, (left, top), (w, h) = _layout(d, t, at)
     chk = d.lua(CHECK_LUA.format(items=json.dumps(world))) or {}
@@ -123,15 +178,28 @@ def place_template(d: Driver, agent: str, name: str, at: dict) -> dict:
     if blocked:
         shown = [b for b in blocked if isinstance(b, dict)]
         raise A.ActionError(
-            f"{len(blocked)} of {len(world)} tiles blocked for {name} at top-left ({left},{top}) "
-            f"({w:g}x{h:g}), e.g. {[(b['name'], b['x'], b['y'], b['by']) for b in shown[:4]]}. Nothing placed. "
-            f"Clear them (trees and rocks: mark_deconstruct or pick up) or choose another spot (fac_find_site).")
+            f"{len(blocked)} parts of {name} at top-left ({left},{top}) ({w:g}x{h:g}) are blocked by buildings, "
+            f"ghosts or water, e.g. {[(b['name'], b['x'], b['y'], b['by']) for b in shown[:4]]}. Nothing placed. "
+            f"Choose another spot (fac_find_site), or move what is in the way.")
+    obstacles = chk.get("clear") or []
+    cleared = None
+    if obstacles:
+        if not clear:
+            raise A.ActionError(f"{len(obstacles)} trees/rocks/items in the area; pass clear=true to clear them first")
+        if len(obstacles) > MAX_CLEAR:
+            raise A.ActionError(f"{len(obstacles)} trees/rocks in the area (more than {MAX_CLEAR}); pick a clearer spot")
+        cleared = _clear(d, agent, obstacles)
+        chk = d.lua(CHECK_LUA.format(items=json.dumps(world))) or {}
+        if chk.get("blocked") or chk.get("clear"):
+            raise A.ActionError(f"area still blocked after clearing {cleared['cleared']} obstacles "
+                                f"({len(chk.get('clear') or [])} left; failures: {cleared['failed'][:3]}). Nothing placed.")
     B._near(d, agent, {"x": left + w / 2, "y": top + h / 2})
     r = A._ok(d.call(agent, "build_blueprint", t["string"], pos, 0, False), "build_blueprint")
     items = [{"name": g["name"], "pos": g["position"], "direction": g.get("direction"), "role": g["name"], "fuel": 0}
              for g in r.get("entities") or []]
     plan = _record(d, f"template-{name}", items, {"template": name, "top_left": {"x": left, "y": top}})
     return {**plan, "template": name, "top_left": {"x": left, "y": top}, "size": [w, h],
+            **({"cleared_first": cleared} if cleared else {}),
             "ghosts_placed": r.get("ghosts"), "not_placed": r.get("not_placed"),
             "ports": [{**p, "x": left + p["x"], "y": top + p["y"]} for p in t.get("ports", [])],
             "power": {**t["power"], "x": left + t["power"]["x"], "y": top + t["power"]["y"]} if t.get("power") else None,
@@ -209,3 +277,87 @@ def adopt_ghosts(d: Driver, area: list, name: str = "ghosts") -> dict:
     items = [{"name": g[0], "pos": {"x": g[1], "y": g[2]}, "direction": g[3], "role": g[0], "fuel": 0} for g in gs]
     plan = _record(d, name, items, {"area": area})
     return {**plan, "next": f"fac_build_plan with {plan['plan_id']}; fac_plan_status shows what is still missing"}
+
+
+VERIFY_LUA = """
+local s=game.surfaces[1] local a=helpers.json_to_table([==[{area}]==])
+local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
+local MACHINE={{['mining-drill']=true, furnace=true, ['assembling-machine']=true, lab=true}}
+local machines, working, ghosts, st = 0, 0, 0, {{}}
+local x0,y0=1e9,1e9 local x1,y1=-1e9,-1e9 local n=0
+for _,e in pairs(s.find_entities_filtered{{area=a, force='player'}}) do
+  if e.name=='entity-ghost' then ghosts=ghosts+1
+  elseif e.type~='character' then
+    n=n+1
+    local w,h=e.tile_width,e.tile_height
+    x0=math.min(x0,e.position.x-w/2) y0=math.min(y0,e.position.y-h/2)
+    x1=math.max(x1,e.position.x+w/2) y1=math.max(y1,e.position.y+h/2)
+    if MACHINE[e.type] then machines=machines+1
+      local k=names[e.status] or '?' st[k]=(st[k] or 0)+1
+      if e.status==defines.entity_status.working then working=working+1 end end
+  end
+end
+rcon.print(helpers.table_to_json({{entities=n, machines=machines, working=working, ghosts=ghosts, status=st,
+  box={{x0,y0,x1,y1}}, tick=game.tick}}))
+"""
+
+FLOWS = {"north", "east", "south", "west"}
+
+
+def _toml_str(v) -> str:
+    return json.dumps(v, ensure_ascii=False)          # a JSON string is a valid TOML basic string
+
+
+def save_template(d: Driver, agent: str, author: str, name: str, area: list, ports: list,
+                  description: str, power: dict | None = None, replace: bool = False) -> dict:
+    """Capture a working build as a template. Refused unless at least half its machines are working."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,40}", name or ""):
+        raise A.ActionError("name: lowercase letters, digits and dashes, e.g. iron-smelter-8")
+    f = _file(name)
+    if f and (f.parent != AGENT_LIB or not replace):
+        raise A.ActionError(f"template {name} exists" + ("" if f.parent == AGENT_LIB else " (a human's; pick another name)")
+                            + ("" if replace else "; pass replace=true to overwrite your own"))
+    if f and tomllib.loads(f.read_text()).get("author") != author:
+        raise A.ActionError(f"template {name} belongs to another lead; pick another name")
+    if not ports:
+        raise A.ActionError("give the ports: where belts come in and go out ({name, x, y, flow, carries})")
+    for p in ports:
+        if p.get("flow") not in FLOWS or not isinstance(p.get("x"), (int, float)) or not isinstance(p.get("y"), (int, float)):
+            raise A.ActionError(f"port {p}: needs name, x, y (world tile centre) and flow (north/east/south/west)")
+    a = [[area[0]["x"], area[0]["y"]], [area[1]["x"], area[1]["y"]]]
+    v = d.lua(VERIFY_LUA.format(area=json.dumps(a))) or {}
+    if v.get("ghosts"):
+        raise A.ActionError(f"{v['ghosts']} unbuilt ghosts in the area: finish the build first")
+    if not v.get("machines"):
+        raise A.ActionError("no machines (drills, furnaces, assemblers, labs) in the area")
+    if v["working"] * 2 < v["machines"]:
+        raise A.ActionError(f"only {v['working']} of {v['machines']} machines are working ({v['status']}). "
+                            "A template must be proven: fix it and save it once it runs.")
+    cap = BL.capture_blueprint(d, agent, area)
+    bp_string = cap.get("blueprint_string")
+    if not bp_string:
+        raise A.ActionError(f"capture failed: {cap}")
+    x0, y0, x1, y1 = v["box"]
+    rel = lambda p: {"x": p["x"] - x0, "y": p["y"] - y0}
+    lines = [f"# Saved by {author} from a working build at ({x0:g},{y0:g}); {v['working']}/{v['machines']} machines working.",
+             f"name = {_toml_str(name)}", f"title = {_toml_str((description or name).splitlines()[0][:120])}",
+             f"size = [{x1 - x0:g}, {y1 - y0:g}]", f"author = {_toml_str(author)}",
+             f"description = {_toml_str(description or '')}", f"string = {_toml_str(bp_string)}",
+             f"verified = {{ working = {v['working']}, machines = {v['machines']}, tick = {v['tick']}, "
+             f"at = {{ x = {x0:g}, y = {y0:g} }} }}", ""]
+    for p in ports:
+        r = rel(p)
+        lines += ["[[ports]]", f"name = {_toml_str(str(p.get('name') or 'port'))}", f"x = {r['x']:g}", f"y = {r['y']:g}",
+                  f"flow = {_toml_str(p['flow'])}",
+                  f"carries = [{', '.join(_toml_str(str(c)) for c in (p.get('carries') or []))}]",
+                  f"note = {_toml_str(str(p.get('note') or ''))}", ""]
+    if power:
+        r = rel(power)
+        lines += ["[power]", f"x = {r['x']:g}", f"y = {r['y']:g}", f"note = {_toml_str(str(power.get('note') or ''))}", ""]
+    text = "\n".join(lines)
+    tomllib.loads(text)                                  # never write a file we can't read back
+    AGENT_LIB.mkdir(parents=True, exist_ok=True)
+    (AGENT_LIB / f"{name}.toml").write_text(text)
+    return {"saved": name, "size": [x1 - x0, y1 - y0], "machines_working": f"{v['working']}/{v['machines']}",
+            "entities": v["entities"], "file": f"blueprints/agents/{name}.toml",
+            "next": "fac_place_template with this name builds a copy anywhere (ports come back in world coordinates)"}

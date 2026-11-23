@@ -26,7 +26,12 @@ note = "…"
 
 To add one: build or design it in game, copy its blueprint string, and write the ports by
 looking at where the belts enter and leave. Templates are placed facing as drawn (no rotation
-yet). The placement rule is in `scripts/templates.py`.
+yet). Placing one clears trees, rocks and items on the ground in its footprint first. The placement rule is in `scripts/templates.py`.
 
 Current: `science-assemblers` and `smelter-row`, both from the user's starter blueprints
 (`starter-blueprints.txt`).
+
+`agents/` holds templates the leads saved with `fac_save_template` from their own builds. The
+gateway saves one only when at least half the machines in the area are working and nothing in it
+is unbuilt; each file records who saved it and the machine count at the time (`verified`). A
+lead may overwrite its own (`replace`), never a human's or the other lead's.
