@@ -356,8 +356,9 @@ def refuel(d: Driver, agent: str, position: dict, coal: int) -> dict:
         raise A.ActionError(f"no drill or furnace at {position}")
     _need(d, agent, {"coal": coal})
     _near(d, agent, s["position"])
-    A.put(d, agent, s["name"], s["position"], "fuel", "coal", coal)
-    return {"refuelled": s["name"], "at": s["position"], "fuel_now": A.entity_state(d, s["name"], s["position"]).get("fuel"),
+    r = A.put(d, agent, s["name"], s["position"], "fuel", "coal", coal)
+    return {"refuelled": s["name"], "at": s["position"], "coal_put": r["inserted"],
+            **({"partial": A.partial_hint(r, s["name"])} if r.get("partial") else {}), "fuel_now": A.entity_state(d, s["name"], s["position"]).get("fuel"),
             "inventory": A.inventory(d, agent)}
 
 
@@ -417,8 +418,9 @@ def deposit(d: Driver, agent: str, position: dict, item: str, count: int) -> dic
         raise A.ActionError(f"no chest at {position}")
     _need(d, agent, {item: count})
     _near(d, agent, s["position"])
-    A.put(d, agent, s["name"], s["position"], "chest", item, count)
-    return {"deposited": {item: count}, "into": s["name"], "at": s["position"], "inventory": A.inventory(d, agent)}
+    r = A.put(d, agent, s["name"], s["position"], "chest", item, count)
+    return {"deposited": {item: r["inserted"]}, **({"partial": f"only {r['inserted']} of {r['asked']} fit: the chest is full"}
+                                                   if r.get("partial") else {}), "into": s["name"], "at": s["position"], "inventory": A.inventory(d, agent)}
 
 
 LOW_FUEL_LUA = """

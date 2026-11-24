@@ -193,8 +193,11 @@ def set_recipe(d: Driver, agent: str, entity: str, pos: dict, recipe: str | None
 def insert(d: Driver, agent: str, entity: str, pos: dict, inventory: str, item: str, count: int) -> dict:
     B._need(d, agent, {item: count})
     B._near(d, agent, pos)
-    A.put(d, agent, entity, pos, inventory, item, count)
-    return {"inserted": {item: count}, "into": f"{entity}.{inventory}", "at": pos}
+    r = A.put(d, agent, entity, pos, inventory, item, count)
+    out = {"inserted": {item: r["inserted"]}, "into": f"{entity}.{inventory}", "at": pos}
+    if r.get("partial"):
+        out["partial"] = A.partial_hint(r, entity)
+    return out
 
 
 def extract(d: Driver, agent: str, entity: str, pos: dict, inventory: str, item: str, count: int | None) -> dict:

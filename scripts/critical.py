@@ -21,6 +21,8 @@ Fuel source, per boiler and burner furnace (the best one any feeder gives it):
   hand         nothing feeds it: a body (the fuel keeper) does                      manual
 """
 
+import json
+
 from driver import Driver
 
 FUEL_LUA = """
@@ -114,6 +116,18 @@ out.low_power=low out.boilers_no_fuel=nofuel
 rcon.print(helpers.table_to_json(out))
 """
 
+ORE_LUA = """
+local s=game.surfaces[1] local out={}
+for _,n in pairs(helpers.json_to_table([==[ORES]==])) do out[n]={n=0, working=0} end
+for _,dr in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) do
+  local m=dr.mining_target local x=m and m.valid and out[m.name]
+  if x then x.n=x.n+1 if dr.status==defines.entity_status.working then x.working=x.working+1 end end
+end
+rcon.print(helpers.table_to_json(out))
+"""
+# the ores every science pack so far is made from (coal is the power_fuel check's)
+SCIENCE_ORES = ["iron-ore", "copper-ore"]
+
 # Ordered: the first open one is the one to fix first.
 CHECKS = [
     {"id": "power_fuel", "after": "M0",
@@ -125,6 +139,14 @@ CHECKS = [
      "what": "no machine is on low power (steam supply covers demand)",
      "fix": "Add boilers and steam engines at 1 boiler : 2 engines next to the existing ones, fuelled the same way "
             "(fac_guide power)."},
+    # Session 18: the copper drills were picked up in session 12 and never rebuilt; copper ran on banked ore
+    # for six sessions and nothing said so. Ok = at least one drill stands on each ore (working or not:
+    # burner drills stop between sessions when nobody fuels them).
+    {"id": "ore_supply", "after": "M1",
+     "what": "every ore the science chain is made from (iron, copper) has drills mining it",
+     "fix": "Build mining drills on that ore's nearest patch (electric if the poles reach, else burner drills fed "
+            "with coal) and a belt or chest + inserter to the furnaces. Banked ore in chests runs out: it is not a "
+            "supply. Never pick up the drills on an ore without building them back elsewhere first."},
     # Not critical: an advisory. As "90% of furnaces fuelled automatically" in the critical list it was
     # passed by REMOVING the hand-fuelled furnaces (session 12: lead-a picked up 32, the iron column
     # that fed science and the whole copper cluster; copper fell to 0). So it counts the furnaces still
@@ -169,6 +191,12 @@ def check(d: Driver, missions: list) -> list:
                        examples=b.get("manual_examples"))
         elif c["id"] == "power_capacity":
             row.update(ok=not f.get("low_power"), measured=f"{f.get('low_power', 0)} machines on low power")
+        elif c["id"] == "ore_supply":
+            o = d.lua(ORE_LUA.replace("ORES", json.dumps(SCIENCE_ORES))) or {}
+            none = [n for n in SCIENCE_ORES if not (o.get(n) or {}).get("n")]
+            row.update(ok=not none, measured="; ".join(
+                f"{n}: {(o.get(n) or {}).get('n', 0)} drills ({(o.get(n) or {}).get('working', 0)} working)" for n in SCIENCE_ORES)
+                + (f". NOTHING mines {', '.join(none)}" if none else ""))
         elif c["id"] == "furnace_fuel":
             fu = f.get("furnaces") or {}
             if not fu.get("total"):
@@ -178,7 +206,6 @@ def check(d: Driver, missions: list) -> list:
                        measured=f"{manual} burner furnaces fuelled by hand or with no coal ({_sources(fu.get('by_source'))})",
                        examples=fu.get("manual_examples"))
         row["level"] = c.get("level", "critical")
-        row.setdefault("level", c.get("level", "critical"))
         if not row.get("ok"):
             row["fix"] = c["fix"]
         out.append(row)

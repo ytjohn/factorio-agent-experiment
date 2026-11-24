@@ -308,16 +308,19 @@ class Gateway:
         for c in {prev, holder} - {None}:
             self.emit(c, "wake", "lease", body=body, previous=prev, holder=holder, reason=reason)
 
-    def note_removal(self, controller: str, args: dict, before: dict) -> None:
-        """A lead picked up a production machine that was running (or full, or waiting): tell the others.
-        Not refused: rebuilding is legitimate. Session 12: 32 furnaces removed to pass a check, unnoticed."""
+    def note_removal(self, controller: str, args: dict, before: dict, working: bool = True) -> None:
+        """A lead picked up a production machine. Every one is logged (removals.jsonl) and listed by
+        unrebuilt() until one of its kind stands near the spot again; a working one (or full, or waiting)
+        is also told to the others at once. Not refused: rebuilding is legitimate. Session 12: 32 furnaces
+        and the copper drills removed to pass a check, unnoticed; the drills were never rebuilt."""
         p = args.get("position") or {}
-        rec = {"by": controller, "entity": args.get("entity"), "x": p.get("x"), "y": p.get("y"),
+        rec = {"by": controller, "entity": args.get("entity"), "type": before.get("type"),
+               "resource": before.get("resource"), "x": p.get("x"), "y": p.get("y"), "working": working,
                "status": before.get("status"), "recipe": before.get("recipe"), "note": args.get("note"),
                "in_rebuild": any(MEM.in_area(r.get("area"), p.get("x", 0), p.get("y", 0))
                                  for r in MEM.rebuilds(self.dir) if r["by"] == controller)}
         self._append_log("removals.jsonl", rec)
-        if not rec["in_rebuild"]:
+        if working and not rec["in_rebuild"]:
             others = sorted(self.controllers() - {controller, "operator"})
             self.emit(others, "ambient", "removal", removal=rec)
 
@@ -335,6 +338,37 @@ class Gateway:
             if r.get("t", 0) >= since:
                 out.append(r)
         return out
+
+    def unrebuilt(self, limit: int = 6) -> list:
+        """Production machines picked up with nothing of the same kind (a drill: on the same ore) built
+        back within REBUILT_R tiles since. Grouped by who, what and where; no time limit: a patch left
+        unmined stays listed until someone mines it again."""
+        rs = [r for r in self.removals(10 ** 9) if r.get("x") is not None and r.get("type")]
+        if not rs:
+            return []
+        q = [{"i": i, "type": r["type"], "resource": r.get("resource"), "x": r["x"], "y": r["y"]} for i, r in enumerate(rs)]
+        back = set(self.d.lua(REBUILT_LUA.replace("QUERY", json.dumps(q)).replace("RADIUS", str(REBUILT_R))) or [])
+        groups: dict = {}
+        for i, r in enumerate(rs):
+            if i in back:
+                continue
+            what = r["entity"] + (f" on {r['resource']}" if r.get("resource") else "")
+            key = (r["by"], what, round(r["x"] / 24), round(r["y"] / 24))
+            g = groups.setdefault(key, {"by": r["by"], "what": what, "n": 0, "xs": [], "ys": [], "t": r["t"],
+                                        "working": 0})
+            g["n"] += 1
+            g["xs"].append(r["x"])
+            g["ys"].append(r["y"])
+            g["working"] += 1 if r.get("working") else 0
+            g["unknown"] = g.get("unknown", 0) + (1 if r.get("working") is None else 0)
+            g["t"] = max(g["t"], r["t"])
+        out = []
+        for g in sorted(groups.values(), key=lambda g: -g["n"]):
+            out.append({"by": g["by"], "what": g["what"], "count": g["n"],
+                        "working_when_removed": g["working"] if not g.get("unknown") else "not logged",
+                        "around": {"x": round(sum(g["xs"]) / g["n"]), "y": round(sum(g["ys"]) / g["n"])},
+                        "days_ago": round((time.time() - g["t"]) / 86400, 1)})
+        return out[:limit]
 
     def reset_leases(self, split: dict) -> dict:
         """Give each controller in `split` that many bodies, the rest to the pool. A lead keeps bodies it
@@ -725,6 +759,7 @@ class Gateway:
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
                 "rebuilds": MEM.rebuilds(self.dir),
                 "removed_working_production": self._removal_summary(window_s),
+                "removed_not_rebuilt": self._unrebuilt(),
                 "connections": self._connections_summary(),
                 "science": self._science_plan(active),
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
@@ -747,8 +782,14 @@ class Gateway:
                         "manual work to automate when you can. Pass a check by building, never by removing working "
                         "machines."}
 
+    def _unrebuilt(self) -> list:
+        try:
+            return self.unrebuilt()
+        except Exception as exc:
+            return [{"error": str(exc)[:120]}]
+
     def _removal_summary(self, window_s: float) -> dict:
-        rs = [r for r in self.removals(window_s) if not r.get("in_rebuild")]
+        rs = [r for r in self.removals(window_s) if not r.get("in_rebuild") and r.get("working", True)]
         by: dict = {}
         for r in rs:
             k = f"{r['by']}: {r['entity']}"
@@ -957,7 +998,24 @@ PICKUP_LUA = """
 local e=game.surfaces[1].find_entities_filtered{{position=helpers.json_to_table([==[{q}]==]), name={name}, radius=0.6}}[1]
 local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
 rcon.print(helpers.table_to_json(e and {{type=e.type, status=e.status and names[e.status] or nil,
+  resource=e.type=='mining-drill' and e.mining_target and e.mining_target.valid and e.mining_target.name or nil,
   recipe=(function() local ok,r=pcall(function() return e.get_recipe() end) return ok and r and r.name or nil end)()}} or {{}}))
+"""
+
+
+# which logged removals have something of the same kind (a drill: on the same ore) back near the spot
+REBUILT_R = 12
+REBUILT_LUA = """
+local s=game.surfaces[1] local out={}
+for _,q in pairs(helpers.json_to_table([==[QUERY]==])) do
+  local found=false
+  for _,e in pairs(s.find_entities_filtered{force='player', type=q.type, position={q.x, q.y}, radius=RADIUS}) do
+    if not q.resource then found=true break end
+    local m=e.mining_target if m and m.valid and m.name==q.resource then found=true break end
+  end
+  if found then out[#out+1]=q.i end
+end
+rcon.print(helpers.table_to_json(out))
 """
 
 
@@ -1423,12 +1481,13 @@ def _pickup(g, c, a):
     def run():
         before = g.d.lua(PICKUP_LUA.format(q=json.dumps(a["position"]), name=json.dumps(a["entity"]))) or {}
         res = BL.pickup(g.d, a["body"], a["entity"], a["position"])
-        if before.get("type") in PRODUCTION and before.get("status") in ("working", "full_output",
-                                                                          "waiting_for_space_in_destination",
-                                                                          "low_power", "no_ingredients"):
-            g.note_removal(c, a, before)
-            res["noted"] = (f"removed a {before.get('status')} {a['entity']}: the other lead and the reviewer are told. "
-                            "If this was not a planned rebuild, put it back.")
+        if before.get("type") in PRODUCTION:
+            working = before.get("status") in ("working", "full_output", "waiting_for_space_in_destination",
+                                               "low_power", "no_ingredients")
+            g.note_removal(c, a, before, working)        # every one is logged: listed until rebuilt nearby
+            if working:
+                res["noted"] = (f"removed a {before.get('status')} {a['entity']}: the other lead and the reviewer are "
+                                "told, and it is listed as removed until one is built back near here.")
         return res
     return run
 

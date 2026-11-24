@@ -7,6 +7,7 @@ on refusals and failures so a caller (script or behavior) can report them.
 
 import json
 import math
+import re
 import time
 
 from driver import Driver
@@ -157,8 +158,30 @@ def clear_and_place(d: Driver, agent: str, entity: str, pos: dict, drop: dict) -
     return {"position": got, "raw": r}
 
 
+PARTIAL = re.compile(r"only (\d+) of (\d+) items inserted")
+
+
 def put(d: Driver, agent: str, entity: str, pos: dict, inv: str, item: str, count: int) -> dict:
-    return _ok(d.call(agent, "put_inventory_item", entity, pos, inv, item, count), f"put {item} into {entity}.{inv}")
+    """Put items into an entity. If only some fit, the mod raises 'Partial transfer failed - only N of M
+    items inserted' but keeps the N that went in (it hands back only the rest): that is a partial
+    success, returned as {inserted, asked, partial} (session 18: 500 ore into a stone furnace that takes 50
+    counted as a failed job, ~90 times)."""
+    try:
+        r = _ok(d.call(agent, "put_inventory_item", entity, pos, inv, item, count), f"put {item} into {entity}.{inv}")
+    except ActionError as exc:
+        m = PARTIAL.search(str(exc))
+        if not m:
+            raise
+        return {"inserted": int(m.group(1)), "asked": int(m.group(2)), "partial": True}
+    return {"inserted": count, "asked": count, "raw": r} if not isinstance(r, dict) else {"inserted": count, "asked": count, **r}
+
+
+def partial_hint(r: dict, entity: str) -> str:
+    s = f"only {r['inserted']} of {r['asked']} fit; the rest stays with the body."
+    if "chest" in entity:
+        return s + " The chest is full."
+    return s + (f" A {entity} holds only a little: for a steady supply put a chest + inserter in front of it (stock the "
+                "chest once, the inserter feeds it) or bring a belt, rather than coming back to top it up by hand.")
 
 
 def take(d: Driver, agent: str, entity: str, pos: dict, inv: str, item: str, count: int) -> dict:

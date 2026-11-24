@@ -70,7 +70,13 @@ export function renderWake(ev: GatewayEvent, me: string): string {
         ? "CRITICAL, before any science work (the whole factory stops without these): " + cr.map((c) =>
           `${c.id}: ${c.measured ?? c.what}. Fix: ${clip(c.fix ?? "", 260)}`).join(" | ") + "\n"
         : "";
-      const rep = critical + rebuilds + clip(j(ev.report), 3500);
+      const ur = ((ev.report as { removed_not_rebuilt?: { by: string; what: string; count: number;
+        around: { x: number; y: number } }[] } | undefined)?.removed_not_rebuilt) ?? [];
+      const unrebuilt = ur.filter((u) => u.what).length
+        ? "REMOVED, NOT REBUILT (production picked up with nothing built back near it; build it back, or say where it went): " +
+          ur.filter((u) => u.what).map((u) => `${u.count} ${u.what} by ${u.by} around (${u.around.x},${u.around.y})`).join("; ") + "\n"
+        : "";
+      const rep = critical + unrebuilt + rebuilds + clip(j(ev.report), 3500);
       if (ev.role === "reviewer") {
         const pend = (ev.pending_lessons as { id: string; by: string; text: string }[] | undefined) ?? [];
         const lessons = pend.length
@@ -83,7 +89,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
           "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
           "(lead-a or lead-b) and phrased as a job. If the report's removed_working_production is not empty, check it first: " +
           "working machines torn down outside a declared rebuild (to pass a check, or by mistake) usually cost output; " +
-          "ask for them back unless the lead says why. If a CRITICAL item is open, your first improvement fixes it (name the " +
+          "ask for them back unless the lead says why. REMOVED, NOT REBUILT lists older removals nothing replaced: if one costs " +
+          "output (drills on an ore nothing else mines, a smelting column), give its rebuild to a lead. If a CRITICAL item is open, your first improvement fixes it (name the " +
           "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +
           `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts. ` +
           `The report's science.stranded lists stock in chests nothing unloads: a chest-to-belt inserter is usually ` +

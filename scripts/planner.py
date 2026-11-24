@@ -91,6 +91,16 @@ end
 -- stores: chests holding a lot of a chain item, and whether anything unloads them (an inserter picking
 -- from the chest and dropping into a belt or machine). Stock nothing unloads only a body can move.
 local want_item={{}} for _,n in pairs(q.items) do want_item[n]=true end
+-- drills per resource: how many stand on each ore and how many are working (session 18: every copper drill
+-- had been picked up six sessions earlier, and copper ran on banked ore while the planner called it surplus)
+out.drills={{}}
+for _,dr in pairs(s.find_entities_filtered{{force='player', type='mining-drill'}}) do
+  local m=dr.mining_target local n=m and m.valid and m.name
+  if n then local x=out.drills[n] or {{n=0, working=0, full=0}} out.drills[n]=x x.n=x.n+1
+    if dr.status==defines.entity_status.working then x.working=x.working+1 end
+    if dr.status==defines.entity_status.waiting_for_space_in_destination then x.full=x.full+1 end end
+end
+out.stock={{}}
 local unload={{}}
 for _,i in pairs(s.find_entities_filtered{{force='player', type='inserter'}}) do
   local p=i.pickup_target local t=i.drop_target
@@ -100,6 +110,7 @@ out.stores={{}}
 for _,c in pairs(s.find_entities_filtered{{force='player', type={{'container','logistic-container'}}}}) do
   local inv=c.get_inventory(defines.inventory.chest)
   if inv then for _,it in pairs(inv.get_contents()) do
+    if want_item[it.name] then out.stock[it.name]=(out.stock[it.name] or 0)+it.count end
     if want_item[it.name] and it.count>=q.min_store then
       local st=out.stores[it.name] or {{unloaded=0, stranded=0, stranded_at={{}}}} out.stores[it.name]=st
       if unload[c.unit_number] then st.unloaded=st.unloaded+it.count
@@ -205,6 +216,15 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
             row["verdict"] = "short" if ratio < 0.9 else ("surplus" if ratio > 1.5 else "ok")
             if row["verdict"] == "short" and st and st.get("unloaded", 0) >= row["per_min"] * 10:
                 row["verdict"] = "short_feed"      # stock is unloaded but the consumers still get too little
+            # an ore comes only from drills: consumers drawing on banked ore is a stock running down, not a
+            # supply (session 18: 0 copper drills, copper-ore listed as surplus because furnaces used banked ore)
+            if row.get("raw") and row.get("drill"):
+                dr = (m.get("drills") or {}).get(row["item"]) or {"n": 0, "working": 0}
+                row["drills_built"], row["drills_working"] = dr["n"], dr["working"]
+                row["stock"] = (m.get("stock") or {}).get(row["item"], 0)
+                if have < 0.9 * row["per_min"]:
+                    row["verdict"] = ("not_mined" if not dr["n"] else
+                                      "backed_up" if dr.get("full", 0) >= dr["n"] / 2 else "short_mining")
         rows = {r["item"]: r for r in steps + list(raw.values())}
         for r in rows.values():
             # its machines are stopped with full output: nothing takes what it makes; the consumer is the limit
@@ -215,17 +235,18 @@ def plan(d: Driver, targets: dict, measure: bool = True) -> dict:
         for item in order:                    # targets first, so a supplied parent covers the inputs below it
             r = rows.get(item)
             ps = [rows[p] for p in parents.get(item, ()) if p in rows]
-            if r and r["verdict"] in ("short", "short_feed") and ps and all(
+            if r and r["verdict"] in ("short", "short_feed") and ps and all(    # never not_mined: stock runs out
                     p["verdict"] in ("ok", "surplus", "backed_up", "ok_consumers_supplied") for p in ps):
                 r["verdict"] = "ok_consumers_supplied"
-        short = [r for r in rows.values() if r["verdict"] in ("short", "short_feed")]
-        # the deepest short step is where to start: everything above it waits on it
+        short = [r for r in rows.values() if r["verdict"] in ("short", "short_feed", "not_mined", "short_mining")]
+        # the deepest short step is where to start: everything above it waits on it; an ore nothing mines first
         depth = {item: i for i, item in enumerate(order)}
-        short.sort(key=lambda r: -depth.get(r["item"], 0))
+        short.sort(key=lambda r: (r["verdict"] != "not_mined", -depth.get(r["item"], 0)))
         out["bottlenecks"] = [_why(r) for r in short[:6]]
         out["surplus"] = [f"{r['item']}: need {r['per_min']}/min, making {r['making_per_min']}/min"
                           for r in steps + list(raw.values()) if r["verdict"] == "surplus"]
-        out["backed_up"] = [f"{r['item']}: {r.get('machines_set')} machines stopped with full output; what takes "
+        out["backed_up"] = [f"{r['item']}: {r.get('machines_set') or r.get('drills_built')} "
+                            f"{'drills' if r.get('raw') else 'machines'} stopped with full output; what takes "
                             f"{r['item']} (or the path to it) is the limit, not making more"
                             for r in rows.values() if r["verdict"] == "backed_up"]
         out["stranded"] = [
@@ -246,6 +267,15 @@ def _why(r: dict) -> str:
     if r.get("verdict") == "short_feed":
         return s + (f"; {r['stores']['unloaded']} in chests that ARE unloaded, so the belt or feed from them to "
                     f"the consumers is the limit: fac_trace_belt from the unloader")
+    if r.get("verdict") in ("not_mined", "short_mining"):
+        drawn = max(r.get("used_per_min", 0) - r["making_per_min"], 0)
+        runway = f"; {r['stock']} in chests runs out in ~{round(r['stock'] / drawn)} min" if drawn and r.get("stock") \
+            else f"; {r.get('stock', 0)} in chests"
+        if r["verdict"] == "not_mined":
+            return (f"{r['item']}: NOTHING MINES IT (0 drills on {r['item']}); need {r['per_min']}/min, "
+                    f"used {r.get('used_per_min', 0)}/min from banked stock{runway}. Build {math.ceil(r.get('drills') or 1)}+ "
+                    f"{r['drill']}s on a {r['item']} patch with a belt or chest to the furnaces")
+        return s + (f"; {r['drills_working']}/{r['drills_built']} drills on it working, needs ~{r.get('drills')}{runway}")
     if r.get("raw"):
         return s + (f" ({r['drills']} {r['drill']}s' worth)" if r.get("drills") else "")
     have, want = r.get("machines_set", 0), r.get("build", 0)

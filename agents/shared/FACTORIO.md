@@ -257,6 +257,13 @@ x grows east, y grows south; spawn is near (0, 0). Headings: 0 east, 90 south, 1
 - burner-mining-drill = 3 iron-plate + 3 iron-gear-wheel + 1 stone-furnace. gear = 2 plates;
   stone-furnace = 5 stone; wooden-chest = 2 wood; iron-chest = 8 plates. Craft intermediates first.
 - Plates need a placed, fuelled furnace (`smelt`); about 0.075 coal per plate.
+- A machine holds little input (a stone furnace about 50 ore), so `fac_insert` of more puts in only what
+  fits and says so. Feed a machine by belt; with no belt, by a chest + inserter in front of it (stock the
+  chest once, the inserter feeds it for a long time). Topping a machine up by hand, again and again, is
+  the wrong job for a body.
+- Ore comes only from drills. Ore banked in chests runs out; it is not a supply. The critical check
+  `ore_supply` says when an ore the science needs has no drills on it, and the checkpoint lists
+  production machines picked up and never built back (REMOVED, NOT REBUILT).
 - A burner drill stops after one item unless something is at its output: `build_drill` places a
   chest or furnace there. Drills burn about 1 coal per 27 s. On coal, output "pair" makes two
   drills fuel each other. Run `upkeep` with one body every few minutes rather than many refuels.
