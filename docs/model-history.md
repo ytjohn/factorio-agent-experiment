@@ -40,6 +40,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 20 | `5aa439e`+2 / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 333 | $1.57 | 3 / 0 |
 | Session 21 | `2b802da` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 415 | $1.45 | 3 / 2 |
 | Session 22 | `855ec38` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 234 | $1.71 | 3 / 3 |
+| Session 23 | `537a021` / `90991cc` | or-glm-flash | claude-sonnet-5-5 | 334 | $1.25 | 3 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -668,6 +669,30 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 - All 34 overnight checkpoints were queued for every offline controller and delivered as one message at session start (~175k chars to each lead, ~200k to the reviewer: $0.75 of the reviewer's $0.98, and leads started at ~45k tokens). Fixed after: a newer checkpoint or production summary replaces the older one in an offline backlog.
 - place_belt silently turned existing belts on the route to the new direction, re-routing the green-pack line into lead-a's ore line. Fixed after: a route over belts facing another way is refused, naming the tiles and what they carry, unless turn_existing=true.
 - Thinking off for compaction is confirmed sent (enable_thinking=false cuts GLM's reasoning ~280 -> 12 tokens on a short test), but one of four summaries still hit the 26k cap: not reasoning, a runaway summary.
+
+## Session 23
+
+2026-11-24 16:10 to 16:56. Green back to the labs. lead-b built a new green pack assembler on clear ground at (23.5,-64.5), next to the lab corner, its output side-loading the old winding line into the lab belt (traced). lead-a found why pack maker #2 never shipped: its output loader was filtered to belts/inserters, so packs could never leave; fixed and stocked #2 (118 inserters). Green made 4.3-6.5/min, used ~6.4/min; labs still often wait on green (4 of 5 missing packs at the end, red stocked at 98-153). Iron plates 118/min, copper 10/min. automobilism at 99%. M1 still active on the measure. Both carried commitments reported done.
+
+**Setup:** Commit 537a021, no uncommitted harness changes; 76 lead tools (fac_set_splitter added). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.46, lead-b $0.45, reviewer $0.34. Session-start messages ~5.6k chars (backlog fix; 175k in session 22). Compaction: 2 of 3 worked; lead-a's second failed on the summary cap with thinking off.
+
+**Harness:** commit `537a021dc3`; 76 lead tools (43428 chars, `90991cc8a688`); prompts lead-a `b111204`, lead-b `226c20b`, reviewer `93d1f92`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 141 | $0.46 | 88k | 252 | 18 | refused 13 bad_args 5 | 14 |
+| lead-b | otari/or-glm-flash | low | 189 | $0.45 | 80k | 212 | 3 | refused 3 | 14 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 4 | $0.34 | 45k | 9 | 0 |  | 0 |
+
+**Model judgement:**
+
+- The place_belt refusal worked as meant: lead-b's first route ran over the red-pack belt to the labs (the error named it carrying automation-science-pack); it routed around. lead-a planned around belts facing another way without being refused.
+- The no-output-side fact took: lead-b reasoned 'machines have no output side; the taker picks from the machine's inventory' and placed output inserters. The chest NOTE fired twice on a chest meant for the new assembler that also touched an unloaded furnace (true, but not what lead-b was building).
+- Neither lead used fac_set_splitter. lead-b's new build kept to the reviewer's plan rather than patching the walled-in #1; lead-a still ran a hand pack-rescue loop for #2's packs.
+
+**Harness issues:**
+
+- Compaction still fails about 1 in 3-4 with thinking off (the summary itself runs to the 26k cap). Not yet diagnosed: the failed output isn't kept.
 
 ## Unlabelled transcripts
 

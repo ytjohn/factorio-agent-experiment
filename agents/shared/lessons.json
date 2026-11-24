@@ -278,5 +278,21 @@
   "curated_by": "reviewer",
   "t": 1795533975,
   "from": "p0d92b7"
+ },
+ {
+  "id": "L39",
+  "text": "Never lift a small-electric-pole to 'clear' a belt lane: the pole powers the inserters around it (mine powered 4 across 2+ tiles) and lifting it stalls them all silently (they show waiting_for_source/space, not no_power). If a pole must move, place the replacement within wire-reach FIRST, then lift. My (79.5,-92.5) pole looked like it blocked a lane but stood on a dead belt-end \u2014 restoring it in place was the correct move.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795555252,
+  "from": "p8bb819"
+ },
+ {
+  "id": "L40",
+  "text": "A 1-tile inserter can only bridge a chest and a 3x3 assembler if the chest sits ORTHOGONALLY adjacent to the machine (inserter stands between, same row/column). A chest diagonally adjacent (like (72.5,-99.5) vs the belt asm at (70.5,-100.5)) cannot be bridged by one inserter \u2014 no tile is adjacent to both on the right axis; I burned 3 failed placements proving it. Place chests orthogonal to their target machine first, then the inserter.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795555252,
+  "from": "pbc145b"
  }
 ]
