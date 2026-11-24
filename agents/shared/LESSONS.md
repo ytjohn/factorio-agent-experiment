@@ -27,3 +27,5 @@ in a note and the reviewer will retire it.
 - **L24** Two 3x3 machines facing each other across a 1-tile slot trap bodies permanently (no_path). Leave 2+ tiles between machines.
 - **L25** Before hand-feeding a machine, fac_recipe its recipe: a rejected insert may just mean the item is not an ingredient.
 - **L26** Recipes here can differ from vanilla (logistic-science-pack = 1 belt + 1 inserter, no gears): fac_recipe before hand-feeding a machine.
+- **L27** fac_scoop takes the FRONT items of a belt, including valid stock ahead of junk. Sweep sparingly and return valid items to their chest.
+- **L28** Don't filter furnace-feed inserters on a mixed ore+coal belt: the coal they pick up is their own furnace's fuel.

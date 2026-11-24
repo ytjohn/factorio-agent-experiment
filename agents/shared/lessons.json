@@ -182,5 +182,21 @@
   "curated_by": "reviewer",
   "t": 1795468091,
   "from": "p9e9a32"
+ },
+ {
+  "id": "L27",
+  "text": "fac_scoop takes the FRONT items of a belt, including valid stock ahead of junk. Sweep sparingly and return valid items to their chest.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795476546,
+  "from": "p9d0f48"
+ },
+ {
+  "id": "L28",
+  "text": "Don't filter furnace-feed inserters on a mixed ore+coal belt: the coal they pick up is their own furnace's fuel.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795478953,
+  "from": "p98ebb5"
  }
 ]
