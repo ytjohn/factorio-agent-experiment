@@ -125,11 +125,46 @@ for _,dr in pairs(s.find_entities_filtered{force='player', type='mining-drill'})
 end
 rcon.print(helpers.table_to_json(out))
 """
+# Session 19: the queue ran out and nobody queued more; four labs stood idle with ~780 packs in them and no
+# check said so. Next: researchable now (prerequisites done), on the rocket-silo path, using only packs the
+# labs already hold or the factory makes, cheapest first.
+RESEARCH_LUA = """
+local f=game.forces.player local s=game.surfaces[1]
+local labs=s.count_entities_filtered{force='player', type='lab'}
+local cur=f.current_research
+local out={labs=labs, current=cur and cur.name or nil, next={}}
+if cur or labs==0 then rcon.print(helpers.table_to_json(out)) return end
+local path={} local q={'rocket-silo'}
+while #q>0 do local n=table.remove(q) if not path[n] and f.technologies[n] then path[n]=true
+  for p in pairs(f.technologies[n].prerequisites) do q[#q+1]=p end end end
+local st=f.get_item_production_statistics(s) local have={}
+for _,l in pairs(s.find_entities_filtered{force='player', type='lab'}) do
+  for _,it in pairs(l.get_inventory(defines.inventory.lab_input).get_contents()) do have[it.name]=true end end
+local cand={}
+for n,t in pairs(f.technologies) do
+  if path[n] and t.enabled and not t.researched then
+    local ready=true for p,pt in pairs(t.prerequisites) do if not pt.researched then ready=false end end
+    local packs=true local names={}
+    for _,i in pairs(t.research_unit_ingredients) do names[#names+1]=i.name
+      if not have[i.name] and st.get_input_count(i.name)==0 then packs=false end end
+    if ready and packs then cand[#cand+1]={name=n, cost=t.research_unit_count*#t.research_unit_ingredients, packs=names} end
+  end
+end
+table.sort(cand, function(a,b) return a.cost<b.cost end)
+for i=1,math.min(3,#cand) do out.next[i]=cand[i] end
+rcon.print(helpers.table_to_json(out))
+"""
+
 # the ores every science pack so far is made from (coal is the power_fuel check's)
 SCIENCE_ORES = ["iron-ore", "copper-ore"]
 
 # Ordered: the first open one is the one to fix first.
 CHECKS = [
+    {"id": "research_queued", "after": "M0",
+     "what": "the labs have research to do (something is being researched)",
+     "fix": "Queue research with fac_research: the labs stop the moment the queue is empty, and every pack made "
+            "meanwhile only piles up. Queue the next techs on the path to the rocket silo (listed in measured); "
+            "queue two or three so it doesn't run dry again."},
     {"id": "power_fuel", "after": "M0",
      "what": "every boiler's fuel arrives by belt, drill or an automatically filled chest",
      "fix": "Run coal to the boiler row: coal drills -> belt along the boilers -> an inserter into each boiler "
@@ -191,6 +226,16 @@ def check(d: Driver, missions: list) -> list:
                        examples=b.get("manual_examples"))
         elif c["id"] == "power_capacity":
             row.update(ok=not f.get("low_power"), measured=f"{f.get('low_power', 0)} machines on low power")
+        elif c["id"] == "research_queued":
+            r = d.lua(RESEARCH_LUA) or {}
+            if not r.get("labs"):
+                continue
+            nxt = ", ".join(f"{t['name']} ({'+'.join(p.replace('-science-pack', '') for p in t['packs'])})"
+                            for t in r.get("next") or [])
+            row.update(ok=bool(r.get("current")),
+                       measured=f"researching {r['current']}" if r.get("current") else
+                       f"NOTHING is being researched: {r['labs']} labs idle"
+                       + (f"; next on the rocket path: {nxt}" if nxt else ""))
         elif c["id"] == "ore_supply":
             o = d.lua(ORE_LUA.replace("ORES", json.dumps(SCIENCE_ORES))) or {}
             none = [n for n in SCIENCE_ORES if not (o.get(n) or {}).get("n")]
