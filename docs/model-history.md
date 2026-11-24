@@ -36,6 +36,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 16 | - | or-glm-flash | claude-sonnet-5-5 | 398 | $3.01 | 2 / 2 |
 | Session 17 | - | or-glm-flash | claude-sonnet-5-5 | 248 | $0.88 | 2 / 1 |
 | Session 18 | `f9d12a6` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 391 | $1.90 | 3 / 2 |
+| Session 19 | `852e998` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 634 | $2.03 | 3 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -568,6 +569,31 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - Partial inserts are reported as failed jobs: 'Partial transfer failed - only 70 of 500 items inserted' (a stone furnace input takes 50 ore). The items that fit were moved, but the job counts as failed: most of lead-a's 111 failed jobs are this.
 - Compaction: pi caps the summary at 0.8 x reserveTokens (16384 by default, so ~13k), and GLM's reasoning counts toward that; the first summary at 83k hit the cap and failed, so context grew to 112k before the second attempt succeeded.
+
+## Session 19
+
+2026-11-23 19:34 to 20:20. First with the ore_supply check, REMOVED, NOT REBUILT, partial inserts as success and the larger compaction cap. lead-a put copper drills back on a patch at once (ore_supply passed), the copper drill group and the 19-furnace column left the not-rebuilt list; copper plates 36/min, iron 37.5, circuits 17. Red ~5-6/min, green from 1.2 to 4.5/min. logistics-2, engine, automation-2 and advanced-material-processing are researched; by the end nothing was queued and all 4 labs stood idle (no_research_in_progress) with ~760 red and ~23 green packs in them. 9.3k copper plates still stranded.
+
+**Setup:** Commit 852e998, no uncommitted changes; 75 lead tools (same hash as session 18). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.76, lead-b $0.96, reviewer $0.31. Three compactions at ~80k, all succeeded; both leads peaked at ~80k.
+
+**Harness:** commit `852e99862e`; 75 lead tools (41685 chars, `9717a77b99f8`); prompts lead-a `7fe7e73`, lead-b `650f5ed`, reviewer `3b86d47`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 259 | $0.76 | 80k | 292 | 19 | refused 18 bad_args 1 | 26 |
+| lead-b | otari/or-glm-flash | low | 368 | $0.96 | 80k | 573 | 106 | refused 104 bad_args 2 | 64 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 7 | $0.31 | 40k | 9 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-a (259 calls): took the critical ore_supply first and fixed it (copper drills on patch 5), restarted the iron drills, laid an 82-ghost smelter column as the declared rebuild of the removed furnaces; still hand-unloads the new copper furnaces (planned ghost unloaders next).
+- lead-b (368 calls): closed the green loop and raised green to ~4.5/min, but by carrying: 163 collects and 50 lab loads, sweeping packs from a terminus chest to the lab chest every ~2 min, and feeding the pack maker by direct inserts. Answered the removed-furnace flag by rebuilding 2 furnaces.
+- Nobody queued research: no fac_research call all session, so once the queue emptied the labs stopped and nothing flagged it.
+
+**Harness issues:**
+
+- No check for idle labs: research with nothing queued is as total a stop for science as no power, and neither the critical list nor the right-now line said so.
+- Most failed jobs were polling an empty chest (collect: 'no logistic-science-pack in iron-chest'), part of the hand sweep loop.
 
 ## Unlabelled transcripts
 
