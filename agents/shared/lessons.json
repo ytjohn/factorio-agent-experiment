@@ -246,5 +246,13 @@
   "curated_by": "reviewer",
   "t": 1795485850,
   "from": "p8244cd"
+ },
+ {
+  "id": "L35",
+  "text": "L5 blocks hand-placement on ore, not rotation: turn an existing loader with fac_rotate to make it a chest\u2192belt unloader, then verify its dir with fac_entities.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795489296,
+  "from": "pc5f57e"
  }
 ]

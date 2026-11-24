@@ -38,6 +38,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 18 | `f9d12a6` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 391 | $1.90 | 3 / 2 |
 | Session 19 | `852e998` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 634 | $2.03 | 3 / 2 |
 | Session 20 | `5aa439e`+2 / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 333 | $1.57 | 3 / 0 |
+| Session 21 | `2b802da` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 415 | $1.45 | 3 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -615,6 +616,31 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 - Both leads acted on research_queued within their first calls and queued more than one tech, as the fix said; lead-b later queued two more so the labs never ran dry.
 - lead-b (219 calls): built a second, chest-fed green pack assembler and raised green to ~8.5/min; still runs a pack loop by hand (91 collects, 56 deposits) and names the pack-maker loader as its next build for the third session running.
 - lead-a (106 calls, fewer than usual): traced belts and connections, deposited stock; the reviewer still asks it to unload the patch-5 copper furnaces and rebuild the 2 furnaces at (38,-109).
+
+## Session 21
+
+2026-11-23 21:50 to 22:36. First with commitments carried over. The session opened stalled: the lab feed inserters were turned the wrong way (taking packs out of the labs) with a belt tile missing, so red packs backed up the whole chain. lead-a found and fixed it; copper 3 -> ~17-21/min (the patch-5 loaders), circuits 14/min at the peak, green 0 -> 7.1/min, red 6/min, M1 still done; M2 (10/min each) open. Research kept queued (electric-energy-distribution-1 at 71%).
+
+**Setup:** Commit 2b802da, no uncommitted changes; tools 0cd4a3e (fac_report gained `previous`). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.58, lead-b $0.52, reviewer $0.34. lead-a's first compaction at 80k failed on the summary token cap again (26k now), context reached 100k before the second worked; lead-b's compaction worked.
+
+**Harness:** commit `2b802da6c0`; 75 lead tools (41935 chars, `0cd4a3e8796a`); prompts lead-a `68fa9ad`, lead-b `394b7d6`, reviewer `d70293b`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 201 | $0.58 | 100k | 302 | 20 | refused 20 | 25 |
+| lead-b | otari/or-glm-flash | low | 208 | $0.52 | 80k | 305 | 21 | refused 20 bad_args 1 | 39 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 6 | $0.34 | 45k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Commitments: both leads started with theirs, but the session's first finding (the reversed lab feed) rightly came first. lead-b reported its commitment done (it built a different, chest-fed feed for the green corner and said why the original loader plan was dropped). lead-a reported `previous` on nearly every report (in_progress, done, dropped, in_progress): it used the field for its current task rather than the carried commitment.
+- lead-a (201 calls): the root cause of the stall (lab feeders reversed, a missing belt), fixed by orientation test; verified the patch-5 copper loaders; rebuilt 2 of the owed furnaces.
+- lead-b (208 calls): decoded and restarted the green corner, fixed a reversed cable unloader and a second assembler's backwards unloader, stocked chest feeds.
+
+**Harness issues:**
+
+- Compaction failed on the summary cap even at 26k tokens while successful summaries are ~8k chars: GLM's reasoning, not the summary, fills the cap. Fixed after: the plugin turns thinking off for the compaction call (session_before_compact) and restores it after.
+- `previous` is ambiguous: lead-a reported it for its current task on every checkpoint; one 'dropped' closed the carried commitment mid-session.
 
 ## Unlabelled transcripts
 

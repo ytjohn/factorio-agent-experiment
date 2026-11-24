@@ -152,6 +152,24 @@ export default function factorioExtension(pi: ExtensionAPI): void {
   // Anthropic: keep the cache marker on the history, not on the right-now line (extension/cache.ts).
   pi.on("before_provider_request", (ev) => moveCacheMarker((ev as { payload: unknown }).payload));
 
+  // Compaction summaries without reasoning. pi summarises at the session's thinking level, and GLM's
+  // reasoning counts toward the summary's token cap (0.8 x reserveTokens): sessions 18 and 21 each had a
+  // compaction fail on that cap although the summaries that succeeded were ~8k chars. The level is
+  // restored when compaction ends either way.
+  let thinkingBeforeCompact: ReturnType<ExtensionAPI["getThinkingLevel"]> | null = null;
+  pi.on("session_before_compact", () => {
+    thinkingBeforeCompact = pi.getThinkingLevel();
+    if (thinkingBeforeCompact !== "off") pi.setThinkingLevel("off");
+    dbg(`compact: thinking ${thinkingBeforeCompact} -> off`);
+  });
+  const restoreThinking = (how: string) => {
+    if (thinkingBeforeCompact && thinkingBeforeCompact !== "off") pi.setThinkingLevel(thinkingBeforeCompact);
+    dbg(`compact ${how}: thinking back to ${thinkingBeforeCompact}`);
+    thinkingBeforeCompact = null;
+  };
+  pi.on("session_compact", () => restoreThinking("done"));
+  pi.on("session_compact_failed", () => restoreThinking("failed"));
+
   for (const evName of ["agent_start", "agent_end", "input"]) {
     pi.on(evName as never, (() => dbg(`pi ${evName}`)) as never);
   }

@@ -388,3 +388,19 @@ judgement = [
   "lead-a (106 calls, fewer than usual): traced belts and connections, deposited stock; the reviewer still asks it to unload the patch-5 copper furnaces and rebuild the 2 furnaces at (38,-109).",
 ]
 harness_issues = []
+
+[[session]]
+name = "Session 21"
+from = "2026-11-23T21:50"
+to = "2026-11-23T22:36"
+summary = "First with commitments carried over. The session opened stalled: the lab feed inserters were turned the wrong way (taking packs out of the labs) with a belt tile missing, so red packs backed up the whole chain. lead-a found and fixed it; copper 3 -> ~17-21/min (the patch-5 loaders), circuits 14/min at the peak, green 0 -> 7.1/min, red 6/min, M1 still done; M2 (10/min each) open. Research kept queued (electric-energy-distribution-1 at 71%)."
+harness = "Commit 2b802da, no uncommitted changes; tools 0cd4a3e (fac_report gained `previous`). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.58, lead-b $0.52, reviewer $0.34. lead-a's first compaction at 80k failed on the summary token cap again (26k now), context reached 100k before the second worked; lead-b's compaction worked."
+judgement = [
+  "Commitments: both leads started with theirs, but the session's first finding (the reversed lab feed) rightly came first. lead-b reported its commitment done (it built a different, chest-fed feed for the green corner and said why the original loader plan was dropped). lead-a reported `previous` on nearly every report (in_progress, done, dropped, in_progress): it used the field for its current task rather than the carried commitment.",
+  "lead-a (201 calls): the root cause of the stall (lab feeders reversed, a missing belt), fixed by orientation test; verified the patch-5 copper loaders; rebuilt 2 of the owed furnaces.",
+  "lead-b (208 calls): decoded and restarted the green corner, fixed a reversed cable unloader and a second assembler's backwards unloader, stocked chest feeds.",
+]
+harness_issues = [
+  "Compaction failed on the summary cap even at 26k tokens while successful summaries are ~8k chars: GLM's reasoning, not the summary, fills the cap. Fixed after: the plugin turns thinking off for the compaction call (session_before_compact) and restores it after.",
+  "`previous` is ambiguous: lead-a reported it for its current task on every checkpoint; one 'dropped' closed the carried commitment mid-session.",
+]
