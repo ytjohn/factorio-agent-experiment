@@ -375,3 +375,16 @@ harness_issues = [
   "No check for idle labs: research with nothing queued is as total a stop for science as no power, and neither the critical list nor the right-now line said so.",
   "Most failed jobs were polling an empty chest (collect: 'no logistic-science-pack in iron-chest'), part of the hand sweep loop.",
 ]
+
+[[session]]
+name = "Session 20"
+from = "2026-11-23T20:32"
+to = "2026-11-23T21:18"
+summary = "First with the research_queued check. Both leads queued research at once (fluid-handling, concrete, then circuit-network and electric-energy-distribution-1): fluid-handling and concrete are done, circuit-network at 44% with one more queued. M1 done; M2 active (10/min of each pack, 14 rocket-path techs). Green from 4.5 to 7.7-8.5/min (lead-b: a second chest-fed pack assembler), red 6/min. 20 burner furnaces still hand-fuelled; bodies carry ~1.4k ore, 1k copper plates, 380 belts."
+harness = "Commit 5aa439e plus the session 19 lessons (uncommitted); 75 lead tools (same hash). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.47, lead-b $0.63, reviewer $0.47. Peak context 80k / 75k; compaction succeeded."
+judgement = [
+  "Both leads acted on research_queued within their first calls and queued more than one tech, as the fix said; lead-b later queued two more so the labs never ran dry.",
+  "lead-b (219 calls): built a second, chest-fed green pack assembler and raised green to ~8.5/min; still runs a pack loop by hand (91 collects, 56 deposits) and names the pack-maker loader as its next build for the third session running.",
+  "lead-a (106 calls, fewer than usual): traced belts and connections, deposited stock; the reviewer still asks it to unload the patch-5 copper furnaces and rebuild the 2 furnaces at (38,-109).",
+]
+harness_issues = []

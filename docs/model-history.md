@@ -37,6 +37,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 17 | - | or-glm-flash | claude-sonnet-5-5 | 248 | $0.88 | 2 / 1 |
 | Session 18 | `f9d12a6` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 391 | $1.90 | 3 / 2 |
 | Session 19 | `852e998` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 634 | $2.03 | 3 / 2 |
+| Session 20 | `5aa439e`+2 / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 333 | $1.57 | 3 / 0 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -594,6 +595,26 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - No check for idle labs: research with nothing queued is as total a stop for science as no power, and neither the critical list nor the right-now line said so.
 - Most failed jobs were polling an empty chest (collect: 'no logistic-science-pack in iron-chest'), part of the hand sweep loop.
+
+## Session 20
+
+2026-11-23 20:32 to 21:18. First with the research_queued check. Both leads queued research at once (fluid-handling, concrete, then circuit-network and electric-energy-distribution-1): fluid-handling and concrete are done, circuit-network at 44% with one more queued. M1 done; M2 active (10/min of each pack, 14 rocket-path techs). Green from 4.5 to 7.7-8.5/min (lead-b: a second chest-fed pack assembler), red 6/min. 20 burner furnaces still hand-fuelled; bodies carry ~1.4k ore, 1k copper plates, 380 belts.
+
+**Setup:** Commit 5aa439e plus the session 19 lessons (uncommitted); 75 lead tools (same hash). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.47, lead-b $0.63, reviewer $0.47. Peak context 80k / 75k; compaction succeeded.
+
+**Harness:** commit `5aa439e974`, uncommitted: agents/shared/LESSONS.md, agents/shared/lessons.json; 75 lead tools (41685 chars, `9717a77b99f8`); prompts lead-a `2e3dc47`, lead-b `f877feb`, reviewer `9c15594`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 106 | $0.47 | 80k | 177 | 7 | refused 5 bad_args 2 | 17 |
+| lead-b | otari/or-glm-flash | low | 219 | $0.63 | 75k | 339 | 39 | refused 39 | 57 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 8 | $0.47 | 46k | 17 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Both leads acted on research_queued within their first calls and queued more than one tech, as the fix said; lead-b later queued two more so the labs never ran dry.
+- lead-b (219 calls): built a second, chest-fed green pack assembler and raised green to ~8.5/min; still runs a pack loop by hand (91 collects, 56 deposits) and names the pack-maker loader as its next build for the third session running.
+- lead-a (106 calls, fewer than usual): traced belts and connections, deposited stock; the reviewer still asks it to unload the patch-5 copper furnaces and rebuild the 2 furnaces at (38,-109).
 
 ## Unlabelled transcripts
 

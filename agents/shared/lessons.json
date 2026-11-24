@@ -198,5 +198,53 @@
   "curated_by": "reviewer",
   "t": 1795478953,
   "from": "p98ebb5"
+ },
+ {
+  "id": "L29",
+  "text": "fac_smelt targets the NEAREST furnace; if that furnace stalls (no_ingredients / full output) the job aborts mid-way \u2014 its error names the furnace, and partial plates sit in that furnace's output. Read the error's furnace field, collect the finished plates from it (fac_collect position), and re-run smelt; don't assume the smelt failed empty.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795481609,
+  "from": "pe28352"
+ },
+ {
+  "id": "L30",
+  "text": "Labs consume red only while green is present (logistics-2 needs both): a large red buffer with 0/min consumption means the OTHER pack ran out \u2014 check which pack the research needs before touching the red feed (session 16: 410 red pooled, all 4 labs stalled, on missing green).",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795481609,
+  "from": "p5ee278"
+ },
+ {
+  "id": "L31",
+  "text": "fac_load_labs loads from the BODY's pocket, not the chest: deliver packs to your own inventory first, then load_labs. And an output unloader's dir flips to INPUT when rotated: rotating (73.5,-99.5) south made it pump packs from the terminus chest back INTO the pack maker (it went full_output); north = machine\u2192chest. Verify any rotate's direction against L13 before walking away.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795482818,
+  "from": "p31a5d2"
+ },
+ {
+  "id": "L32",
+  "text": "Place/rotate jobs want direction as a string (\"west\"), not an integer; integer 12 fails validation. Coordinates are .5 tile centres: integers get snapped.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795485850,
+  "from": "pcfddff"
+ },
+ {
+  "id": "L33",
+  "text": "fac_load_plan seeds only from the body's pocket: bring ore and run load_plan(ore_per_side=N), then bring coal and run it again for coal hoppers and inserter fuel.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795485850,
+  "from": "p903c09"
+ },
+ {
+  "id": "L34",
+  "text": "A row-loader that picks from a chest and drops onto a belt must stand off the belt row: chest on its pick side, belt on its drop side. If every off-row spot is ore (L5), build it as a ghost.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795485850,
+  "from": "p8244cd"
  }
 ]
