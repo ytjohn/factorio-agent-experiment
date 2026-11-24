@@ -448,3 +448,116 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
     if wrong:
         out["WRONG_DIRECTION"] = wrong[:6]
     return out
+
+
+# ------------------------------------------------------------------ splitters
+# Left and right are as seen looking the way the splitter faces (the way items flow), as in the game.
+SPLITTER_LUA = """
+local q=helpers.json_to_table([==[{q}]==]) local s=game.surfaces[1]
+local e=s.find_entities_filtered{{position={{q.x,q.y}}, type='splitter', radius=1}}[1]
+if not e then rcon.print(helpers.table_to_json({{error='no splitter there'}})) return end
+if q.set then
+  if q.inp then e.splitter_input_priority=q.inp end
+  if q.out then e.splitter_output_priority=q.out end
+  if q.filter=='' then e.splitter_filter=nil
+  elseif q.filter then
+    if not prototypes.item[q.filter] then rcon.print(helpers.table_to_json({{error='unknown item '..q.filter}})) return end
+    e.splitter_filter=q.filter end
+end
+local V={{[0]={{0,-1}},[4]={{1,0}},[8]={{0,1}},[12]={{-1,0}}}}
+local f=V[e.direction] local lx,ly=f[2],-f[1]
+local sides={{}}
+for _,side in pairs({{'left','right'}}) do
+  local k=side=='left' and 0.5 or -0.5
+  local tx,ty=e.position.x+lx*k, e.position.y+ly*k
+  local function at(x,y) local o={{}} for _,n in pairs(s.find_entities_filtered{{position={{x,y}}, radius=0.45}}) do
+    if n.type~='resource' and n.type~='character' and n.type~='corpse' and n~=e then o[#o+1]={{name=n.name,type=n.type,d=n.direction}} end end return o end
+  local fin,fout=false,false
+  for _,i in pairs(e.belt_neighbours.inputs or {{}}) do if math.abs(i.position.x-(tx-f[1]))<0.6 and math.abs(i.position.y-(ty-f[2]))<0.6 then fin=true end end
+  for _,o in pairs(e.belt_neighbours.outputs or {{}}) do if math.abs(o.position.x-(tx+f[1]))<0.6 and math.abs(o.position.y-(ty+f[2]))<0.6 then fout=true end end
+  sides[side]={{tile={{x=tx,y=ty}}, input_tile={{x=tx-f[1],y=ty-f[2]}}, input_has=at(tx-f[1],ty-f[2]), fed=fin,
+    output_tile={{x=tx+f[1],y=ty+f[2]}}, output_has=at(tx+f[1],ty+f[2]), carries_on=fout}}
+end
+local fl=e.splitter_filter
+rcon.print(helpers.table_to_json({{at=e.position, d=e.direction, input_priority=e.splitter_input_priority,
+  output_priority=e.splitter_output_priority, filter=fl and fl.name and (type(fl.name)=='string' and fl.name or fl.name.name) or nil, sides=sides}}))
+"""
+SIDE_WORD = {0: ("west", "east"), 4: ("north", "south"), 8: ("east", "west"), 12: ("south", "north")}
+
+
+def splitter_info(d: Driver, pos: dict, set_: dict | None = None) -> dict:
+    """A splitter's settings and both sides: what feeds each input and where each output goes, with
+    the warnings a lead needs (an input fed by nothing, an output that goes nowhere)."""
+    q = {"x": pos["x"], "y": pos["y"], **({"set": True, **set_} if set_ else {})}
+    r = d.lua(SPLITTER_LUA.format(q=json.dumps(q))) or {}
+    if r.get("error"):
+        raise A.ActionError(r["error"])
+    words = SIDE_WORD.get(r.get("d"), ("left", "right"))
+    out = {"at": r["at"], "facing": DIRWORD.get(r.get("d"), r.get("d")),
+           "input_priority": r.get("input_priority"), "output_priority": r.get("output_priority"),
+           "filter": r.get("filter"),
+           "left_is": f"the {words[0]} half", "right_is": f"the {words[1]} half"}
+    warn = []
+    for side, word in zip(("left", "right"), words):
+        sd = (r.get("sides") or {}).get(side) or {}
+        it, ot = sd.get("input_tile") or {}, sd.get("output_tile") or {}
+        out[side] = {"input_from": it if sd.get("fed") else None, "output_to": ot if sd.get("carries_on") else None}
+        if not sd.get("fed"):
+            has = [h["name"] for h in sd.get("input_has") or []]
+            out[side]["input_from"] = None
+            if has:
+                warn.append(f"{side} ({word}) input: {', '.join(has)} at ({it.get('x')},{it.get('y')}) doesn't feed in "
+                            "(a belt there must face the splitter's way)")
+        if not sd.get("carries_on"):
+            has = [h["name"] for h in sd.get("output_has") or []]
+            warn.append(f"{side} ({word}) output goes nowhere: " + (f"{', '.join(has)} at ({ot.get('x')},{ot.get('y')}) "
+                        "doesn't take from it" if has else f"nothing at ({ot.get('x')},{ot.get('y')})")
+                        + " — items sent that way stop there and block that half")
+    if not out["left"]["input_from"] and not out["right"]["input_from"]:
+        warn.append("nothing feeds this splitter")
+    if out["filter"] and out["output_priority"] == "none":
+        warn.append("a filter needs output_priority left or right (the side filtered items leave by)")
+    if warn:
+        out["WARNINGS"] = warn
+    return out
+
+
+def set_splitter(d: Driver, agent: str, pos: dict, input_priority: str | None = None,
+                 output_priority: str | None = None, filter_: str | None = None) -> dict:
+    """Set a splitter's input priority, output priority and filter, like a player in its window: the
+    body walks within reach first. A filter sends that item out the output_priority side and
+    everything else out the other, so a filter needs output_priority left or right."""
+    for name, v in (("input_priority", input_priority), ("output_priority", output_priority)):
+        if v is not None and v not in ("left", "right", "none"):
+            raise A.ActionError(f"{name} must be left, right or none (as seen looking the way the splitter faces)")
+    if filter_ and output_priority in (None, "none"):
+        cur = splitter_info(d, pos)
+        if output_priority == "none" or cur["output_priority"] == "none":
+            raise A.ActionError("a filter needs output_priority left or right: filtered items leave by that side, "
+                                f"everything else by the other ({cur['left_is']} is left, {cur['right_is']} is right)")
+    B._near(d, agent, pos)
+    return splitter_info(d, pos, {"inp": input_priority, "out": output_priority, "filter": filter_})
+
+
+
+# ------------------------------------------------------------------ machine outputs
+NO_OUTPUT_SIDE = ("A furnace or assembler has no output side: it keeps what it makes until an inserter takes "
+                  "it out (the inserter picks up from the machine and drops into the chest or onto the belt). "
+                  "Only drills drop their output by themselves.")
+UNLOADED_NEXT_LUA = """
+local q=helpers.json_to_table([==[{q}]==]) local s=game.surfaces[1] local o={{}}
+for _,m in pairs(s.find_entities_filtered{{area={{{{q.x-2.5,q.y-2.5}},{{q.x+2.5,q.y+2.5}}}}, type={{'furnace','assembling-machine'}}}}) do
+  local b=m.bounding_box
+  if q.x>b.left_top.x-1 and q.x<b.right_bottom.x+1 and q.y>b.left_top.y-1 and q.y<b.right_bottom.y+1 then
+    local takes=false
+    for _,i in pairs(s.find_entities_filtered{{area={{{{b.left_top.x-1,b.left_top.y-1}},{{b.right_bottom.x+1,b.right_bottom.y+1}}}}, type='inserter'}}) do
+      if i.pickup_target==m then takes=true end end
+    if not takes then o[#o+1]={{name=m.name,x=m.position.x,y=m.position.y}} end
+  end
+end rcon.print(helpers.table_to_json(o))
+"""
+
+
+def unloaded_machines_next_to(d: Driver, pos: dict) -> list:
+    """Furnaces and assemblers touching pos that no inserter takes from."""
+    return d.lua(UNLOADED_NEXT_LUA.format(q=json.dumps({"x": pos["x"], "y": pos["y"]}))) or []

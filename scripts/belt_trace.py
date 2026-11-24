@@ -27,7 +27,9 @@ local function items(b) local t={{}} for i=1,b.get_max_transport_line_index() do
 local function full(b) local n=0 for i=1,b.get_max_transport_line_index() do n=n+#b.get_transport_line(i) end return n end
 local function row(b, how) return {{x=b.position.x, y=b.position.y, d=b.direction, k=b.type=='transport-belt' and b.belt_shape or b.type,
   items=items(b), n=full(b), how=how, ug=b.type=='underground-belt' and b.belt_to_ground_type or nil,
-  unpaired=b.type=='underground-belt' and b.underground_belt_neighbour==nil or nil}} end
+  unpaired=b.type=='underground-belt' and b.underground_belt_neighbour==nil or nil,
+  sp=b.type=='splitter' and {{inp=b.splitter_input_priority, out=b.splitter_output_priority,
+    filter=b.splitter_filter and b.splitter_filter.name and (type(b.splitter_filter.name)=='string' and b.splitter_filter.name or b.splitter_filter.name.name) or nil}} or nil}} end
 local start=belt_at(q.x,q.y)
 if not start then
   local near=belt_at(q.x,q.y) or s.find_entities_filtered{{position={{q.x,q.y}}, type={{'transport-belt','underground-belt','splitter'}}, radius=2}}[1]
@@ -42,7 +44,8 @@ while b and b.valid and #down<q.max and not seen[b.unit_number] do
   if b.type=='underground-belt' and b.belt_to_ground_type=='input' and b.underground_belt_neighbour then nx=b.underground_belt_neighbour how='underground'
   elseif #outs>0 then
     nx=outs[1]
-    if #outs>1 then branches[#branches+1]={{x=b.position.x,y=b.position.y,outputs=#outs}} end
+    if #outs>1 then local o={{}} for _,e in pairs(outs) do o[#o+1]={{x=e.position.x,y=e.position.y}} end
+      branches[#branches+1]={{x=b.position.x,y=b.position.y,outputs=#outs,outs=o}} end
     -- straight on, or a side-load onto another line?
     if nx.type=='transport-belt' and b.type=='transport-belt' and nx.direction~=b.direction then
       local ins=nx.belt_neighbours.inputs or {{}}
@@ -107,7 +110,7 @@ def _items(d: dict) -> str:
     return ", ".join(f"{n} {k}" for k, n in sorted(d.items(), key=lambda kv: -kv[1])) if d else "empty"
 
 
-def trace(d: Driver, pos: dict, max_tiles: int = 400) -> dict:
+def trace(d: Driver, pos: dict, max_tiles: int = 400, _depth: int = 0) -> dict:
     q = {"x": pos["x"], "y": pos["y"], "max": int(max_tiles)}
     r = d.lua(TRACE_LUA.format(q=json.dumps(q))) or {}
     if r.get("error"):
@@ -171,8 +174,23 @@ def trace(d: Driver, pos: dict, max_tiles: int = 400) -> dict:
                             f"{DIRNAME.get(has[0]['d'])}, which doesn't take from it (head-on or facing away)")
         if last.get("n", 0) >= 7 and not takers and has and has[0]["type"] not in ("transport-belt",):
             problems.append("the end tile is full and nothing takes items off there")
+    splits = []
     for b in r.get("branches") or []:
-        problems.append(f"splits at ({b['x']},{b['y']}) into {b['outputs']} outputs (traced the first)")
+        sp = next((t.get("sp") for t in tiles if t["x"] == b["x"] and t["y"] == b["y"]), None) or {}
+        outs = b.get("outs") or []
+        row = {"at": {"x": b["x"], "y": b["y"]}, "input_priority": sp.get("inp"), "output_priority": sp.get("out"),
+               "filter": sp.get("filter"), "followed": outs[0] if outs else None}
+        if len(outs) > 1 and _depth == 0:          # the other output, traced once (not its own splits)
+            o = trace(d, outs[1], max_tiles=max(50, max_tiles // 2), _depth=1)
+            if o.get("error"):
+                row["other_output"] = {"from": outs[1], "error": o["error"]}
+            else:
+                row["other_output"] = {"from": outs[1], "tiles": o.get("tiles"), "end": o.get("end"),
+                                       "items": ", ".join(ru["items"] for ru in (o.get("runs") or [])[:3]),
+                                       "problems": [p for p in o.get("problems") or [] if not p.startswith("nothing drops")][:3]}
+        splits.append(row)
+    if splits:
+        out["splitters"] = splits[:6]
     if with_items and last and with_items[-1] < len(tiles) - 1:
         ft = tiles[with_items[-1]]
         out["note"] = (f"items reach tile {with_items[-1] + 1} of {len(tiles)} at ({ft['x']},{ft['y']}); past it the "

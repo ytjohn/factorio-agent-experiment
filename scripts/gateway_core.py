@@ -38,7 +38,7 @@ CRITICAL_S = 120         # critical checks re-measured this often; a change wake
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
 VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
-BUILD_JOBS = {"place_underground", "set_inserter_filter", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
+BUILD_JOBS = {"place_underground", "set_inserter_filter", "set_splitter", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
               "pickup", "set_recipe"}   # after these, the job result says whether the area's connections work
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
@@ -1513,7 +1513,25 @@ def _find_spot(g, c, a):
 @_job("place", "Place an entity from this body's inventory at a position (walks into reach).",
       {"entity": {"type": "string"}, "position": POS, "direction": DIR}, ["entity", "position"])
 def _place(g, c, a):
-    return lambda: BL.place(g.d, a["body"], a["entity"], a["position"], a.get("direction"))
+    def run():
+        r = BL.place(g.d, a["body"], a["entity"], a["position"], a.get("direction"))
+        if "splitter" in a["entity"]:     # what feeds each half and where each goes (fac_set_splitter for priority)
+            try:
+                r = {**(r if isinstance(r, dict) else {"placed": r}), "splitter": BL.splitter_info(g.d, a["position"])}
+            except Exception:
+                pass
+        if "chest" in a["entity"]:        # a chest against a machine catches nothing (session 22: 4 such)
+            try:
+                ms = BL.unloaded_machines_next_to(g.d, a["position"])
+            except Exception:
+                ms = []
+            if ms:
+                r = {**(r if isinstance(r, dict) else {"placed": r}), "NOTE": (
+                    "this chest touches " + ", ".join(f"{m['name']} ({m['x']},{m['y']})" for m in ms[:3])
+                    + " that nothing unloads. " + BL.NO_OUTPUT_SIDE
+                    + " Put an inserter between them, picking from the machine, or the chest stays empty.")}
+        return r
+    return run
 
 
 @_job("place_many", "Place the same entity at several positions, nearest first (e.g. drills from find_spot).",
@@ -1571,7 +1589,13 @@ def _extract(g, c, a):
       {"entity": {"type": "string"}, "position": POS, "direction": DIR, "reverse": {"type": "boolean"}},
       ["entity", "position"])
 def _rotate(g, c, a):
-    return lambda: BL.rotate(g.d, a["body"], a["entity"], a["position"], bool(a.get("reverse")), a.get("direction"))
+    def run():
+        r = BL.rotate(g.d, a["body"], a["entity"], a["position"], bool(a.get("reverse")), a.get("direction"))
+        if a["entity"].startswith("assembling-machine") or "furnace" in a["entity"]:
+            r = {**(r if isinstance(r, dict) else {"rotated": r}), "NOTE": "Turning a machine only moves its fluid "
+                 "pipes (recipes with fluids); it doesn't send items anywhere. " + BL.NO_OUTPUT_SIDE}
+        return r
+    return run
 
 
 @_job("place_blueprint", "Place a blueprint string as ghosts at a position; then build them with build_plan-style "
@@ -1793,6 +1817,20 @@ def _belt(g, c, a):
        "mode": {"type": "string", "description": "whitelist (default) or blacklist"}}, ["position", "items"])
 def _inserter_filter(g, c, a):
     return lambda: BL.set_inserter_filter(g.d, a["body"], a["position"], a["items"], a.get("mode") or "whitelist")
+
+
+@_job("set_splitter", "Set a splitter like a player in its window. Left/right are as seen looking the way it faces "
+      "(the result names which compass half each is). input_priority: take from that input first. output_priority: "
+      "send out that side first, the other only when it backs up (main line + overflow). filter: that item leaves by "
+      "the output_priority side, everything else by the other (needs output_priority left/right; \"\" clears). "
+      "Omitted settings stay. The result shows what feeds each half and where each goes.",
+      {"position": POS,
+       "input_priority": {"type": "string", "enum": ["left", "right", "none"]},
+       "output_priority": {"type": "string", "enum": ["left", "right", "none"]},
+       "filter": {"type": "string", "description": "item name, or \"\" to clear"}}, ["position"])
+def _set_splitter(g, c, a):
+    return lambda: BL.set_splitter(g.d, a["body"], a["position"], a.get("input_priority"),
+                                   a.get("output_priority"), a.get("filter"))
 
 
 @_job("place_underground", "An underground belt pair that carries a belt under whatever is between entrance and exit "

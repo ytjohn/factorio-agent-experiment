@@ -261,6 +261,16 @@ x grows east, y grows south; spawn is near (0, 0). Headings: 0 east, 90 south, 1
   fits and says so. Feed a machine by belt; with no belt, by a chest + inserter in front of it (stock the
   chest once, the inserter feeds it for a long time). Topping a machine up by hand, again and again, is
   the wrong job for a body.
+- Furnaces and assemblers have no output side. A machine keeps what it makes (and stops when that
+  is full) until an inserter takes it out: the inserter picks up from the machine and drops into a
+  chest, onto a belt or into the next machine. A chest placed against a machine stays empty, and
+  turning an assembler only moves its fluid pipes. Only drills drop their output by themselves.
+- Splitters (after `logistics`): two belts in, two out, items shared between them.
+  `fac_set_splitter` sets, like the game's window, with left and right as seen looking the way
+  it faces: input priority (take from that belt first: a main line before a backup), output
+  priority (fill that side first, the other gets only the overflow), and a filter (one item out
+  the priority side, everything else out the other: pull coal off a mixed ore-and-coal belt). A
+  splitter output that leads nowhere blocks that half. `fac_trace_belt` follows both outputs.
 - Ore comes only from drills. Ore banked in chests runs out; it is not a supply. The critical check
   `ore_supply` says when an ore the science needs has no drills on it, and the checkpoint lists
   production machines picked up and never built back (REMOVED, NOT REBUILT).
