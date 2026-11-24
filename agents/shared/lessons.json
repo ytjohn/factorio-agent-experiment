@@ -254,5 +254,29 @@
   "curated_by": "reviewer",
   "t": 1795489296,
   "from": "pc5f57e"
+ },
+ {
+  "id": "L36",
+  "text": "An inserter and unloader sharing a tile column can loop items: check the inserter's dir (pick side) so it takes from the machine, not the output chest.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795531587,
+  "from": "pf951ab"
+ },
+ {
+  "id": "L37",
+  "text": "A dense assembler row leaves no free tile for buffer chests or loaders: plan feeds machine-to-machine or leave a gap when laying out the row.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795531587,
+  "from": "p84d514"
+ },
+ {
+  "id": "L38",
+  "text": "A shared lab-feed chest with per-item filtered inserters jams: if one pack type overflows the chest, the other filter can't deposit and labs starve of it. Cap or drain the overflowing pack.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795533975,
+  "from": "p0d92b7"
  }
 ]

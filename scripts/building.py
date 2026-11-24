@@ -348,12 +348,16 @@ def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "
     return {"placed": len(placed), "poles": placed}
 
 
-def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-belt", clear: bool = True) -> dict:
+def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-belt", clear: bool = True,
+               turn_existing: bool = False) -> dict:
     """Lay a belt through axis-aligned waypoints (snapped to tile centres); each tile faces the
     next, the last keeps the final direction. The whole route is checked first. Trees, rocks and
     items on the ground in the way are cleared first (clear=False: report them); anything else
     blocking (buildings, ghosts, water) is reported by name and nothing is placed. Tiles that
-    already hold a belt are kept, turned to face the right way if needed."""
+    already hold a belt are kept. One facing another way belongs to some other line: turning it
+    re-routes that line into this one (session 22: an ore line turned the green-pack belt and sent
+    the packs to an ore chest), so the route is refused, naming those tiles and what they carry,
+    unless turn_existing=True."""
     import layouts as L
     if len(waypoints) < 2:
         raise A.ActionError("need at least two waypoints")
@@ -373,6 +377,24 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
     # (fast replace) keeps its old direction (session 9: corners and starts stayed wrong).
     turn = [it for it, h in zip(items, have) if h is not None and h >= 0 and h != it.direction]
     todo = [it for it, h in zip(items, have) if h is None or h < 0]
+    if turn and not turn_existing:
+        carry_lua = ("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([it.pos for it in turn[:8]])
+                     + "]==])) do local c={} for _,e in pairs(game.surfaces[1].find_entities_filtered"
+                     "{type='transport-belt',position=p,radius=0.3}) do for i=1,2 do "
+                     "for _,x in pairs(e.get_transport_line(i).get_contents()) do c[x.name]=(c[x.name] or 0)+x.count end "
+                     "end end o[#o+1]=c end rcon.print(helpers.table_to_json(o))")
+        try:
+            carry = d.lua(carry_lua) or []
+        except Exception:
+            carry = []
+        names = sorted({n for c in carry if isinstance(c, dict) for n in c})
+        raise A.ActionError(
+            f"{len(turn)} tiles on this route already hold a belt facing another way, e.g. "
+            + ", ".join(f"({it.pos['x']},{it.pos['y']})" for it in turn[:6])
+            + (f", carrying {', '.join(names)}" if names else "")
+            + ". That belt is part of another line: turning it sends that line's items into yours and cuts off where "
+              "they went. Nothing placed. fac_trace_belt it first; route around it, cross it with "
+              "fac_place_underground, or pass turn_existing=true if the old line is yours to re-route.")
     cleared = None
     if todo:
         # what blocks each tile: trees/rocks/items can be cleared; buildings, ghosts, water can't

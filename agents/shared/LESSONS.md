@@ -36,3 +36,6 @@ in a note and the reviewer will retire it.
 - **L33** fac_load_plan seeds only from the body's pocket: bring ore and run load_plan(ore_per_side=N), then bring coal and run it again for coal hoppers and inserter fuel.
 - **L34** A row-loader that picks from a chest and drops onto a belt must stand off the belt row: chest on its pick side, belt on its drop side. If every off-row spot is ore (L5), build it as a ghost.
 - **L35** L5 blocks hand-placement on ore, not rotation: turn an existing loader with fac_rotate to make it a chest→belt unloader, then verify its dir with fac_entities.
+- **L36** An inserter and unloader sharing a tile column can loop items: check the inserter's dir (pick side) so it takes from the machine, not the output chest.
+- **L37** A dense assembler row leaves no free tile for buffer chests or loaders: plan feeds machine-to-machine or leave a gap when laying out the row.
+- **L38** A shared lab-feed chest with per-item filtered inserters jams: if one pack type overflows the chest, the other filter can't deposit and labs starve of it. Cap or drain the overflowing pack.

@@ -39,6 +39,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 19 | `852e998` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 634 | $2.03 | 3 / 2 |
 | Session 20 | `5aa439e`+2 / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 333 | $1.57 | 3 / 0 |
 | Session 21 | `2b802da` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 415 | $1.45 | 3 / 2 |
+| Session 22 | `855ec38` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 234 | $1.71 | 3 / 3 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -641,6 +642,32 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - Compaction failed on the summary cap even at 26k tokens while successful summaries are ~8k chars: GLM's reasoning, not the summary, fills the cap. Fixed after: the plugin turns thinking off for the compaction call (session_before_compact) and restores it after.
 - `previous` is ambiguous: lead-a reported it for its current task on every checkpoint; one 'dropped' closed the carried commitment mid-session.
+
+## Session 22
+
+2026-11-24 09:46 to 10:31. After a night idle (research ran dry, labs idle): both leads re-queued research at once (oil-gathering, then automobilism/railway/gun-turret). lead-a built an 84-tile iron-ore line from the stranded drill chests to the south row chests, but its route ran over the green-pack belt at y=-98.5 and place_belt turned those tiles, so green packs from #1 rode the ore line to the south iron chest. Green into the labs fell to ~0.2/min at the end and both leads hand-carried packs; red 6/min made but labs starved for green; copper 3/min (buffer chest full at 3200, little demand). M1 back to active (red used < 5/min while labs wait for green).
+
+**Setup:** Commit 855ec38, no uncommitted harness changes; tools 0cd4a3e (75). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.44, lead-b $0.29, reviewer $0.98. Compaction with thinking off: 3 of 4 worked; lead-b's first failed on the summary cap again (3.5 min of output), the retry worked.
+
+**Harness:** commit `855ec38149`; 75 lead tools (41935 chars, `0cd4a3e8796a`); prompts lead-a `58a40b2`, lead-b `4de1fbd`, reviewer `f52efb5`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 148 | $0.44 | 95k | 217 | 11 | refused 11 | 22 |
+| lead-b | otari/or-glm-flash | low | 80 | $0.29 | 117k | 133 | 5 | refused 4 bad_args 1 | 10 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 6 | $0.98 | 129k | 13 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Commitments: lead-a reported its carried commitment done (the patch-5 lines already joined the trunk; it moved to the reviewer's iron-line item). lead-b's stays open; it worked on the green corner (cable assembler feeder, restocked #2) and closed the session with a correction to its own earlier unloader (it drained the chest back into the assembler).
+- lead-a (148 calls): the iron-ore line and the red/green lab-chest unjam (banked 2000 red so the green-filtered inserter could deposit) were real fixes; laying the ore line over the pack line was the session's main damage, and neither lead could reroute #1 afterwards (walled in by ore tiles and the gear belt).
+- lead-b (80 calls): found the route conflict by trace and told lead-a; restored a pole it had lifted (it powered 4 inserters) and wrote it as a lesson.
+
+**Harness issues:**
+
+- All 34 overnight checkpoints were queued for every offline controller and delivered as one message at session start (~175k chars to each lead, ~200k to the reviewer: $0.75 of the reviewer's $0.98, and leads started at ~45k tokens). Fixed after: a newer checkpoint or production summary replaces the older one in an offline backlog.
+- place_belt silently turned existing belts on the route to the new direction, re-routing the green-pack line into lead-a's ore line. Fixed after: a route over belts facing another way is refused, naming the tiles and what they carry, unless turn_existing=true.
+- Thinking off for compaction is confirmed sent (enable_thinking=false cuts GLM's reasoning ~280 -> 12 tokens on a short test), but one of four summaries still hit the 26k cap: not reasoning, a runaway summary.
 
 ## Unlabelled transcripts
 

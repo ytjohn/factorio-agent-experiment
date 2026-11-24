@@ -45,6 +45,10 @@ MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carryi
                 "keep_fueled": "refuelling", "smelt": "hand-smelting", "load_labs": "carrying", "scoop": "carrying"}
 MAX_RESULT_CHARS = 3000
 EVENT_BACKLOG = 200
+# Event kinds where a newer one replaces the last in an offline controller's backlog: a full factory
+# report or a rate summary is stale once the next arrives (session 22: 34 overnight checkpoints,
+# ~175k chars, landed in every controller's second message).
+SUPERSEDED_KINDS = {"checkpoint", "production"}
 SUMMARY_ITEMS = ["iron-plate", "copper-plate", "steel-plate", "coal", "stone", "iron-gear-wheel",
                  "electronic-circuit", "automation-science-pack", "logistic-science-pack"]
 
@@ -248,7 +252,11 @@ class Gateway:
             with self.lock:
                 fn = self.listeners.get(c)
                 if not fn:
-                    self.backlog.setdefault(c, deque(maxlen=EVENT_BACKLOG)).append(ev_c)
+                    q = self.backlog.setdefault(c, deque(maxlen=EVENT_BACKLOG))
+                    if kind in SUPERSEDED_KINDS:      # only the newest is worth reading on return
+                        for old in [e for e in q if e.get("kind") == kind]:
+                            q.remove(old)
+                    q.append(ev_c)
                     continue
             try:
                 fn(ev_c)
@@ -1766,14 +1774,16 @@ def _capture_bp(g, c, a):
 @_job("place_belt", "Lay a transport belt through axis-aligned waypoints (corners included); each tile faces "
       "the next, flowing from the first waypoint to the last. Checks the whole route first: trees, rocks and items on "
       "the ground in the way are cleared (clear=false to only report them); buildings, ghosts or water in the way are "
-      "named and nothing is placed. Then fac_trace_belt to check items get through.",
+      "named and nothing is placed. A tile that already holds a belt facing another way (another line) is refused "
+      "too, unless turn_existing=true. Then fac_trace_belt to check items get through.",
       {"waypoints": {"type": "array", "items": POS, "minItems": 2},
        "entity": {"type": "string", "description": "transport-belt (default)"},
-       "clear": {"type": "boolean", "description": "clear trees/rocks/items on the route first (default true)"}},
+       "clear": {"type": "boolean", "description": "clear trees/rocks/items on the route first (default true)"},
+       "turn_existing": {"type": "boolean", "description": "re-point existing belts on the route that face another way (default false)"}},
       ["waypoints"])
 def _belt(g, c, a):
     return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
-                                 a.get("clear") is not False)
+                                 a.get("clear") is not False, a.get("turn_existing") is True)
 
 
 @_job("set_inserter_filter", "Set which items an inserter moves, like a player in its window: items (up to 5) with "
