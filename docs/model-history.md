@@ -35,6 +35,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 15 | - | or-glm-flash | claude-sonnet-5-5 | 309 | $2.23 | 3 / 1 |
 | Session 16 | - | or-glm-flash | claude-sonnet-5-5 | 398 | $3.01 | 2 / 2 |
 | Session 17 | - | or-glm-flash | claude-sonnet-5-5 | 248 | $0.88 | 2 / 1 |
+| Session 18 | `f9d12a6` / `9717a77` | or-glm-flash | claude-sonnet-5-5 | 391 | $1.90 | 3 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -542,6 +543,31 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 **Harness issues:**
 
 - The opening orientation calls are long (7-12k tokens of reasoning); with a slow model service that leaves bodies idle for the first minutes.
+
+## Session 18
+
+2026-11-23 18:28 to 19:14. 45 minutes (first longer session; first with the harness recorded in docs/session-runs.jsonl). lead-a revived the south row (reversed loader rotated, inserters refuelled, ore-only filters cleared): iron 14/min, copper 19/min, circuits 5.3/min. Red ~6/min through the session, green 1.2/min (the pack maker's input chest runs dry between hand top-ups). At the end the labs held red but no green, so logistics-2 stalled at 20%. Copper still hand-ferried to the cable maker; 9.3k copper plates still stranded.
+
+**Setup:** Commit f9d12a6, no uncommitted changes; 75 lead tools. lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Lead cost $0.99 / $0.42, reviewer $0.49. lead-a context peaked at 112k: its first compaction at 83k failed (summary hit pi's token cap), the second at 112k succeeded.
+
+**Harness:** commit `f9d12a6cdd`; 75 lead tools (41685 chars, `9717a77b99f8`); prompts lead-a `1e4b499`, lead-b `94301df`, reviewer `9f23a16`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 230 | $0.99 | 111k | 386 | 18 | refused 16 bad_args 2 | 111 |
+| lead-b | otari/or-glm-flash | low | 151 | $0.42 | 76k | 175 | 4 | refused 4 | 15 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 10 | $0.49 | 60k | 13 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-a (230 calls, 386 tool calls): found the south row's faults (a loader facing the wrong way, unfuelled inserters, ore-only filters on a belt that rightly carries ore and coal) and fixed them; the row came back. But most of its tool calls were hand-carrying (deposit 62, collect 50, insert 47, refuel 26), the copper loop to the cable maker in particular, while it named the copper belt as the fix in every report.
+- lead-b (151 calls): kept red at 6/min, closed both ends of the junk stream, kept all 4 labs supplied with red; green stayed limited by hand top-ups of the pack maker's input chest.
+- reviewer: identified the copper belt as the right build and the carried stock (1.5k iron ore, 1.4k plates, 1.1k copper ore on bodies).
+
+**Harness issues:**
+
+- Partial inserts are reported as failed jobs: 'Partial transfer failed - only 70 of 500 items inserted' (a stone furnace input takes 50 ore). The items that fit were moved, but the job counts as failed: most of lead-a's 111 failed jobs are this.
+- Compaction: pi caps the summary at 0.8 x reserveTokens (16384 by default, so ~13k), and GLM's reasoning counts toward that; the first summary at 83k hit the cap and failed, so context grew to 112k before the second attempt succeeded.
 
 ## Unlabelled transcripts
 
