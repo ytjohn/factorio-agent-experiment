@@ -76,7 +76,14 @@ export function renderWake(ev: GatewayEvent, me: string): string {
         ? "REMOVED, NOT REBUILT (production picked up with nothing built back near it; build it back, or say where it went): " +
           ur.filter((u) => u.what).map((u) => `${u.count} ${u.what} by ${u.by} around (${u.around.x},${u.around.y})`).join("; ") + "\n"
         : "";
-      const rep = critical + unrebuilt + rebuilds + clip(j(ev.report), 3500);
+      const cm = ((ev.report as { commitments?: Record<string, { text: string; status: string }> } | undefined)
+        ?.commitments) ?? {};
+      const openCm = Object.entries(cm).filter(([, v]) => v.status === "open");
+      const commitments = openCm.length
+        ? "COMMITMENTS carried from last session, still open: " +
+          openCm.map(([who, v]) => `${who}: "${clip(v.text, 180)}"`).join(" | ") + "\n"
+        : "";
+      const rep = critical + commitments + unrebuilt + rebuilds + clip(j(ev.report), 3500);
       if (ev.role === "reviewer") {
         const pend = (ev.pending_lessons as { id: string; by: string; text: string }[] | undefined) ?? [];
         const lessons = pend.length
@@ -89,7 +96,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
           "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
           "(lead-a or lead-b) and phrased as a job. If the report's removed_working_production is not empty, check it first: " +
           "working machines torn down outside a declared rebuild (to pass a check, or by mistake) usually cost output; " +
-          "ask for them back unless the lead says why. REMOVED, NOT REBUILT lists older removals nothing replaced: if one costs " +
+          "ask for them back unless the lead says why. COMMITMENTS are builds a lead promised at the end of last session; " +
+          "if one is still open and still right, make it that lead's first improvement. REMOVED, NOT REBUILT lists older removals nothing replaced: if one costs " +
           "output (drills on an ore nothing else mines, a smelting column), give its rebuild to a lead. If a CRITICAL item is open, your first improvement fixes it (name the " +
           "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +
           `refuelling): burner drills into chests -> electric drills onto belts, chests carried by hand -> inserters and belts. ` +
@@ -98,7 +106,9 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       }
       return `checkpoint: factory report ${rep}\n` +
         "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
-        "next. If a CRITICAL item is open, that is your improvement (agree with the other lead who builds it); " +
+        "next, and `previous` for the commitment you carried from last session (done, in_progress, dropped). If a " +
+        "CRITICAL item is open, that is your improvement (agree with the other lead who builds it); then your open " +
+        "COMMITMENT, if it is still the right build; " +
         "otherwise start from the report's science.bottlenecks and science.stranded (stock sitting in chests nothing " +
         "unloads: an inserter from the chest onto the belt that needs it makes it flow; never hand-carry it) (what the mission's science is short of, deepest first; " +
         "fac_plan_production for the whole chain) and never add to science.surplus; then prefer removing manual work. " +
@@ -200,6 +210,7 @@ export interface RightNow {
   critical_open?: { id: string; measured?: string }[];
   science_per_min?: Record<string, number>;
   my_plan?: { next: string; min_ago: number } | null;
+  my_commitment?: { text: string; said_min_ago: number; status: string } | null;
   others?: Record<string, { next: string; min_ago: number }>;
   my_rebuilds?: string[];
 }
@@ -230,6 +241,10 @@ export function renderRightNow(r: RightNow, now: Date, sessionEnd?: number, sess
   const mine = r.bodies.map((b) => ("job" in b ? `${b.body} ${b.job} ${b.min}m` : `${b.body} IDLE ${b.idle_min}m`));
   p.push(mine.length ? `Your bodies: ${mine.join(", ")}.` : "You hold no bodies.");
   if (r.pool.length) p.push(`Unassigned: ${r.pool.join(", ")} (fac_lease_take).`);
+  if (r.my_commitment?.text) {
+    p.push(`YOUR COMMITMENT from last session (still open): "${clip(r.my_commitment.text, 160)}". Build it first ` +
+      "(after any critical item); report previous=done when it stands, or dropped with why.");
+  }
   if (r.my_plan?.next) p.push(`Your plan (report ${r.my_plan.min_ago}m ago): "${clip(r.my_plan.next, 140)}".`);
   for (const [c, v] of Object.entries(r.others ?? {})) if (v.next) p.push(`${c} is on: "${clip(v.next, 110)}".`);
   if (r.my_rebuilds?.length) p.push(`Your rebuilds: ${r.my_rebuilds.join("; ")}.`);

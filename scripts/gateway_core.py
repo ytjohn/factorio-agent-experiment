@@ -370,6 +370,42 @@ class Gateway:
                         "days_ago": round((time.time() - g["t"]) / 86400, 1)})
         return out[:limit]
 
+    def session_start(self) -> float | None:
+        """When the current play session began (reset_leases, called by run_session.sh at each start)."""
+        try:
+            return json.loads((self.dir / "session.json").read_text()).get("started")
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    def commitment(self, controller: str) -> dict | None:
+        """What a lead said, in its last report of the previous session, it would build next: carried into
+        this session until it reports it done or dropped (fac_report previous). Sessions 17-20: leads named
+        the right build at every session end (the copper belt; the pack-maker loader three times running)
+        and a fresh session started on whatever looked urgent instead."""
+        start = self.session_start()
+        p = self.dir / "reports.jsonl"
+        if not start or not p.exists():
+            return None
+        last, closed = None, None
+        for line in p.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("from") != controller:
+                continue
+            if r.get("t", 0) < start:
+                last = r
+            elif r.get("previous") in ("done", "dropped"):
+                closed = r
+        if not last or not last.get("next_improvement"):
+            return None
+        out = {"text": last["next_improvement"][:300], "said_min_ago": round((time.time() - last["t"]) / 60),
+               "status": closed["previous"] if closed else "open"}
+        if closed:
+            out["closed_note"] = closed.get("summary", "")[:160]
+        return out
+
     def reset_leases(self, split: dict) -> dict:
         """Give each controller in `split` that many bodies, the rest to the pool. A lead keeps bodies it
         already holds where it can (fewest moves); a body running a job stays with its holder."""
@@ -389,6 +425,7 @@ class Gateway:
                 while len(keep[c]) < split[c] and free:
                     keep[c].append(free.pop(0))
             want = {b: c for c, bs in keep.items() for b in bs}
+            (self.dir / "session.json").write_text(json.dumps({"started": round(time.time(), 3), "split": split}))
             for b in sorted(self.leases):
                 if b in self.running and b not in want:
                     continue                                    # busy and not in the split: leave it
@@ -701,6 +738,7 @@ class Gateway:
                 "critical_open": [{"id": r["id"], "measured": r.get("measured", "")} for r in crit.get("open") or []],
                 "science_per_min": {k.replace("-science-pack", ""): v for k, v in rates.items() if "science-pack" in k},
                 "my_plan": plans.get(controller),
+                "my_commitment": (lambda m: m if m and m["status"] == "open" else None)(self.commitment(controller)),
                 "others": {c: v for c, v in plans.items() if c != controller and c not in self.reviewers and c != "operator"},
                 "my_rebuilds": [r["id"] + ": " + r["what"][:80] for r in MEM.rebuilds(self.dir) if r["by"] == controller]}
 
@@ -760,6 +798,8 @@ class Gateway:
                 "rebuilds": MEM.rebuilds(self.dir),
                 "removed_working_production": self._removal_summary(window_s),
                 "removed_not_rebuilt": self._unrebuilt(),
+                "commitments": {l: self.commitment(l) for l in sorted(self.controllers() - self.reviewers - {"operator"} - VIEWERS)
+                                if self.commitment(l)},
                 "connections": self._connections_summary(),
                 "science": self._science_plan(active),
                 "manual_work": manual, "jobs_by_controller": jobs_by_ctrl,
@@ -1062,11 +1102,16 @@ def _factory_report(g, c, a):
 
 
 @_t("report", "instant", "Checkpoint report: how things are going and the ONE improvement you'll make next. "
-    "Shown in game chat for the humans watching; the reviewer reads it.",
-    {"summary": {"type": "string"}, "next_improvement": {"type": "string"}}, ["summary", "next_improvement"])
+    "Shown in game chat for the humans watching; the reviewer reads it. Your last report of a session is your "
+    "commitment for the next one: `previous` says what became of the one you carried in (done, in_progress, or "
+    "dropped: say why in summary).",
+    {"summary": {"type": "string"}, "next_improvement": {"type": "string"},
+     "previous": {"type": "string", "enum": ["done", "in_progress", "dropped"]}}, ["summary", "next_improvement"])
 def _report(g, c, a):
     rec = {"from": c, "summary": str(a["summary"])[:800], "next_improvement": str(a["next_improvement"])[:400],
            "t": round(time.time(), 3)}
+    if a.get("previous") in ("done", "in_progress", "dropped"):
+        rec["previous"] = a["previous"]
     g._append_log("reports.jsonl", rec)
     line = f"{rec['summary'][:200]} | next: {rec['next_improvement'][:160]}".replace("]==]", "] ==]").replace("\n", " ")
     g.d.lua(f"game.print('[{c} checkpoint] ' .. [==[{line}]==], {{color={{r=0.7,g=1,b=0.7}}}}) rcon.print('1')")

@@ -115,3 +115,17 @@ describe("removal notes", () => {
     expect(renderAmbient(ev)).toBe("lead-a removed a working stone-furnace at (36,-89) (no reason given)");
   });
 });
+
+describe("renderRightNow commitment", () => {
+  it("shows an open commitment carried from last session", () => {
+    const out = renderRightNow({ bodies: [], pool: [], my_commitment: { text: "chest + inserter into the pack maker", said_min_ago: 50, status: "open" } },
+      new Date("2026-11-23T21:30:00"));
+    expect(out).toContain("YOUR COMMITMENT from last session");
+    expect(out).toContain("chest + inserter into the pack maker");
+  });
+  it("says nothing when there is none", () => {
+    const out = renderRightNow({ bodies: [], pool: [] }, new Date("2026-11-23T21:30:00"));
+    expect(out).not.toContain("COMMITMENT");
+  });
+});
+
