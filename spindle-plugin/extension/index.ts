@@ -13,9 +13,12 @@
  *   is told once; holding resumes delivery on the next day.
  */
 
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-agent";
+import { uuidv7 } from "@earendil-works/pi-ai";
+import { MIN_SALVAGE_CHARS, salvage, SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM, summaryPrompt } from "./compaction";
 import { getFactorioChannel } from "../channel/binding";
 import { GatewayCallError, type GatewayEvent } from "../channel/channel";
 import { deliver, hasDestination, isMainSession, origin, requestStopAfterTurn, sendUserMessageFrom, setQueuedHandler } from "../spindle-api";
@@ -156,12 +159,65 @@ export default function factorioExtension(pi: ExtensionAPI): void {
   // reasoning counts toward the summary's token cap (0.8 x reserveTokens): sessions 18 and 21 each had a
   // compaction fail on that cap although the summaries that succeeded were ~8k chars. The level is
   // restored when compaction ends either way.
+  // The summary itself is written here (extension/compaction.ts): a small response budget, a bounded
+  // prompt, every result kept in .pi/compactions/, and a summary cut off by a loop salvaged. pi's default
+  // (thinking off as above) runs only when this returns nothing.
   let thinkingBeforeCompact: ReturnType<ExtensionAPI["getThinkingLevel"]> | null = null;
-  pi.on("session_before_compact", () => {
+  pi.on("session_before_compact", async (event, ctx) => {
     thinkingBeforeCompact = pi.getThinkingLevel();
     if (thinkingBeforeCompact !== "off") pi.setThinkingLevel("off");
     dbg(`compact: thinking ${thinkingBeforeCompact} -> off`);
+    try {
+      return await writeSummary(event, ctx);
+    } catch (e) {
+      dbg(`compact: own summary threw (${(e as Error).message}); pi's default runs`);
+      return undefined;
+    }
   });
+  const compactDir = resolve(ch.agentDir, ".pi", "compactions");
+  const writeSummary = async (event: any, ctx: any) => {
+    const model = ctx.model;
+    if (!model) return undefined;
+    const { preparation, signal } = event;
+    const { messagesToSummarize, turnPrefixMessages, tokensBefore, firstKeptEntryId, previousSummary } = preparation;
+    const convo = serializeConversation(convertToLlm([...messagesToSummarize, ...turnPrefixMessages]));
+    const t0 = Date.now();
+    // GLM through otari reasons 3-8k tokens on a summary whatever pi sends to turn it off (otari drops
+    // chat_template_kwargs, factotum-66nl); a top-level reasoning_effort does pass ("minimal": 1 token).
+    // Only this call is changed: the leads' own turns keep their model settings.
+    const effort = ch.cfg.summary_reasoning_effort;
+    const summaryModel = effort && model.api === "openai-completions"
+      ? { ...model, compat: { ...(model.compat ?? {}), thinkingFormat: "openai", supportsReasoningEffort: true },
+          thinkingLevelMap: { ...(model.thinkingLevelMap ?? {}), off: effort } }
+      : model;
+    const response = await ctx.modelRegistry.complete(
+      summaryModel,
+      { systemPrompt: SUMMARY_SYSTEM, messages: [{ role: "user", content: [{ type: "text", text: summaryPrompt(convo, previousSummary, event.customInstructions) }], timestamp: Date.now() }] },
+      { maxTokens: SUMMARY_MAX_TOKENS, signal, cacheRetention: "none", sessionId: uuidv7() },
+    );
+    const raw = (response.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+    const secs = Math.round((Date.now() - t0) / 1000);
+    let summary = raw.trim();
+    let how = "ok";
+    if (response.stopReason === "length") {
+      const s = salvage(raw);
+      how = `cut by the cap, ${Math.round(s.repeatedShare * 100)}% repeated`;
+      summary = s.text.length >= MIN_SALVAGE_CHARS ? s.text : "";
+      if (summary) how += `, salvaged ${summary.length} chars`;
+    } else if (response.stopReason === "error" || response.stopReason === "aborted") {
+      how = `${response.stopReason}: ${response.errorMessage ?? ""}`;
+      summary = "";
+    }
+    try {
+      mkdirSync(compactDir, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      writeFileSync(resolve(compactDir, `${stamp}.md`),
+        `<!-- ${how}; ${secs}s; in ${tokensBefore} tokens; out ${response.usage?.output ?? "?"} tokens; convo ${convo.length} chars -->\n${raw}\n`);
+    } catch { /* best effort */ }
+    dbg(`compact: own summary ${how}, ${raw.length} chars in ${secs}s (out ${response.usage?.output ?? "?"} tokens, effort ${effort ?? "default"})`);
+    if (!summary) return undefined;
+    return { compaction: { summary, firstKeptEntryId, tokensBefore, usage: response.usage } };
+  };
   const restoreThinking = (how: string) => {
     if (thinkingBeforeCompact && thinkingBeforeCompact !== "off") pi.setThinkingLevel(thinkingBeforeCompact);
     dbg(`compact ${how}: thinking back to ${thinkingBeforeCompact}`);

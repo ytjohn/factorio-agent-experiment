@@ -40,6 +40,9 @@ export interface FactorioConfig {
   call_timeout_ms: number;
   budget_usd_per_day: number;
   wait_cap_minutes: number;
+  /** reasoning_effort sent for the compaction summary (openai-completions models), e.g. "minimal" for GLM
+   *  through otari, which drops every other thinking-off switch (factotum-66nl). Unset: pi's default. */
+  summary_reasoning_effort?: string;
 }
 
 export class GatewayCallError extends Error {
@@ -63,6 +66,7 @@ export function readConfig(raw: Record<string, unknown>): FactorioConfig {
     call_timeout_ms: Number(raw.call_timeout_ms ?? 120_000),
     budget_usd_per_day: Number(raw.budget_usd_per_day ?? 5),
     wait_cap_minutes: Number(raw.wait_cap_minutes ?? 15),
+    summary_reasoning_effort: raw.summary_reasoning_effort ? String(raw.summary_reasoning_effort) : undefined,
   };
 }
 

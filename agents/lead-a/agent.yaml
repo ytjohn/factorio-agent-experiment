@@ -27,6 +27,7 @@ channels:
     coalesce_ms: 15000
     budget_usd_per_day: 10
     wait_cap_minutes: 15
+    summary_reasoning_effort: minimal   # compaction summary only; otari drops the other thinking-off switches
 
 pi:
   # GLM 5.3 Flash (session 15 on: both leads GLM; Sonnet stays the reviewer). Key OTARI_FLEET_API_KEY from doppler.
