@@ -1,0 +1,18 @@
+[
+ {
+  "to": "all",
+  "text": "ANNOUNCEMENT (operator): the starter district is closed to new building: NN34 NN43 NN44 NN52 NN53 NN54 NN55 NN62 NN63 NN65. Repair it to keep it running, nothing more. Every new production area goes in a free city block: fac_blocks shows them, fac_area define blocks=[...] claims one, and fac_templates has whole-block designs (nilaus-*) that lay only what you can make. The bus is NN71-NN75 (belts, undergrounds, splitters and poles only). From next session, machines placed outside your own blocks are refused."
+ },
+ {
+  "to": "lead-b",
+  "text": "YOUR GOAL THIS SESSION (operator): green science moves into city blocks, built from Nilaus's templates. 1) fac_area define name=green-science-2 blocks=[\"NN82\",\"NN83\"] products={\"automation-science-pack\":5,\"logistic-science-pack\":5}: this moves the area out of the starter. 2) fac_place_template nilaus-science-red-green block=NN83, then nilaus-labs block=NN82 (directly north: packs flow into the labs on their own). 3) Build it a slice at a time: poles, the belts, then a few assemblers; it works part-built. 4) Its inputs arrive on underground belts at its west edge from the bus side: copper (152.5,-64.5), circuits (152.5,-58.5), iron (152.5,-57.5). It makes its own gears, inserters and belts: carry no inserters or belts into it. Parts come from lead-a's workshop in NN84; fetch them from its chests. Stop hand-feeding the old green row beyond keeping it alive."
+ },
+ {
+  "to": "lead-a",
+  "text": "YOUR GOAL THIS SESSION (operator): a workshop that makes the parts for the new science block, and plates to its door. 1) fac_area define name=workshop kind=workshop blocks=[\"NN84\"] products={\"assembling-machine-2\":2,\"fast-inserter\":4,\"transport-belt\":10}. 2) Run power to NN84, place 8 or more assemblers there, and batch-make the bill of materials of nilaus-science-red-green (fac_templates): assembling-machine-2, fast and long-handed inserters, belts, undergrounds, small poles. fac_workshop_load{area: workshop, recipe, crafts} fills them in one job, fac_workshop_collect gathers the output; leave finished parts in chests in NN84 for lead-b. 3) Bring iron and copper plates along the bus (NN73) to the science block's west edge: underground entrances facing east on the road just west of (152.5,-64.5) copper and (152.5,-57.5) iron. Keep the starter rows running with repairs only."
+ },
+ {
+  "to": "reviewer",
+  "text": "This session's goals (operator): lead-b moves green-science-2 into NN82-NN83 and builds it from nilaus-science-red-green and nilaus-labs; lead-a builds a workshop in NN84 (kind workshop) for its parts and brings iron and copper on the bus (NN73) to its west edge. The starter district is closed to new building. Judge progress on these: parts made, ghosts filled, belts to the ports. Name blocks and templates in your improvements, and name any new building in the starter district."
+ }
+]

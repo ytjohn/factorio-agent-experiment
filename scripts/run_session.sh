@@ -31,7 +31,21 @@ for n in $CONTROLLERS; do
   sleep 2
 done
 echo "session $stamp: $CONTROLLERS for $MIN min (logs $LOGDIR/$stamp-*.log)"
-sleep "$(((MIN - WARN_MIN) * 60))"
+# a brief for this session (BRIEF=file.json: [{"to": "lead-b", "text": "..."}, ...]), sent once the controllers are up
+BRIEF_DELAY=0
+if [ -n "${BRIEF:-}" ]; then
+  BRIEF_DELAY=45
+  sleep "$BRIEF_DELAY"
+  "$ROOT/.venv/bin/python" - "$BRIEF" <<'PY' || echo "brief failed (continuing)"
+import json, sys
+sys.path.insert(0, "scripts")
+from gateway_client import GatewayClient
+g = GatewayClient("operator")
+for m in json.load(open(sys.argv[1])):
+    print("brief ->", m["to"], g.call("message", {"to": m["to"], "text": m["text"]})["delivered_to"])
+PY
+fi
+sleep "$(((MIN - WARN_MIN) * 60 - BRIEF_DELAY))"
 "$ROOT/.venv/bin/python" - "$WARN_MIN" <<'PY'
 import sys
 sys.path.insert(0, "scripts")
