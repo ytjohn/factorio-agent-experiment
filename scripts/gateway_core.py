@@ -177,11 +177,17 @@ class Gateway:
         p = self.dir / name
         return json.loads(p.read_text()) if p.exists() else default
 
+    _save_lock = threading.Lock()
+
     def _save_json(self, name: str, obj) -> None:
+        """Whole-file replace through a temp file of its own: two threads sharing one temp name wrote into
+        the same file and left leases.json with trailing bytes (after session 25: the gateway wouldn't start)."""
         p = self.dir / name
-        tmp = p.with_suffix(p.suffix + ".tmp")
-        tmp.write_text(json.dumps(obj, indent=1, default=str))
-        tmp.replace(p)
+        text = json.dumps(obj, indent=1, default=str)
+        with self._save_lock:
+            tmp = p.with_suffix(p.suffix + f".{threading.get_ident()}.tmp")
+            tmp.write_text(text)
+            tmp.replace(p)
 
     def _append_log(self, name: str, rec: dict) -> None:
         with (self.dir / name).open("a") as f:
@@ -355,7 +361,8 @@ class Gateway:
         unmined stays listed until someone mines it again."""
         retired = AR.load(self.dir)
         rs = [r for r in self.removals(10 ** 9) if r.get("x") is not None and r.get("type")
-              and not AR.in_retired(retired, r["x"], r["y"])]
+              and not AR.in_retired(retired, r["x"], r["y"])
+              and r.get("status") != "no_minable_resources"]      # a drill off mined-out ground: redeployed, not lost
         if not rs:
             return []
         q = [{"i": i, "type": r["type"], "resource": r.get("resource"), "x": r["x"], "y": r["y"]} for i, r in enumerate(rs)]
@@ -416,7 +423,7 @@ class Gateway:
                "status": closed["previous"] if closed else "open"}
         if last.get("area"):
             a = AR.load(self.dir)["areas"].get(last["area"])
-            out["area"] = AR.short(a) if a else last["area"]
+            out["area"] = AR.short(a, start) if a else last["area"]
         if closed:
             out["closed_note"] = closed.get("summary", "")[:160]
         return out
@@ -760,7 +767,7 @@ class Gateway:
                 "my_commitment": (lambda m: m if m and m["status"] == "open" else None)(self.commitment(controller)),
                 "others": {c: v for c, v in plans.items() if c != controller and c not in self.reviewers and c != "operator"},
                 "my_rebuilds": [r["id"] + ": " + r["what"][:80] for r in MEM.rebuilds(self.dir) if r["by"] == controller],
-                "my_areas": [AR.short(a) for a in AR.load(self.dir)["areas"].values()
+                "my_areas": [AR.short(a, self.session_start()) for a in AR.load(self.dir)["areas"].values()
                              if a.get("owner") == controller and a.get("stage", "active") != "retired"]}
 
     # ------------------------------------------------------------------ checkpoints and review
@@ -1643,7 +1650,9 @@ def _place_bp(g, c, a):
     "machines make its target rate with no body feeding, emptying or refuelling it; that, measured at checkpoints, is "
     "its success, not a finished build. action list: every area's assessment. show: one area's record. define: a new "
     "area or change one (name, title, products {item: target/min}, boxes [[x1,y1,x2,y2]], owner, inputs, outputs, "
-    "stage, replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW). Replace = a "
+    "stage, replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW; the owner's "
+    "call, not the reviewer's). A repair's why must name what will make the area run with NO hands that the last "
+    "repairs didn't (a chest a body restocks is still a hand); a repair chosen at a review gets one session. Replace = a "
     "parallel section: define a new area beside the old (stage commissioning, replaces=<old>), build and test it while "
     "the old keeps running, then switch: once the new one runs unattended at a checkpoint, the old is retired and "
     "may be picked up.",

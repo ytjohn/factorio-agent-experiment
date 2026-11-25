@@ -11,7 +11,7 @@ unattended at its target rate?", measured, not reported:
                  (MANUAL_TOOLS: insert, deposit, collect, extract, refuel, upkeep, scoop...)
   repairs        build jobs inside the area (place, belts, rotate, pickup...) in the current session
 
-  status         unattended    output >= WORKING_SHARE of target, no hands
+  status         unattended    output >= WORKING_SHARE of target, no hands in this window or the one before
                  assisted      output >= WORKING_SHARE of target, with hands
                  below_target  output between STALLED_SHARE and WORKING_SHARE of target
                  stalled       output under STALLED_SHARE of target
@@ -32,6 +32,7 @@ State: state/<world>/areas.json. Recorded at each checkpoint (record), snapshot 
 """
 
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -64,11 +65,15 @@ def load(state_dir: Path) -> dict:
         return {"areas": {}}
 
 
+_SAVE_LOCK = threading.Lock()
+
+
 def save(state_dir: Path, data: dict) -> None:
     p = _file(state_dir)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=1))
-    tmp.replace(p)
+    with _SAVE_LOCK:
+        tmp = p.with_suffix(f".{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(data, indent=1))
+        tmp.replace(p)
 
 
 def in_boxes(boxes: list, x: float, y: float) -> bool:
@@ -137,15 +142,18 @@ def decide(state_dir: Path, by: str, name: str, choice: str, why: str) -> dict:
     a = data["areas"].get(name)
     if not a:
         raise ValueError(f"no area {name!r}")
+    at_review = review_due(a, session_start(state_dir))
     a["mode"] = choice
-    a.setdefault("decisions", []).append({"t": round(time.time()), "by": by, "choice": choice, "why": why[:400]})
+    a.setdefault("decisions", []).append({"t": round(time.time()), "by": by, "choice": choice, "why": why[:400],
+                                          "at_review": at_review})
     save(state_dir, data)
     return {"area": name, "mode": choice, "next": (
         "replace: define the new area beside this one (fac_area define, stage commissioning, replaces=" + name +
         "), build it while this one keeps running, and switch when it runs unattended at a checkpoint"
         if choice == "replace" else
-        "repair: success is this area running unattended at its target at a checkpoint; another review comes "
-        f"after {REVIEW_AFTER} more sessions of repairs without that")}
+        "repair: success is this area running unattended at its target at a checkpoint; " + (
+            "chosen at a review, so the review comes back next session unless it runs unattended in this one"
+            if at_review else f"another review comes after {REVIEW_AFTER} sessions of repairs without that"))}
 
 
 def switch(state_dir: Path, by: str, name: str) -> dict:
@@ -264,7 +272,12 @@ def classify(rates: dict, targets: dict, hands: int, history: list, stage: str =
     shares = [min(rates.get(item, 0.0) / t, 9.9) for item, t in targets.items() if t > 0]
     share = min(shares) if shares else 0.0
     if share >= WORKING_SHARE:
-        status = "unattended" if hands == 0 else "assisted"
+        # Unattended = sustained: no hands in this window AND the one before. A window right after bodies
+        # stocked the buffers runs on what they brought (session 25's end: green read 'unattended' for the
+        # 16 minutes after the leads stopped, on chests they had just filled).
+        prev = history[-1] if history else None
+        clean_before = prev is not None and not (prev.get("hands") or {})
+        status = "unattended" if hands == 0 and clean_before else "assisted"
     else:
         status = "below_target" if share >= STALLED_SHARE else "stalled"
         # it worked at an earlier checkpoint and doesn't now: regressed, until it works again
@@ -349,13 +362,14 @@ def record(d, state_dir: Path) -> dict:
 
 
 # ------------------------------------------------------------------ judging and the assessment
-def sessions_without_unattended(a: dict) -> int:
-    """Sessions (since the last decision) with repair work in the area and no unattended checkpoint, plus the
-    prior count recorded when the area was set up (if no decision since)."""
+def sessions_without_unattended(a: dict, current_session: float | None = None) -> int:
+    """Finished sessions (since the last decision) with repair work in the area and no unattended checkpoint,
+    plus the prior count recorded when the area was set up (if no decision since). The session in progress
+    doesn't count yet: it can still reach unattended."""
     last_dec = max((x["t"] for x in a.get("decisions") or []), default=0)
     by_session: dict = {}
     for h in a.get("history") or []:
-        if h.get("t", 0) < last_dec or not h.get("session"):
+        if h.get("t", 0) < last_dec or not h.get("session") or h.get("session") == current_session:
             continue
         s = by_session.setdefault(h["session"], {"repairs": 0, "unattended": False})
         s["repairs"] = max(s["repairs"], h.get("repairs_this_session") or 0)
@@ -373,21 +387,31 @@ def regressions(a: dict) -> int:
     return n + int((a.get("prior") or {}).get("regressions") or 0)
 
 
-def review_due(a: dict) -> bool:
-    return a.get("stage", "active") == "active" and sessions_without_unattended(a) >= REVIEW_AFTER \
+def review_threshold(a: dict) -> int:
+    """Sessions of repair without running unattended before a review: REVIEW_AFTER, but a repair chosen AT a
+    review gets one session (session 25: the review was answered 'repair' and would otherwise have bought two
+    more sessions of patching)."""
+    last = (a.get("decisions") or [None])[-1]
+    return 1 if last and last.get("choice") == "repair" and last.get("at_review") else REVIEW_AFTER
+
+
+def review_due(a: dict, current_session: float | None = None) -> bool:
+    return a.get("stage", "active") == "active" \
+        and sessions_without_unattended(a, current_session) >= review_threshold(a) \
         and (a.get("history") or [{}])[-1].get("status") != "unattended"
 
 
 REVIEW_TEXT = ("REDESIGN REVIEW DUE: the owner chooses repair or replace (fac_area decide, with why) before more "
-               "repair work; replace = build a parallel section (fac_area define stage commissioning, "
-               "replaces={name}) and switch when it runs unattended.")
+               "repair work. Repair means naming what will make it run with no hands that the last repairs didn't; "
+               "replace = build a parallel section (fac_area define stage commissioning, replaces={name}) and switch "
+               "when it runs unattended.")
 
 STATUS_WORDS = {"unattended": "working unattended", "assisted": "working with assistance",
                 "below_target": "running below target", "stalled": "stalled", "regressed": "REGRESSED",
                 "commissioning": "commissioning", "retired": "retired"}
 
 
-def assess(a: dict, current: dict | None = None) -> str:
+def assess(a: dict, current: dict | None = None, session: float | None = None) -> str:
     """One line a lead or reviewer can act on: status, output against target, hands, repair record, verdict."""
     hs = a.get("history") or []
     last = hs[-1] if hs else None
@@ -399,10 +423,10 @@ def assess(a: dict, current: dict | None = None) -> str:
         parts = [f"{head}: not measured yet (first reading at the next checkpoint)."]
         if (a.get("prior") or {}).get("note"):
             parts.append(a["prior"]["note"])
-        n = sessions_without_unattended(a)
+        n = sessions_without_unattended(a, session)
         if n:
             parts.append(f"Sessions of repair work without running unattended: {n}.")
-        if review_due(a):
+        if review_due(a, session):
             parts.append(REVIEW_TEXT.format(name=a["name"]))
         return " ".join(parts)
     r = current if current and current.get("rates") is not None else last
@@ -431,33 +455,35 @@ def assess(a: dict, current: dict | None = None) -> str:
     prior = a.get("prior") or {}
     if prior.get("note"):
         parts.append(prior["note"])
-    n = sessions_without_unattended(a)
+    n = sessions_without_unattended(a, session)
     if n:
         parts.append(f"Sessions of repair work without running unattended: {n}.")
     if a.get("stage") == "commissioning" and st.get("running") == "unattended":
         parts.append(f"READY TO SWITCH OVER from {a.get('replaces')}: fac_area switch.")
-    elif review_due(a):
+    elif review_due(a, session):
         parts.append(REVIEW_TEXT.format(name=a["name"]))
     dec = (a.get("decisions") or [])[-1:]
     if dec:
-        parts.append(f"Last decision: {dec[0]['choice']} ({dec[0]['by']}): {dec[0]['why'][:140]}")
+        parts.append(f"Last decision: {dec[0]['choice']} ({dec[0]['by']}"
+                     + (", at a review: one session to run unattended" if dec[0].get("at_review") and dec[0]["choice"] == "repair" else "")
+                     + f"): {dec[0]['why'][:140]}")
     return " ".join(parts)
 
 
-def short(a: dict) -> str:
+def short(a: dict, session: float | None = None) -> str:
     """For the right-now line: status and output in a few words."""
     hs = a.get("history") or []
     if a.get("stage") == "retired":
         return f"{a['name']}: retired"
     if not hs:
-        return f"{a['name']}: not measured yet" + (" REDESIGN REVIEW DUE" if review_due(a) else "")
+        return f"{a['name']}: not measured yet" + (" REDESIGN REVIEW DUE" if review_due(a, session) else "")
     h = hs[-1]
     rates = h.get("rates") or {}
     out = ", ".join(f"{rates.get(i, 0):g}/{t:g}" for i, t in a["products"].items())
     s = STATUS_WORDS.get(h.get("status"), h.get("status"))
     if h.get("status") == "commissioning":
         s += f" ({STATUS_WORDS.get(h.get('running'), h.get('running'))})"
-    tail = " REDESIGN REVIEW DUE" if review_due(a) else ""
+    tail = " REDESIGN REVIEW DUE" if review_due(a, session) else ""
     if a.get("stage") == "commissioning" and h.get("running") == "unattended":
         tail = " READY TO SWITCH"
     return f"{a['name']}: {s}, {out}/min, mode {a.get('mode', 'repair')}{tail}"
@@ -465,4 +491,5 @@ def short(a: dict) -> str:
 
 def assessments(state_dir: Path, current: dict | None = None) -> list:
     data = load(state_dir)
-    return [assess(a, (current or {}).get(n)) for n, a in data["areas"].items()]
+    s = session_start(state_dir)
+    return [assess(a, (current or {}).get(n), s) for n, a in data["areas"].items()]

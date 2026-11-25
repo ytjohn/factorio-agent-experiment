@@ -10,18 +10,22 @@ T = {"logistic-science-pack": 5.0}
 
 
 def test_classify():
-    assert AR.classify({"logistic-science-pack": 4.5}, T, 0, [])["status"] == "unattended"
+    clean = [{"status": "assisted", "hands": {}}]
+    assert AR.classify({"logistic-science-pack": 4.5}, T, 0, clean)["status"] == "unattended"
+    # no hands now, but bodies stocked it in the window before (or no window before): not yet sustained
+    assert AR.classify({"logistic-science-pack": 4.5}, T, 0, [{"status": "assisted", "hands": {"deposit": 3}}])["status"] == "assisted"
+    assert AR.classify({"logistic-science-pack": 4.5}, T, 0, [])["status"] == "assisted"
     assert AR.classify({"logistic-science-pack": 4.5}, T, 3, [])["status"] == "assisted"
     assert AR.classify({"logistic-science-pack": 2.0}, T, 0, [])["status"] == "below_target"
     assert AR.classify({"logistic-science-pack": 0.5}, T, 0, [])["status"] == "stalled"
     # worked before, not now: regressed (and stays until it works again)
     hist = [{"status": "assisted"}, {"status": "regressed"}]
     assert AR.classify({"logistic-science-pack": 1.0}, T, 0, hist)["status"] == "regressed"
-    assert AR.classify({"logistic-science-pack": 5.0}, T, 0, hist)["status"] == "unattended"
+    assert AR.classify({"logistic-science-pack": 5.0}, T, 0, hist + [{"status": "assisted", "hands": {}}])["status"] == "unattended"
     # every product must reach its share
     two = {"iron-plate": 10.0, "copper-plate": 10.0}
     assert AR.classify({"iron-plate": 12, "copper-plate": 3}, two, 0, [])["status"] == "below_target"
-    c = AR.classify({"logistic-science-pack": 5.0}, T, 0, [], stage="commissioning")
+    c = AR.classify({"logistic-science-pack": 5.0}, T, 0, clean, stage="commissioning")
     assert c["status"] == "commissioning" and c["running"] == "unattended"
 
 
@@ -42,9 +46,23 @@ def test_review_and_decisions():
         AR.decide(d, "lead-b", "g", "repair", "the feed chest was the only fault; belting it now")
         a = AR.load(d)["areas"]["g"]
         assert AR.sessions_without_unattended(a) == 0 and not AR.review_due(a)
+        # the repair was chosen at the review: one session to reach unattended
+        assert a["decisions"][-1]["at_review"] and AR.review_threshold(a) == 1
+        a["history"].append({"t": 10 ** 12, "session": 3, "status": "assisted", "repairs_this_session": 5})
+        assert not AR.review_due(a, current_session=3)       # session 3 in progress: not judged yet
+        assert AR.review_due(a, current_session=4)           # session 3 finished without unattended: due again
         # a session with an unattended checkpoint doesn't count
-        a["history"].append({"t": 10 ** 12, "session": 3, "status": "unattended", "repairs_this_session": 5})
-        assert AR.sessions_without_unattended(a) == 0
+        a["history"].append({"t": 10 ** 12 + 1, "session": 3, "status": "unattended", "repairs_this_session": 5})
+        assert AR.sessions_without_unattended(a, 4) == 0 and not AR.review_due(a, 4)
+
+
+def test_repair_outside_a_review_gets_two_sessions():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        AR.define(d, "op", "g", "Green", T, [[0, 0, 10, 10]], "lead-b", [], [], "active", None)
+        AR.decide(d, "lead-b", "g", "repair", "nothing was due; one inserter missing at the feed")
+        a = AR.load(d)["areas"]["g"]
+        assert not a["decisions"][-1]["at_review"] and AR.review_threshold(a) == AR.REVIEW_AFTER
 
 
 def test_prior_counts_until_a_decision():

@@ -18,6 +18,7 @@ import { resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { convertToLlm, serializeConversation } from "@earendil-works/pi-coding-agent";
 import { uuidv7 } from "@earendil-works/pi-ai";
+import { CutoffWatch, NUDGE_TEXT } from "./cutoff";
 import { MIN_SALVAGE_CHARS, salvage, SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM, summaryPrompt } from "./compaction";
 import { getFactorioChannel } from "../channel/binding";
 import { GatewayCallError, type GatewayEvent } from "../channel/channel";
@@ -225,6 +226,16 @@ export default function factorioExtension(pi: ExtensionAPI): void {
   };
   pi.on("session_compact", () => restoreThinking("done"));
   pi.on("session_compact_failed", () => restoreThinking("failed"));
+
+  // A turn cut off by the response cap with no tool call leaves the lead asleep: wake it (extension/cutoff.ts).
+  const cutoff = new CutoffWatch();
+  pi.on("turn_end", (ev) => cutoff.turn(ev.message as never));
+  pi.on("agent_settled" as never, (() => {
+    if (cutoff.settle()) {
+      dbg("cut-off turn with no tool call: nudging");
+      send(NUDGE_TEXT, true, { kind: "system", id: "cutoff" });
+    }
+  }) as never);
 
   for (const evName of ["agent_start", "agent_end", "input"]) {
     pi.on(evName as never, (() => dbg(`pi ${evName}`)) as never);

@@ -104,10 +104,12 @@ export function renderWake(ev: GatewayEvent, me: string): string {
           "(lead-a or lead-b) and phrased as a job. If the report's removed_working_production is not empty, check it first: " +
           "working machines torn down outside a declared rebuild (to pass a check, or by mistake) usually cost output; " +
           "ask for them back unless the lead says why. PRODUCTION AREAS: judge each by its status, not by builds finished; " +
-          "working unattended is the goal. An area repaired session after session without running unattended needs a " +
-          "replacement, not another patch: where REDESIGN REVIEW is due, ask its owner to decide (fac_area decide) and, " +
-          "if they replace it, to build the new section beside the old (from fac_templates where one fits) and switch " +
-          "when it runs unattended. Make each improvement about an area's status where you can. COMMITMENTS are builds a lead promised at the end of last session; " +
+          "working unattended is the goal. Where REDESIGN REVIEW is due, the owner decides repair or replace " +
+          "(fac_area decide): NOT you, so never tell them which. Give the evidence (status history, hand jobs, sessions " +
+          "of repairs) and ask what will make the area run with no hands that the last repairs didn't (a chest a body " +
+          "restocks is still a hand; 'the last build is done' is not an answer). A replacement goes beside the old " +
+          "section (fac_templates where one fits) and takes over once it runs unattended. Make each improvement about " +
+          "an area's status where you can. COMMITMENTS are builds a lead promised at the end of last session; " +
           "if one is still open and still right, make it that lead's first improvement. REMOVED, NOT REBUILT lists older removals nothing replaced: if one costs " +
           "output (drills on an ore nothing else mines, a smelting column), give its rebuild to a lead. If a CRITICAL item is open, your first improvement fixes it (name the " +
           "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +

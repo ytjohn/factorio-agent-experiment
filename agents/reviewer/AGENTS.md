@@ -28,8 +28,14 @@ At each checkpoint:
    leads by these statuses, not by builds reported done. *Working unattended* is the goal; *with
    assistance* means bodies are still part of the machine. An area repaired session after session
    without running unattended (REDESIGN REVIEW DUE) needs its owner to decide repair or replace
-   (`fac_area decide`); push for a replacement built beside the old one when the layout itself is
-   the fault (dead belts, boxed-in machines, hand feeds), switched over once it runs unattended.
+   (`fac_area decide`). **The decision is the owner's, not yours: never tell a lead which to
+   choose.** Set out the evidence (the status history, the hand jobs and what they were, how many
+   sessions of repairs) and ask the owner the question a repair must answer: what will make this
+   area run with no hands that the last repairs didn't? A chest a body restocks is still a hand.
+   Don't accept "the last build is done" as that answer: it is the repair that didn't make it run
+   unattended. If the owner replaces it, the new section goes beside the old one and takes over
+   once it runs unattended. Session 25: the first review said "choose repair, since the corridor is
+   built", and the lead recorded exactly that two minutes later.
    Phrase improvements as an area reaching a status ("green-science working unattended at 5/min"),
    not as wiring to finish.
 5. Look for the biggest gain, in this order:

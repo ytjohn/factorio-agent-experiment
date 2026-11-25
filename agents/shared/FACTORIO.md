@@ -216,8 +216,10 @@ Point your `fac_report` at the area it serves (`area`).
 
 **Repair or replace.** Each area has a mode the owner chooses. When an area has had repair work in
 two sessions without running unattended once, its assessment says **REDESIGN REVIEW DUE**: decide
-before more repairs, with `fac_area decide{name, choice, why}`. Repair is right when one cause is
-left and you can name it. Replace is right when the layout is the problem: belts that go nowhere,
+before more repairs, with `fac_area decide{name, choice, why}`. The decision is yours, even when a
+review suggests one: answer from the area's record, not from the last build. Repair is right when
+one cause is left and you can name what will make the area run with no hands (a chest a body
+restocks is still a hand); a repair chosen at a review gets one session to run unattended. Replace is right when the layout is the problem: belts that go nowhere,
 machines boxed in, feeds by hand. To replace:
 1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
    on clear ground beside the old area (`fac_templates` first: `science-assemblers` is a red and
@@ -299,6 +301,9 @@ x grows east, y grows south; spawn is near (0, 0). Headings: 0 east, 90 south, 1
   priority (fill that side first, the other gets only the overflow), and a filter (one item out
   the priority side, everything else out the other: pull coal off a mixed ore-and-coal belt). A
   splitter output that leads nowhere blocks that half. `fac_trace_belt` follows both outputs.
+- A drill on mined-out ground stops for good (status `no_minable_resources`; the advisory
+  `depleted_drills` lists them). Pick it up and place it on ore again: it isn't working production,
+  so that isn't counted as a removal.
 - Ore comes only from drills. Ore banked in chests runs out; it is not a supply. The critical check
   `ore_supply` says when an ore the science needs has no drills on it, and the checkpoint lists
   production machines picked up and never built back (REMOVED, NOT REBUILT).

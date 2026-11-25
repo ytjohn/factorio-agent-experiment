@@ -158,6 +158,18 @@ rcon.print(helpers.table_to_json(out))
 # the ores every science pack so far is made from (coal is the power_fuel check's)
 SCIENCE_ORES = ["iron-ore", "copper-ore"]
 
+DEPLETED_LUA = """
+local o={n=0, by_name={}, examples={}}
+for _,e in pairs(game.surfaces[1].find_entities_filtered{type='mining-drill'}) do
+  if e.status==defines.entity_status.no_minable_resources then
+    o.n=o.n+1 o.by_name[e.name]=(o.by_name[e.name] or 0)+1
+    if #o.examples<6 then o.examples[#o.examples+1]={x=e.position.x, y=e.position.y, name=e.name} end
+  end
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
+
 # Ordered: the first open one is the one to fix first.
 CHECKS = [
     {"id": "research_queued", "after": "M0",
@@ -186,6 +198,13 @@ CHECKS = [
     # passed by REMOVING the hand-fuelled furnaces (session 12: lead-a picked up 32, the iron column
     # that fed science and the whole copper cluster; copper fell to 0). So it counts the furnaces still
     # fuelled by hand, never a share, and the fix says to bring coal to them.
+    # Session 25 (the user): several drills had gone dark on mined-out ore and nothing said so. Low priority:
+    # a dead drill costs nothing but the drill, and redeploying it is free output.
+    {"id": "depleted_drills", "after": "M0", "level": "advisory",
+     "what": "mining drills standing on mined-out ground (no ore left under them)",
+     "fix": "Pick them up and place them again on ore (fac_world_summary lists the patches; fac_build_drill or fac_place on one with ore left), "
+            "with their output going where the old drill's did. A drill on mined-out ground isn't working "
+            "production: picking it up isn't counted as a removal."},
     {"id": "furnace_fuel", "after": "M1", "level": "advisory",
      "what": "burner furnaces still fuelled by hand (a count to bring down by bringing coal to them)",
      "fix": "Bring coal to those furnaces: side-load a coal belt onto the ore belt's second lane so the furnace "
@@ -242,6 +261,12 @@ def check(d: Driver, missions: list) -> list:
             row.update(ok=not none, measured="; ".join(
                 f"{n}: {(o.get(n) or {}).get('n', 0)} drills ({(o.get(n) or {}).get('working', 0)} working)" for n in SCIENCE_ORES)
                 + (f". NOTHING mines {', '.join(none)}" if none else ""))
+        elif c["id"] == "depleted_drills":
+            dd = d.lua(DEPLETED_LUA) or {}
+            n = int(dd.get("n") or 0)
+            row.update(ok=n == 0, measured=f"{n} drills on mined-out ground" + (
+                " (" + ", ".join(f"{k} {v}" for k, v in sorted((dd.get("by_name") or {}).items())) + ")" if n else ""),
+                       examples=dd.get("examples"))
         elif c["id"] == "furnace_fuel":
             fu = f.get("furnaces") or {}
             if not fu.get("total"):
