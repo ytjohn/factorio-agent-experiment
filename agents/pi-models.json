@@ -16,7 +16,7 @@
      "name": "Otari -> GLM 5.3 Flash 1.31M (pinned)",
      "reasoning": true,
      "contextWindow": 1310720,
-     "maxTokens": 131072,
+     "maxTokens": 16384,
      "input": [
       "text",
       "image"
@@ -33,7 +33,7 @@
      "name": "Otari -> glm-flash policy (z.ai direct, OpenRouter fallback) GLM 5.3 Flash",
      "reasoning": true,
      "contextWindow": 1310720,
-     "maxTokens": 131072,
+     "maxTokens": 16384,
      "input": [
       "text",
       "image"
