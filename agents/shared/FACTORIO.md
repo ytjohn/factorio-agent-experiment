@@ -219,7 +219,9 @@ two sessions without running unattended once, its assessment says **REDESIGN REV
 before more repairs, with `fac_area decide{name, choice, why}`. The decision is yours, even when a
 review suggests one: answer from the area's record, not from the last build. Repair is right when
 one cause is left and you can name what will make the area run with no hands (a chest a body
-restocks is still a hand); a repair chosen at a review gets one session to run unattended. Replace is right when the layout is the problem: belts that go nowhere,
+restocks is still a hand); a repair chosen at a review gets one session to run unattended. If the
+review comes back after that, **repair is closed**: the assessment says REPAIR CLOSED, `fac_area decide`
+refuses repair, and the area is replaced by a parallel section. Replace is right when the layout is the problem: belts that go nowhere,
 machines boxed in, feeds by hand. To replace:
 1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
    on clear ground beside the old area (`fac_templates` first: `science-assemblers` is a red and
@@ -228,6 +230,25 @@ machines boxed in, feeds by hand. To replace:
 3. When it shows working unattended at a checkpoint, `fac_area switch{name}`: the new area takes
    over and the old one is retired. Then pick the old one up: inside a retired area that isn't
    counted as removing working production, and the parts come back.
+
+## After the starter: build the real factory
+
+The starter base (burner drills dropping into chests, hand-fed machines, chests a body restocks) got
+the first science going. Past M1 it is the thing to replace, not to keep patching. The work now is:
+- **New areas, fully automated from the start.** Build each new production area on clear ground
+  beside the old one, fed by belts from drills and furnaces and emptied by inserters onto belts, with
+  no chest a body has to fill. Define it (`fac_area define`, stage commissioning, `replaces` the
+  starter area it takes over from) and switch when it runs unattended. A new build that needs a body
+  to stock it is a starter, not a replacement.
+- **Electrify.** Run power poles out to the burner mining drills and burner inserters and put an
+  electric one in each one's place (same direction, same output), then pick the burner one up, a row
+  at a time so output never stops. Electric machines need no coal and keep running between
+  sessions. The `electrify` advisory (`fac_progress`) counts the burner ones left.
+- **A mall.** A few assemblers that only make construction items: iron gear wheels, inserters,
+  transport belts, small electric poles. Each is fed from a plate belt (and the gear assembler for
+  inserters and belts), with an output inserter into its own chest that nothing unloads: a shop.
+  Bodies take building materials from it instead of hand-crafting, so building gets faster. Make it a
+  production area so it is measured; the `mall` advisory says which items still have no assembler.
 
 ## Rebuilding is fine: declare it first
 

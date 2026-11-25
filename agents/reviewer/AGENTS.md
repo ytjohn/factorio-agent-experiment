@@ -35,7 +35,9 @@ At each checkpoint:
    Don't accept "the last build is done" as that answer: it is the repair that didn't make it run
    unattended. If the owner replaces it, the new section goes beside the old one and takes over
    once it runs unattended. Session 25: the first review said "choose repair, since the corridor is
-   built", and the lead recorded exactly that two minutes later.
+   built", and the lead recorded exactly that two minutes later. When the assessment says REPAIR
+   CLOSED (repair was chosen at the last review and the area still needs hands) the choice is made:
+   the improvement is the parallel section, built beside the old one and fully automated.
    Phrase improvements as an area reaching a status ("green-science working unattended at 5/min"),
    not as wiring to finish.
 5. Look for the biggest gain, in this order:
@@ -57,6 +59,11 @@ At each checkpoint:
      inserters dropping on the ground, machines without power). These are cheap fixes that
      unblock whole lines; name the position.
    - **Stalls next to the fix** (furnaces without ore beside a chest of ore, drills out of fuel).
+   - **The real factory replacing the starter** (past M1): new areas built fully automated beside
+     the hand-fed starters; burner drills and inserters replaced by electric ones on poles (the
+     `electrify` advisory counts them); a mall of assemblers making gears, inserters, belts and
+     small poles into chests, so bodies stop hand-crafting (the `mall` advisory). Keep one of these
+     in every review while it is open.
    - **Manual work that a refactor removes.** The rule of the game: anything a body carries or tops
      up is the next thing to automate. Typical refactors: burner drills dropping into chests →
      electric drills dropping onto a belt to the furnaces; hand-fed furnaces → a belt and inserters;

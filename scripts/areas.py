@@ -22,7 +22,8 @@ unattended at its target rate?", measured, not reported:
 
   mode           repair or replace, chosen by the owner (fac_area decide). A REDESIGN REVIEW is due when the
                  area had repair work in REVIEW_AFTER sessions without one unattended checkpoint since the
-                 last decision: the owner chooses again, saying why.
+                 last decision: the owner chooses again, saying why. A repair chosen at a review gets one
+                 session; if the review comes back, repair is closed and the choice is replace.
 
 Replacement: define a new area with stage commissioning and replaces=<old>, built beside the old one
 (which keeps running). When the new one runs unattended at a checkpoint, switch over: the old one is
@@ -143,6 +144,12 @@ def decide(state_dir: Path, by: str, name: str, choice: str, why: str) -> dict:
     if not a:
         raise ValueError(f"no area {name!r}")
     at_review = review_due(a, session_start(state_dir))
+    if choice == "repair" and at_review and repair_closed(a):
+        raise ValueError(
+            f"repair is closed for {name}: it was chosen at the last review and the area still hasn't run "
+            "unattended. Choose replace: build a parallel, fully automated section beside it (fac_area define "
+            f"stage commissioning, replaces={name}) while the old one keeps running, and switch when the new "
+            "one runs unattended.")
     a["mode"] = choice
     a.setdefault("decisions", []).append({"t": round(time.time()), "by": by, "choice": choice, "why": why[:400],
                                           "at_review": at_review})
@@ -395,6 +402,13 @@ def review_threshold(a: dict) -> int:
     return 1 if last and last.get("choice") == "repair" and last.get("at_review") else REVIEW_AFTER
 
 
+def repair_closed(a: dict) -> bool:
+    """A repair chosen at a review had its session and the review is back: the next choice is replace (the
+    user, after session 28: green was answered 'repair' at two reviews in a row and still needed hands)."""
+    last = (a.get("decisions") or [None])[-1]
+    return bool(last and last.get("choice") == "repair" and last.get("at_review") in (True, "True"))
+
+
 def review_due(a: dict, current_session: float | None = None) -> bool:
     return a.get("stage", "active") == "active" \
         and sessions_without_unattended(a, current_session) >= review_threshold(a) \
@@ -405,6 +419,15 @@ REVIEW_TEXT = ("REDESIGN REVIEW DUE: the owner chooses repair or replace (fac_ar
                "repair work. Repair means naming what will make it run with no hands that the last repairs didn't; "
                "replace = build a parallel section (fac_area define stage commissioning, replaces={name}) and switch "
                "when it runs unattended.")
+
+REPLACE_TEXT = ("REDESIGN REVIEW DUE, REPAIR CLOSED: repair was chosen at the last review and the area still needs "
+                "hands. Replace it: fac_area decide replace, then build a parallel, fully automated section beside "
+                "it (fac_area define stage commissioning, replaces={name}) and switch when it runs unattended.")
+
+
+def review_text(a: dict) -> str:
+    return (REPLACE_TEXT if repair_closed(a) else REVIEW_TEXT).format(name=a["name"])
+
 
 STATUS_WORDS = {"unattended": "working unattended", "assisted": "working with assistance",
                 "below_target": "running below target", "stalled": "stalled", "regressed": "REGRESSED",
@@ -427,7 +450,7 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
         if n:
             parts.append(f"Sessions of repair work without running unattended: {n}.")
         if review_due(a, session):
-            parts.append(REVIEW_TEXT.format(name=a["name"]))
+            parts.append(review_text(a))
         return " ".join(parts)
     r = current if current and current.get("rates") is not None else last
     rates = r.get("rates") or {}
@@ -461,7 +484,7 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
     if a.get("stage") == "commissioning" and st.get("running") == "unattended":
         parts.append(f"READY TO SWITCH OVER from {a.get('replaces')}: fac_area switch.")
     elif review_due(a, session):
-        parts.append(REVIEW_TEXT.format(name=a["name"]))
+        parts.append(review_text(a))
     dec = (a.get("decisions") or [])[-1:]
     if dec:
         parts.append(f"Last decision: {dec[0]['choice']} ({dec[0]['by']}"
@@ -476,14 +499,14 @@ def short(a: dict, session: float | None = None) -> str:
     if a.get("stage") == "retired":
         return f"{a['name']}: retired"
     if not hs:
-        return f"{a['name']}: not measured yet" + (" REDESIGN REVIEW DUE" if review_due(a, session) else "")
+        return f"{a['name']}: not measured yet" + ((" REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")) if review_due(a, session) else "")
     h = hs[-1]
     rates = h.get("rates") or {}
     out = ", ".join(f"{rates.get(i, 0):g}/{t:g}" for i, t in a["products"].items())
     s = STATUS_WORDS.get(h.get("status"), h.get("status"))
     if h.get("status") == "commissioning":
         s += f" ({STATUS_WORDS.get(h.get('running'), h.get('running'))})"
-    tail = " REDESIGN REVIEW DUE" if review_due(a, session) else ""
+    tail = (" REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")) if review_due(a, session) else ""
     if a.get("stage") == "commissioning" and h.get("running") == "unattended":
         tail = " READY TO SWITCH"
     return f"{a['name']}: {s}, {out}/min, mode {a.get('mode', 'repair')}{tail}"

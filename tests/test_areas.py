@@ -103,6 +103,25 @@ def test_replace_and_switch():
         assert AR.in_retired(data, 5, 5) and not AR.in_retired(data, 25, 5)
 
 
+def test_repair_closed_after_a_review_repair():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        AR.define(d, "op", "g", "Green", T, [[0, 0, 10, 10]], "lead-b", [], [], "active", None)
+        data = AR.load(d)
+        data["areas"]["g"]["decisions"] = [{"t": 50, "by": "lead-b", "choice": "repair", "why": "x" * 20, "at_review": True}]
+        data["areas"]["g"]["history"] = [{"t": 100, "session": 1, "status": "assisted", "repairs_this_session": 3}]
+        AR.save(d, data)
+        a = AR.load(d)["areas"]["g"]
+        assert AR.review_due(a) and AR.repair_closed(a) and "REPAIR CLOSED" in AR.assess(a)
+        try:
+            AR.decide(d, "lead-b", "g", "repair", "one more try at the feed chest")
+            raise AssertionError("repair should be refused")
+        except ValueError as e:
+            assert "replace" in str(e)
+        AR.decide(d, "lead-b", "g", "replace", "build a belt-fed section beside it")
+        assert AR.load(d)["areas"]["g"]["mode"] == "replace"
+
+
 def test_job_counts():
     jobs = [{"t": 10, "tool": "deposit", "state": "done", "args": {"position": {"x": 5, "y": 5}}},
             {"t": 10, "tool": "deposit", "state": "failed", "args": {"position": {"x": 5, "y": 5}}},

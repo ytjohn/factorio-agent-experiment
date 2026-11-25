@@ -170,6 +170,47 @@ rcon.print(helpers.table_to_json(o))
 """
 
 
+# Burner drills and inserters still standing once electric ones are available (they need coal by hand or belt,
+# and stop between sessions when nobody fuels them). near_power: within a small pole's reach of one.
+BURNER_LUA = """
+local s=game.surfaces[1]
+local o={drills=0, inserters=0, near_power=0, examples={}, electric_drill=game.forces.player.recipes['electric-mining-drill'].enabled}
+for _,e in pairs(s.find_entities_filtered{name={'burner-mining-drill','burner-inserter'}}) do
+  if e.name=='burner-mining-drill' then o.drills=o.drills+1 else o.inserters=o.inserters+1 end
+  if s.count_entities_filtered{type='electric-pole', position=e.position, radius=4}>0 then o.near_power=o.near_power+1 end
+  if #o.examples<6 then o.examples[#o.examples+1]={x=e.position.x, y=e.position.y, name=e.name} end
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
+# The mall: an assembler making a construction item whose output an inserter puts into a chest, so bodies can
+# take it instead of hand-crafting. Counts per item; an assembler feeding a belt, or a chest an inserter
+# unloads (a science-chain buffer), isn't one.
+MALL_ITEMS = ["iron-gear-wheel", "inserter", "transport-belt", "small-electric-pole"]
+MALL_LUA = """
+local want={} for _,n in pairs(ITEMS) do want[n]=true end
+local o={by_item={}, examples={}}
+local ins=game.surfaces[1].find_entities_filtered{type='inserter'}
+local unloaded={}
+for _,i in pairs(ins) do local p=i.pickup_target if p and p.unit_number then unloaded[p.unit_number]=true end end
+for _,i in pairs(ins) do
+  local p, dr = i.pickup_target, i.drop_target
+  if p and dr and p.type=='assembling-machine' and (dr.type=='container' or dr.type=='logistic-container')
+     and not unloaded[dr.unit_number] then
+    local r = p.get_recipe()
+    if r and want[r.name] then
+      local b=o.by_item[r.name] or {n=0, working=0}
+      b.n=b.n+1
+      if p.status==defines.entity_status.working or p.status==defines.entity_status.full_output then b.working=b.working+1 end
+      o.by_item[r.name]=b
+      if #o.examples<6 then o.examples[#o.examples+1]={x=p.position.x, y=p.position.y, name=r.name, chest={x=dr.position.x, y=dr.position.y}} end
+    end
+  end
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
+
 # Ordered: the first open one is the one to fix first.
 CHECKS = [
     {"id": "research_queued", "after": "M0",
@@ -205,6 +246,21 @@ CHECKS = [
      "fix": "Pick them up and place them again on ore (fac_world_summary lists the patches; fac_build_drill or fac_place on one with ore left), "
             "with their output going where the old drill's did. A drill on mined-out ground isn't working "
             "production: picking it up isn't counted as a removal."},
+    # The user, after session 28: past M1 the starters (burner drills and inserters, hand-fed machines) should
+    # be replaced by electric, automated ones, and construction items should come from a mall, not hand-crafting.
+    {"id": "electrify", "after": "M1", "level": "advisory",
+     "what": "no burner mining drills or burner inserters left (electric ones replace them)",
+     "fix": "Run power poles to them and put an electric mining drill / inserter in each one's place (same "
+            "direction, same output), then pick the burner one up. Do it a row at a time with the replacement "
+            "standing before the pickup, so the output never stops. Electric ones need no coal and run between "
+            "sessions on their own."},
+    {"id": "mall", "after": "M1", "level": "advisory",
+     "what": "a mall: an assembler for each construction item (gears, inserters, belts, small poles) filling a chest",
+     "fix": "Build a small mall beside the main iron and copper plates: one assembler per item (iron-gear-wheel, "
+            "inserter, transport-belt, small-electric-pole), each fed by inserters from a plate belt (and the gear "
+            "and circuit assemblers for inserters and belts), each with an output inserter into its own chest. "
+            "Make it a production area (fac_area define) so it is measured. Then bodies take building materials "
+            "from the chests instead of crafting them, and hand-crafting stops costing build time."},
     {"id": "furnace_fuel", "after": "M1", "level": "advisory",
      "what": "burner furnaces still fuelled by hand (a count to bring down by bringing coal to them)",
      "fix": "Bring coal to those furnaces: side-load a coal belt onto the ore belt's second lane so the furnace "
@@ -267,6 +323,22 @@ def check(d: Driver, missions: list) -> list:
             row.update(ok=n == 0, measured=f"{n} drills on mined-out ground" + (
                 " (" + ", ".join(f"{k} {v}" for k, v in sorted((dd.get("by_name") or {}).items())) + ")" if n else ""),
                        examples=dd.get("examples"))
+        elif c["id"] == "electrify":
+            b = d.lua(BURNER_LUA) or {}
+            if not b.get("electric_drill"):
+                continue
+            n = int(b.get("drills") or 0) + int(b.get("inserters") or 0)
+            row.update(ok=n == 0, measured=f"{b.get('drills', 0)} burner mining drills, {b.get('inserters', 0)} burner "
+                       f"inserters ({b.get('near_power', 0)} of them already within reach of a power pole)",
+                       examples=b.get("examples"))
+        elif c["id"] == "mall":
+            m = d.lua(MALL_LUA.replace("ITEMS", json.dumps(MALL_ITEMS).replace("[", "{").replace("]", "}"))) or {}
+            by = m.get("by_item") if isinstance(m.get("by_item"), dict) else {}
+            missing = [n for n in MALL_ITEMS if not (by.get(n) or {}).get("n")]
+            row.update(ok=not missing, measured="; ".join(
+                f"{n}: {(by.get(n) or {}).get('n', 0)} assemblers into shop chests ({(by.get(n) or {}).get('working', 0)} running)" for n in MALL_ITEMS)
+                + (f". NO mall assembler for {', '.join(missing)}" if missing else ""),
+                       examples=m.get("examples") or None)
         elif c["id"] == "furnace_fuel":
             fu = f.get("furnaces") or {}
             if not fu.get("total"):

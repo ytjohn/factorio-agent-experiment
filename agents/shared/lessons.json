@@ -350,5 +350,29 @@
   "curated_by": "reviewer",
   "t": 1795574725,
   "from": "p8a7ee6"
+ },
+ {
+  "id": "L48",
+  "text": "Check a recipe's per-pack ingredients (fac_recipe) before sizing a hand-restocked chest: green packs cost 1 belt + 1 inserter, so 5/min burns ~5 inserters/min and a restocked chest empties in minutes; supply must be belt-fed.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795611434,
+  "from": "p06519d"
+ },
+ {
+  "id": "L49",
+  "text": "A chest flush against a 3x3 machine leaves no tile for a between-inserter: leave a 1-tile gap (chest, inserter, machine) when planning.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795611434,
+  "from": "p717bef"
+ },
+ {
+  "id": "L50",
+  "text": "A jam can appear 2+ machines downstream of its cause: an unfiltered taker on a mixed belt can pass junk (e.g. stone-brick) through a chest onto a shared output belt. Filter takers at the source, and trace downstream when a belt jams.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795613431,
+  "from": "p395dc4"
  }
 ]
