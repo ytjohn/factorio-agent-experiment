@@ -221,7 +221,10 @@ review suggests one: answer from the area's record, not from the last build. Rep
 one cause is left and you can name what will make the area run with no hands (a chest a body
 restocks is still a hand); a repair chosen at a review gets one session to run unattended. If the
 review comes back after that, **repair is closed**: the assessment says REPAIR CLOSED, `fac_area decide`
-refuses repair, and the area is replaced by a parallel section. Replace is right when the layout is the problem: belts that go nowhere,
+refuses repair, and the area is replaced by a parallel section. Repair closes only for an area that never ran
+unattended after that repair: one that did and later broke down gets the normal two sessions, and
+repair is open again. While an area's mode is replace, no review comes: repair it as needed to keep
+it running while the new section is built, however long that takes. Replace is right when the layout is the problem: belts that go nowhere,
 machines boxed in, feeds by hand. To replace:
 1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
    on clear ground beside the old area (`fac_templates` first: `science-assemblers` is a red and

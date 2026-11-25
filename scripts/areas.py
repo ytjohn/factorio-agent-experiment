@@ -23,7 +23,9 @@ unattended at its target rate?", measured, not reported:
   mode           repair or replace, chosen by the owner (fac_area decide). A REDESIGN REVIEW is due when the
                  area had repair work in REVIEW_AFTER sessions without one unattended checkpoint since the
                  last decision: the owner chooses again, saying why. A repair chosen at a review gets one
-                 session; if the review comes back, repair is closed and the choice is replace.
+                 session; if the review comes back with no unattended checkpoint since, repair is closed and
+                 the choice is replace. No review while mode is replace (the old area is kept running
+                 while its replacement is built).
 
 Replacement: define a new area with stage commissioning and replaces=<old>, built beside the old one
 (which keeps running). When the new one runs unattended at a checkpoint, switch over: the old one is
@@ -394,23 +396,34 @@ def regressions(a: dict) -> int:
     return n + int((a.get("prior") or {}).get("regressions") or 0)
 
 
+def _review_repair_on_trial(a: dict) -> bool:
+    """The last decision was a repair chosen at a review, and the area hasn't run unattended since. Once it has
+    run unattended the repair worked: later breakdowns get the normal REVIEW_AFTER sessions and repair is open
+    again (the user: a mostly automated area needing a few repairs shouldn't be locked out)."""
+    last = (a.get("decisions") or [None])[-1]
+    if not (last and last.get("choice") == "repair" and last.get("at_review") in (True, "True")):
+        return False
+    return not any(h.get("status") == "unattended" and h.get("t", 0) >= last["t"] for h in a.get("history") or [])
+
+
 def review_threshold(a: dict) -> int:
     """Sessions of repair without running unattended before a review: REVIEW_AFTER, but a repair chosen AT a
     review gets one session (session 25: the review was answered 'repair' and would otherwise have bought two
     more sessions of patching)."""
-    last = (a.get("decisions") or [None])[-1]
-    return 1 if last and last.get("choice") == "repair" and last.get("at_review") else REVIEW_AFTER
+    return 1 if _review_repair_on_trial(a) else REVIEW_AFTER
 
 
 def repair_closed(a: dict) -> bool:
-    """A repair chosen at a review had its session and the review is back: the next choice is replace (the
-    user, after session 28: green was answered 'repair' at two reviews in a row and still needed hands)."""
-    last = (a.get("decisions") or [None])[-1]
-    return bool(last and last.get("choice") == "repair" and last.get("at_review") in (True, "True"))
+    """A repair chosen at a review had its session, never ran unattended, and the review is back: the next
+    choice is replace (the user, after session 28: green was answered 'repair' at two reviews in a row and
+    still needed hands)."""
+    return _review_repair_on_trial(a)
 
 
 def review_due(a: dict, current_session: float | None = None) -> bool:
-    return a.get("stage", "active") == "active" \
+    """Not for an area being replaced (mode replace): repairs there keep it running while the new section is
+    built, however many sessions that takes (the user: a new area takes time to build)."""
+    return a.get("stage", "active") == "active" and a.get("mode") != "replace" \
         and sessions_without_unattended(a, current_session) >= review_threshold(a) \
         and (a.get("history") or [{}])[-1].get("status") != "unattended"
 

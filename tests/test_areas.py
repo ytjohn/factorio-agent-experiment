@@ -122,6 +122,25 @@ def test_repair_closed_after_a_review_repair():
         assert AR.load(d)["areas"]["g"]["mode"] == "replace"
 
 
+def test_review_repair_that_worked_reopens_repair():
+    """Ran unattended after a repair at a review, then broke down: normal two sessions, repair allowed."""
+    a = {"name": "g", "stage": "active", "mode": "repair",
+         "decisions": [{"t": 50, "choice": "repair", "at_review": True}],
+         "history": [{"t": 100, "session": 1, "status": "unattended", "repairs_this_session": 2},
+                     {"t": 200, "session": 2, "status": "regressed", "repairs_this_session": 3}]}
+    assert not AR.repair_closed(a) and AR.review_threshold(a) == AR.REVIEW_AFTER and not AR.review_due(a)
+    a["history"].append({"t": 300, "session": 3, "status": "regressed", "repairs_this_session": 3})
+    assert AR.review_due(a) and not AR.repair_closed(a)
+
+
+def test_no_review_while_being_replaced():
+    """Mode replace: repairs keep the old area running while the new one is built, with no review."""
+    a = {"name": "g", "stage": "active", "mode": "replace",
+         "decisions": [{"t": 50, "choice": "replace", "at_review": True}],
+         "history": [{"t": 100 + i, "session": i, "status": "assisted", "repairs_this_session": 4} for i in range(1, 6)]}
+    assert AR.sessions_without_unattended(a) == 5 and not AR.review_due(a)
+
+
 def test_job_counts():
     jobs = [{"t": 10, "tool": "deposit", "state": "done", "args": {"position": {"x": 5, "y": 5}}},
             {"t": 10, "tool": "deposit", "state": "failed", "args": {"position": {"x": 5, "y": 5}}},
