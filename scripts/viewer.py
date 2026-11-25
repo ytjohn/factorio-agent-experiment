@@ -230,6 +230,29 @@ class GatewayChat:
         return {"ok": False}
 
 
+def city_blocks(world: str) -> dict:
+    """The city blocks as they stand now (state/<world>/blocks.json and areas.json): kinds, rules, and each live
+    area with its owner, blocks or boxes and last status. Not replayed: the same whatever time is on screen."""
+    st = ROOT / "state" / world
+    try:
+        b = json.loads((st / "blocks.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        b = {}
+    try:
+        areas = json.loads((st / "areas.json").read_text()).get("areas") or {}
+    except (OSError, json.JSONDecodeError):
+        areas = {}
+    out = []
+    for n, a in areas.items():
+        if a.get("stage", "active") in ("archived",):
+            continue
+        last = (a.get("history") or [{}])[-1]
+        out.append({"name": n, "owner": a.get("owner"), "stage": a.get("stage", "active"), "blocks": a.get("blocks") or [],
+                    "boxes": a.get("boxes") or [], "status": last.get("running") if last.get("status") == "commissioning"
+                    else last.get("status")})
+    return {"rules": b.get("enforce", "off"), "kinds": b.get("kinds") or {}, "areas": out}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     cur = ROOT / "data" / "current-save"
@@ -282,6 +305,8 @@ def main() -> None:
                     recs = await asyncio.to_thread(replays.range, t0, t1)
                     upto = min(t1, t0 + MAX_RANGE_S, time.time())
                     reply = {"type": "records", "from": t0, "upto": upto, "records": recs}
+                elif typ == "blocks":
+                    reply = {"type": "blocks", **await asyncio.to_thread(city_blocks, a.world)}
                 elif typ == "index":
                     reply = {"type": "index", "index": await asyncio.to_thread(replays.index)}
                 elif typ == "inspect":

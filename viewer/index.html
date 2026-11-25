@@ -117,6 +117,7 @@
   <input id="scrub" type="range" min="0" max="1" step="1" value="1">
   <button id="live" class="on" title="Back to live">Live</button>
   <span id="clock"></span>
+  <button id="blocksbtn" title="City blocks: streets, kinds and areas (g)">▦</button>
   <button id="feedbtn" title="Show / hide the feed (f)">☰</button>
 </div>
 
@@ -199,6 +200,7 @@ const S = {
   bodyMeta: {},           // "agent_N" -> {holder, job}
   feed: [], feedShown: 0, filter: store.get("facFilter") || "activity",
   cam: { x: 0, y: 0, z: 8 }, follow: "all", dragging: null,
+  blocks: null, showBlocks: store.get("facBlocks") !== "off",
 };
 const serverNow = () => Date.now() / 1000 + S.offset;
 
@@ -224,6 +226,7 @@ function connect() {
       status(""); S.delay = m.delay; S.name = m.name; S.index = m.index;
       document.getElementById("chatin").placeholder = `Chat as ${m.name} (@lead-a to address one)`;
       seek(S.live ? serverNow() - S.delay : S.clock || serverNow() - S.delay);
+      fetchBlocks();
       return;
     }
     const cb = S.pending.get(m.id);
@@ -231,6 +234,82 @@ function connect() {
   };
   ws.onclose = () => { status("Disconnected, retrying…"); S.pending.clear(); S.fetching = false; setTimeout(connect, 3000); };
 }
+// ---------------------------------------------------------------- city blocks (scripts/blocks.py)
+// The blocks and areas as they stand now (not replayed). 100x100 blocks, 5-tile streets, Maidenhead-style names.
+const BLOCK = 100, STREET = 5, LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function blockName(bx, by) {
+  const c = bx + 135, r = by + 135;
+  if (c < 0 || r < 0 || c >= 260 || r >= 260) return "";
+  return LETTERS[Math.floor(c / 10)] + LETTERS[Math.floor(r / 10)] + (c % 10) + (r % 10);
+}
+function blockParse(n) {
+  const m = /^([A-Z])([A-Z])([0-9])([0-9])$/.exec(n || "");
+  if (!m) return null;
+  return [LETTERS.indexOf(m[1]) * 10 + Number(m[3]) - 135, LETTERS.indexOf(m[2]) * 10 + Number(m[4]) - 135];
+}
+async function fetchBlocks() {
+  if (!S.ws || S.ws.readyState !== 1) return;
+  const m = await req({ type: "blocks" });
+  const claimed = {};
+  for (const a of m.areas || []) for (const b of a.blocks || []) if (a.stage !== "retired") claimed[b] = a;
+  S.blocks = { rules: m.rules, kinds: m.kinds || {}, areas: m.areas || [], claimed };
+}
+setInterval(fetchBlocks, 60000);
+const STATUS_TINT = { unattended: "#57c26a", assisted: "#d6b84a", below_target: "#d68a3a", stalled: "#e05555",
+  regressed: "#e05555", commissioning: "#7fa7d9" };
+function drawBlocks(g, z, over) {   // over=false: tints and streets under the buildings; true: labels and outlines
+  if (!S.showBlocks || !S.blocks) return;
+  const tl = toWorld(0, 0), br = toWorld(innerWidth, innerHeight);
+  const bx0 = Math.floor(tl.x / BLOCK), bx1 = Math.floor(br.x / BLOCK), by0 = Math.floor(tl.y / BLOCK), by1 = Math.floor(br.y / BLOCK);
+  if ((bx1 - bx0 + 1) * (by1 - by0 + 1) > 400) return;
+  const px = BLOCK * z, labels = px >= 70;
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+    const n = blockName(bx, by); if (!n) continue;
+    const X = sx(bx * BLOCK), Y = sy(by * BLOCK);
+    const kind = S.blocks.kinds[n], area = S.blocks.claimed[n];
+    const tint = kind === "bus" ? "rgba(80,150,255,.10)" : kind === "starter" ? "rgba(214,160,70,.10)"
+      : area ? holderColor(area.owner) + "1c" : null;
+    if (!over && tint) { g.fillStyle = tint; g.fillRect(X + STREET * z, Y + STREET * z, (BLOCK - 2 * STREET) * z, (BLOCK - 2 * STREET) * z); }
+    if (!over) {
+    // streets: the outer 5 tiles, a darker band (a 10-tile road between neighbours)
+    g.fillStyle = "rgba(0,0,0,.16)";
+    g.fillRect(X, Y, px, STREET * z); g.fillRect(X, Y + (BLOCK - STREET) * z, px, STREET * z);
+    g.fillRect(X, Y + STREET * z, STREET * z, (BLOCK - 2 * STREET) * z); g.fillRect(X + (BLOCK - STREET) * z, Y + STREET * z, STREET * z, (BLOCK - 2 * STREET) * z);
+    g.strokeStyle = "rgba(255,255,255,.10)"; g.lineWidth = 1; g.strokeRect(X + STREET * z, Y + STREET * z, (BLOCK - 2 * STREET) * z, (BLOCK - 2 * STREET) * z);
+    }
+    if (over && labels) {
+      const fs = Math.max(11, Math.min(18, px / 14));
+      let txt = n + (kind ? " · " + kind : area ? " · " + area.name : "");
+      g.font = `600 ${fs}px system-ui, sans-serif`; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.8)";
+      g.fillStyle = kind === "bus" ? "#9cc4ff" : kind === "starter" ? "#e6c07a" : area ? holderColor(area.owner) : "rgba(255,255,255,.55)";
+      const tx = X + STREET * z + 6, ty = Y + STREET * z + fs + 4;
+      g.strokeText(txt, tx, ty); g.fillText(txt, tx, ty);
+      if (area && area.status) {
+        g.font = `500 ${Math.max(10, fs - 3)}px system-ui, sans-serif`; g.fillStyle = STATUS_TINT[area.status] || "#bbb";
+        g.strokeText(area.status.replace("_", " "), tx, ty + fs + 2); g.fillText(area.status.replace("_", " "), tx, ty + fs + 2);
+      }
+    }
+  }
+  // areas still drawn as boxes (the starter district): a dashed outline in the owner's colour
+  if (over) for (const a of S.blocks.areas) {
+    if ((a.blocks || []).length || a.stage === "retired") continue;
+    for (const [x1, y1, x2, y2] of a.boxes || []) {
+      const X = sx(Math.min(x1, x2)), Y = sy(Math.min(y1, y2)), W = Math.abs(x2 - x1) * z, H = Math.abs(y2 - y1) * z;
+      if (X > innerWidth || Y > innerHeight || X + W < 0 || Y + H < 0) continue;
+      g.setLineDash([6, 4]); g.strokeStyle = holderColor(a.owner) + "cc"; g.lineWidth = 1.5; g.strokeRect(X, Y, W, H); g.setLineDash([]);
+      if (W >= 40 && z >= 1.5) {
+        g.font = "600 11px system-ui, sans-serif"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.8)";
+        g.fillStyle = STATUS_TINT[a.status] || holderColor(a.owner);
+        g.strokeText(a.name, X + 3, Y - 4); g.fillText(a.name, X + 3, Y - 4);
+      }
+    }
+  }
+}
+function setBlocksButton() { document.getElementById("blocksbtn").classList.toggle("on", S.showBlocks); }
+function toggleBlocks() { S.showBlocks = !S.showBlocks; store.set("facBlocks", S.showBlocks ? "on" : "off"); setBlocksButton(); if (S.showBlocks) fetchBlocks(); }
+document.getElementById("blocksbtn").addEventListener("click", toggleBlocks);
+setBlocksButton();
+
 function req(msg) {
   return new Promise((resolve) => {
     if (!S.ws || S.ws.readyState !== 1) return resolve(null);
@@ -514,6 +593,7 @@ function draw(now) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(S.terrainCanvas, sx(x0), sy(y0), (x1 - x0) * z, (y1 - y0) * z);
   }
+  drawBlocks(ctx, z, false);
   const pulse = 0.5 + 0.5 * Math.sin(now / 250);
   // buildings: belts first, then machines, inserters, poles
   const ents = [...S.ents.values()];
@@ -550,6 +630,7 @@ function draw(now) {
       ctx.strokeRect(X - (w / 2) * z, Y - (h / 2) * z, w * z, h * z);
     }
   }
+  drawBlocks(ctx, z, true);
   // bodies
   const bs = bodiesAt(S.clock);
   for (const b of bs) {
@@ -754,6 +835,7 @@ addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   if (e.key === "b") document.body.classList.toggle("bg");
   if (e.key === "f") document.body.classList.toggle("collapsed");
+  if (e.key === "g") toggleBlocks();
   if (e.key === " ") { e.preventDefault(); document.getElementById("play").click(); }
 });
 
