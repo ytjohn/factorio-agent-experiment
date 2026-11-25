@@ -497,3 +497,19 @@ judgement = [
 harness_issues = [
   "A 20-minute session gets only the opening checkpoint: areas have no in-session measurement. Measured by hand at the end with factory_report.",
 ]
+
+[[session]]
+name = "Session 28"
+from = "2026-11-25T07:56"
+to = "2026-11-25T08:42"
+summary = "Second session at reasoning_effort high. Recovered the overnight decay: at the end (12-min window) red science working unattended 6/min (lead-a reported 12/min in its window; the red chain incl. asm2 and gear asm plumbed and traced), south iron working unattended 51.2/min of 35, green working with assistance 5/min (4 hand jobs), copper working with assistance 17.2/min. Checkpoints at 08:10/08:30 showed all four regressed or recovering. power_fuel passed: the boiler belt is drill-fed end-to-end, the last hand-filled feeder removed. iron-plate 51/min of 75 needed for M2."
+harness = "Commit b015cdc (reasoning_effort high), no uncommitted harness changes; 77 lead tools. Cost lead-a $0.66, lead-b $0.65, reviewer $0.44."
+judgement = [
+  "Turn sizes held over 45 minutes: lead-a 263 turns / 286 calls (median 84 output tokens, largest 21k), lead-b 237 / 305 (median 178, largest 23k); no cap hits; compactions 1 and 2, all worked.",
+  "lead-a built the plumbing it had named last session instead of stocking by hand, and removed a hand-fed boiler feeder.",
+  "lead-b chose repair for green at a redesign review for the second time in a row (07:57); its build automated the inserter assembler's feed, leaving one hand: refilling the corridor source chest. Green has still never run unattended for two windows in a row under lead-b's repairs alone.",
+]
+harness_issues = [
+  "Two provider errors on lead-b (a streaming error, an HTTP 502); both recovered on the next turn.",
+  "A repair chosen at a review gets one session, but nothing stops the same choice at the next review: green has had repair at two reviews in a row.",
+]
