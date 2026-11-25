@@ -1,19 +1,22 @@
-"""City blocks: the map as a grid of 100x100 squares, each production job built inside one or two of them.
+"""City blocks: the map as a grid of 50x50 squares, each production job built inside one or a few of them.
 
 Why (the user, after session 30): every area problem so far came from boxes the leads drew themselves: a
 replacement drawn over the old machines, a box covering 16 of its block's 48 furnaces, two areas on the
-same ground. A fixed grid replaces hand-drawn boxes.
+same ground. A fixed grid replaces hand-drawn boxes. The size is Nilaus's city block (Base-in-a-Book): a 4-tile
+road around a 46x46 interior, repeating every 50 tiles, so a 4x4 roboport fills each intersection and its 50x50
+logistic area covers the block. (100x100 first: four times too big, a whole starter base in one and a half.)
 
-  block      100x100 tiles, aligned to the origin: block (bx, by) holds x in [bx*100, bx*100+100).
-  street     the outer STREET tiles of each block, so 10 tiles run between neighbours: belts, undergrounds,
-             splitters, poles and pipes only (rails later). The 90x90 inside is the interior.
-  name       Maidenhead style, two letters and two digits: the letters pick a 1000x1000 field (column, row),
-             the digits a block inside it (column, row). Offset so spawn (0,0) sits mid-field NN: the block
-             x 0..99, y 0..99 is NN55 (column 5, row 5); NN54 is north of it (y smaller), NN65 east.
-             260 blocks a side, 26,000 tiles.
+  block      50x50 tiles, aligned to the origin: block (bx, by) holds x in [bx*50, bx*50+50).
+  street     the outer STREET tiles of each block, so 4-tile roads run between neighbours: belts, undergrounds,
+             splitters, poles and pipes only (roboports and rails later). The 46x46 inside is the interior.
+  name       Maidenhead style, two letters and two digits: the letters pick a 500x500 field (column, row), the
+             digits a block inside it (column, row). Offset so spawn (0,0) sits mid-field NN: the block
+             x 0..49, y 0..49 is NN55 (column 5, row 5); NN54 is north of it (y smaller), NN65 east.
+             260 blocks a side, 13,000 tiles.
   kinds      starter  where the base was built before the rules (anything goes, nothing new is planned there)
              bus      belts, undergrounds, splitters, poles and pipes only (a main bus between blocks)
-             (none)   free, or claimed by a production area (fac_area define blocks=[...])
+             (none)   free, or claimed by a production area (fac_area define blocks=[...], up to MAX_AREA_BLOCKS
+                      forming a rectangle)
   enforce    off (before M1: build anywhere), warn (a machine outside your blocks gets a warning), refuse.
              At the first checkpoint with M1 done, every block with a machine in it becomes starter and
              enforce goes to warn; the operator moves it to refuse after a session.
@@ -30,8 +33,9 @@ import string
 import time
 from pathlib import Path
 
-SIZE = 100
-STREET = 5
+SIZE = 50
+STREET = 2
+MAX_AREA_BLOCKS = 4
 OFFSET = 135
 LETTERS = string.ascii_uppercase
 ENFORCE = ("off", "warn", "refuse")
@@ -88,15 +92,16 @@ def normalize(names: list) -> list:
 
 
 def area_boxes(names: list) -> list:
-    """The box an area of one block, or two side by side, covers: the interiors and the street between them
-    (a smelting column may run across it), not the outer streets."""
+    """The box an area of up to MAX_AREA_BLOCKS blocks forming a rectangle covers: the interiors and the streets
+    between them (a smelting column may run across one), not the outer streets."""
     names = normalize(names)
-    if not 1 <= len(names) <= 2 or len(set(names)) != len(names):
-        raise ValueError("blocks: one block, or two side by side, e.g. [\"NN73\"] or [\"NN73\", \"NN74\"]")
-    if len(names) == 2:
-        (ax, ay), (bx, by) = parse(names[0]), parse(names[1])
-        if abs(ax - bx) + abs(ay - by) != 1:
-            raise ValueError(f"blocks {names[0]} and {names[1]} are not side by side")
+    if not 1 <= len(names) <= MAX_AREA_BLOCKS or len(set(names)) != len(names):
+        raise ValueError(f"blocks: 1 to {MAX_AREA_BLOCKS} blocks forming a rectangle, e.g. [\"NN73\"] or "
+                         "[\"NN73\", \"NN83\"] or [\"NN73\", \"NN83\", \"NN74\", \"NN84\"]")
+    ix = [parse(n) for n in names]
+    xs, ys = sorted({x for x, _ in ix}), sorted({y for _, y in ix})
+    if len(xs) * len(ys) != len(ix) or xs != list(range(xs[0], xs[-1] + 1)) or ys != list(range(ys[0], ys[-1] + 1)):
+        raise ValueError(f"blocks {', '.join(names)} don't form a filled rectangle of neighbours")
     rs = [interior(n) for n in names]
     return [[min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs)]]
 
@@ -179,7 +184,7 @@ rcon.print(helpers.table_to_json(out))
 """
 
 
-def built_blocks(d, min_machines: int = 3) -> dict:
+def built_blocks(d, min_machines: int = 1) -> dict:
     """Blocks with at least min_machines machines in them (not belts, poles, drills): {name: count}."""
     rows = d.lua(STARTER_LUA.replace("SIZE", str(SIZE))) or []
     out = {}
@@ -222,7 +227,7 @@ def problems(s: dict, areas_data: dict, controller: str, items: list) -> list:
         b = block_at(x, y)
         if on_street(x, y):
             key, msg = ("street", b), (f"{name} at ({x:g},{y:g}) is on the street around {b}: streets carry only "
-                                       f"{STREET_WORDS}; machines go inside a block (5+ tiles in from its edge)")
+                                       f"{STREET_WORDS}; machines go inside a block (2+ tiles in from its edge)")
         elif s["kinds"].get(b) == "bus":
             key, msg = ("bus", b), (f"{b} is the bus: only {STREET_WORDS}. What takes from the bus stands in the "
                                     "production block beside it")
@@ -256,7 +261,7 @@ local s=game.surfaces[1] local out={}
 local WATER={'water','deepwater','water-green','deepwater-green','water-shallow','water-mud'}
 for _,b in pairs(helpers.json_to_table([==[BLOCKS]==])) do
   local a={{b.x0,b.y0},{b.x1,b.y1}}
-  local gen=s.is_chunk_generated({math.floor((b.x0+50)/32),math.floor((b.y0+50)/32)})
+  local gen=s.is_chunk_generated({math.floor((b.x0+HALF)/32),math.floor((b.y0+HALF)/32)})
   local r={n=b.n, gen=gen}
   if gen then
     local ore={} for _,e in pairs(s.find_entities_filtered{area=a,type='resource'}) do ore[e.name]=(ore[e.name] or 0)+1 end
@@ -278,7 +283,7 @@ def survey(d, names: list) -> dict:
     for n in names:
         x0, y0, x1, y1 = bounds(n)
         q.append({"n": n, "x0": x0, "y0": y0, "x1": x1, "y1": y1})
-    rows = d.lua(MAP_LUA.replace("BLOCKS", json.dumps(q))) or []
+    rows = d.lua(MAP_LUA.replace("BLOCKS", json.dumps(q)).replace("HALF", str(SIZE // 2))) or []
     return {r["n"]: r for r in rows}
 
 
@@ -288,7 +293,7 @@ ORE_CODE = {"iron-ore": "iron", "copper-ore": "copper", "coal": "coal", "stone":
 
 def block_map(d, s: dict, areas_data: dict, center: str, radius: int = 3) -> dict:
     cx, cy = parse(center)
-    radius = max(1, min(5, int(radius)))
+    radius = max(1, min(6, int(radius)))
     names = [name_of(bx, by) for by in range(cy - radius, cy + radius + 1) for bx in range(cx - radius, cx + radius + 1)]
     sv = survey(d, names)
     rows = []
@@ -300,7 +305,7 @@ def block_map(d, s: dict, areas_data: dict, center: str, radius: int = 3) -> dic
             if not r.get("gen"):
                 row.append(f"{n} unexplored")
                 continue
-            ore = ", ".join(f"{ORE_CODE.get(k, k)} {v}" for k, v in sorted((r.get("ore") or {}).items(), key=lambda kv: -kv[1]) if v >= 50)
+            ore = ", ".join(f"{ORE_CODE.get(k, k)} {v}" for k, v in sorted((r.get("ore") or {}).items(), key=lambda kv: -kv[1]) if v >= 20)
             bits = [describe(s, areas_data, n)]
             if ore:
                 bits.append("ore: " + ore)
@@ -314,11 +319,11 @@ def block_map(d, s: dict, areas_data: dict, center: str, radius: int = 3) -> dic
     _, _, x1, y1 = bounds(names[-1])
     return {"enforce": s.get("enforce", "off"), "center": center, "covers": [x0, y0, x1, y1],
             "rows": rows,
-            "how": ("Rows run north to south, west to east. A block is 100x100 tiles: x from its column*100. Its outer 5 "
-                    "tiles are street (" + STREET_WORDS + " only); the 90x90 inside is for building. Good production "
+            "how": ("Rows run north to south, west to east. A block is 50x50 tiles. Its outer 2 tiles are street, so "
+                    "4-tile roads run between blocks (" + STREET_WORDS + " only); the 46x46 inside is for building. Good production "
                     "blocks: free, no water, no cliffs (cliffs need cliff explosives, water needs landfill: much later); "
-                    "trees and rocks a body can clear (fac_clear_block). An area claims one block or two side by side "
-                    "(fac_area define blocks=[...]). Drills go wherever the ore is."),
+                    "trees and rocks a body can clear (fac_clear_block). An area claims one block, or up to 4 forming a "
+                    "rectangle (fac_area define blocks=[...]). Drills go wherever the ore is."),
             "legend": "starter = the first base, kept running until replaced; bus = belts only; area X = claimed; free = unclaimed"}
 
 

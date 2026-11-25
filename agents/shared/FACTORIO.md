@@ -243,12 +243,13 @@ that go nowhere, machines boxed in, feeds by hand. To replace:
 The starter base (burner drills dropping into chests, hand-fed machines, chests a body restocks) got
 the first science going. Past M1 it is the thing to replace, not to keep patching.
 
-**City blocks.** The map is cut into 100x100 blocks, named like `NN53` (two letters, two digits;
+**City blocks.** The map is cut into 50x50 blocks, named like `NN53` (two letters, two digits;
 `fac_blocks` shows the map, `fac_list_bodies` says which block each body is in). Each production job
-gets its own block, or two side by side for something long like a smelting column.
-- **Streets:** the outer 5 tiles of every block, so 10 tiles run between neighbours. They carry
+gets its own block, or up to 4 forming a rectangle (1x2, 2x2, 1x4) for something big like a smelting column.
+- **Streets:** the outer 2 tiles of every block, so 4-tile roads run between neighbours. They carry
   belts, undergrounds, splitters, poles and pipes between blocks, and nothing else.
-- **Inside:** the 90x90 interior is for building. Both templates fit in one (`smelter-row` is 56x11).
+- **Inside:** the 46x46 interior is for building. `science-assemblers` (10x13) fits in one; `smelter-row`
+  (56x11) needs two side by side, across the road between them.
 - **Kinds:** the **starter district** is the blocks the first base stands in: it keeps running until
   its jobs are replaced, and no new area goes there. **Bus** blocks are a main bus: belts,
   undergrounds, splitters and poles only. What takes from the bus (inserters, assemblers) stands in
@@ -330,8 +331,8 @@ answer, then keep your bodies busy. Don't chat to the other controller in game c
 ## Coordinates
 
 x grows east, y grows south; spawn is near (0, 0). Headings: 0 east, 90 south, 180 west, 270 north.
-City blocks are 100x100: block NN55 is x 0..99, y 0..99; the first digit counts columns east, the second
-rows south (NN53 is x 0..99, y -200..-101; NN63 is x 100..199, same rows). `fac_blocks` does the sums.
+City blocks are 50x50: block NN55 is x 0..49, y 0..49; the first digit counts columns east, the second
+rows south (NN53 is x 0..49, y -100..-51; NN63 is x 50..99, same rows). `fac_blocks` does the sums.
 
 ## Production facts (measured)
 

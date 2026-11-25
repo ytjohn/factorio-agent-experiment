@@ -235,8 +235,8 @@ function connect() {
   ws.onclose = () => { status("Disconnected, retrying…"); S.pending.clear(); S.fetching = false; setTimeout(connect, 3000); };
 }
 // ---------------------------------------------------------------- city blocks (scripts/blocks.py)
-// The blocks and areas as they stand now (not replayed). 100x100 blocks, 5-tile streets, Maidenhead-style names.
-const BLOCK = 100, STREET = 5, LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+// The blocks and areas as they stand now (not replayed). 50x50 blocks, 2-tile streets (4-tile roads), Maidenhead-style names.
+const BLOCK = 50, STREET = 2, LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 function blockName(bx, by) {
   const c = bx + 135, r = by + 135;
   if (c < 0 || r < 0 || c >= 260 || r >= 260) return "";
@@ -271,7 +271,7 @@ function drawBlocks(g, z, over) {   // over=false: tints and streets under the b
       : area ? holderColor(area.owner) + "1c" : null;
     if (!over && tint) { g.fillStyle = tint; g.fillRect(X + STREET * z, Y + STREET * z, (BLOCK - 2 * STREET) * z, (BLOCK - 2 * STREET) * z); }
     if (!over) {
-    // streets: the outer 5 tiles, a darker band (a 10-tile road between neighbours)
+    // streets: the outer 2 tiles, a darker band (a 4-tile road between neighbours)
     g.fillStyle = "rgba(0,0,0,.16)";
     g.fillRect(X, Y, px, STREET * z); g.fillRect(X, Y + (BLOCK - STREET) * z, px, STREET * z);
     g.fillRect(X, Y + STREET * z, STREET * z, (BLOCK - 2 * STREET) * z); g.fillRect(X + (BLOCK - STREET) * z, Y + STREET * z, STREET * z, (BLOCK - 2 * STREET) * z);

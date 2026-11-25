@@ -145,7 +145,7 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
     if new and not products:
         missing.append("products ({item: target per min})")
     if new and not (boxes or blocks):
-        missing.append("blocks ([\"NN73\"] or two side by side; fac_blocks shows them)" if bs["enforce"] != "off"
+        missing.append("blocks ([\"NN73\"], or up to 4 forming a rectangle; fac_blocks shows them)" if bs["enforce"] != "off"
                        else "boxes ([[x1,y1,x2,y2], ...])")
     if missing:
         raise ValueError(("a new area needs " if new else "") + "; ".join(missing)

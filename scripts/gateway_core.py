@@ -1720,8 +1720,8 @@ def _place_bp(g, c, a):
 @_t("area", "instant", "Production areas: is each part of the factory dependable? An area runs UNATTENDED when its "
     "machines make its target rate with no body feeding, emptying or refuelling it; that, measured at checkpoints, is "
     "its success, not a finished build. action list: every area's assessment. show: one area's record. define: a new "
-    "area or change one (name, title, products {item: target/min}, blocks [\"NN73\"] (one city block or two side by "
-    "side, fac_blocks; boxes [[x1,y1,x2,y2]] only inside the starter district), owner, inputs, outputs, stage, "
+    "area or change one (name, title, products {item: target/min}, blocks [\"NN73\"] (one city block, or up to 4 forming "
+    "a rectangle, fac_blocks; boxes [[x1,y1,x2,y2]] only inside the starter district), owner, inputs, outputs, stage, "
     "replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW; the owner's "
     "call, not the reviewer's). A repair's why must name what will make the area run with NO hands that the last "
     "repairs didn't (a chest a body restocks is still a hand); a repair chosen at a review gets one session. Replace = a "
@@ -1734,7 +1734,7 @@ def _place_bp(g, c, a):
      "name": {"type": "string"}, "title": {"type": "string"},
      "products": {"type": "object", "description": "{item: target per minute}, e.g. {\"logistic-science-pack\": 5}"},
      "blocks": {"type": "array", "items": {"type": "string"},
-                "description": "city blocks the area stands in: one, or two side by side, e.g. [\"NN73\"]"},
+                "description": "city blocks the area stands in: one, or up to 4 forming a rectangle, e.g. [\"NN73\"]"},
      "boxes": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
                "description": "starter district only: rectangles [x1,y1,x2,y2] the area's machines and belts stand in"},
      "owner": {"type": "string"}, "inputs": {"type": "array", "items": {"type": "string"}},
@@ -1786,10 +1786,10 @@ def _area(g, c, a):
     raise ToolError("bad_args", "action: list, show, define, decide or switch")
 
 
-@_t("blocks", "read", "The city-block map: the map is cut into 100x100 blocks named like NN53 (fac_list_bodies "
+@_t("blocks", "read", "The city-block map: the map is cut into 50x50 blocks named like NN53 (fac_list_bodies "
     "and positions tell you which block you are in). For each block around a point: who has it (starter district, bus, "
     "an area, or free), its ore, water tiles, cliffs, trees, rocks and how much is built. Choose free blocks with no "
-    "water or cliffs for new areas; streets (the outer 5 tiles of each block) carry belts, poles and pipes only.",
+    "water or cliffs for new areas; streets (the outer 2 tiles of each block, 4-tile roads) carry belts, poles and pipes only.",
     {"block": {"type": "string", "description": "centre block, e.g. NN63 (default: where your first body stands)"},
      "radius": {"type": "integer", "description": "blocks each way, 1-4 (default 2: a 5x5 map)"}})
 def _blocks(g, c, a):
