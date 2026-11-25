@@ -250,7 +250,25 @@ def city_blocks(world: str) -> dict:
         out.append({"name": n, "owner": a.get("owner"), "stage": a.get("stage", "active"), "blocks": a.get("blocks") or [],
                     "boxes": a.get("boxes") or [], "status": last.get("running") if last.get("status") == "commissioning"
                     else last.get("status")})
-    return {"rules": b.get("enforce", "off"), "kinds": b.get("kinds") or {}, "areas": out}
+    # what was laid in each block from a template (plans record the template; the block holding its parts' centre)
+    built: dict = {}
+    try:
+        plans = json.loads((st / "plans.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        plans = {}
+    for pl in plans.values():
+        items = pl.get("items") or []
+        if not pl.get("template") or not items:
+            continue
+        cx = sum(i["pos"]["x"] for i in items) / len(items)
+        cy = sum(i["pos"]["y"] for i in items) / len(items)
+        bx, by = int(cx // 50), int(cy // 50)
+        c, r = bx + 135, by + 135
+        if 0 <= c < 260 and 0 <= r < 260:
+            L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+            name = f"{L[c // 10]}{L[r // 10]}{c % 10}{r % 10}"
+            built.setdefault(name, []).append(pl["template"])
+    return {"rules": b.get("enforce", "off"), "kinds": b.get("kinds") or {}, "areas": out, "templates": built}
 
 
 def main() -> None:

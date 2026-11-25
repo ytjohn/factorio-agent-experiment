@@ -252,7 +252,7 @@ async function fetchBlocks() {
   const m = await req({ type: "blocks" });
   const claimed = {};
   for (const a of m.areas || []) for (const b of a.blocks || []) if (a.stage !== "retired") claimed[b] = a;
-  S.blocks = { rules: m.rules, kinds: m.kinds || {}, areas: m.areas || [], claimed };
+  S.blocks = { rules: m.rules, kinds: m.kinds || {}, areas: m.areas || [], claimed, templates: m.templates || {} };
 }
 setInterval(fetchBlocks, 60000);
 const STATUS_TINT = { unattended: "#57c26a", assisted: "#d6b84a", below_target: "#d68a3a", stalled: "#e05555",
@@ -279,7 +279,8 @@ function drawBlocks(g, z, over) {   // over=false: tints and streets under the b
     }
     if (over && labels) {
       const fs = Math.max(11, Math.min(18, px / 14));
-      let txt = n + (kind ? " · " + kind : area ? " · " + area.name : "");
+      const tpl = (S.blocks.templates[n] || []).map((t) => t.replace(/^nilaus-/, "")).join(", ");
+      let txt = n + (kind ? " · " + kind : area ? " · " + area.name : "") + (tpl ? " · " + tpl : "");
       g.font = `600 ${fs}px system-ui, sans-serif`; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.8)";
       g.fillStyle = kind === "bus" ? "#9cc4ff" : kind === "starter" ? "#e6c07a" : area ? holderColor(area.owner) : "rgba(255,255,255,.55)";
       const tx = X + STREET * z + 6, ty = Y + STREET * z + fs + 4;

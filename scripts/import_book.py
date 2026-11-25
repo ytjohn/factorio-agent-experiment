@@ -54,7 +54,10 @@ bus side); both packs leave on one belt at the north-east corner, heading north.
 (nilaus-labs) directly north of it and the packs flow straight into the labs, no belt needed.
 Full speed 1.5/s of each (90/min, we need ~5): assemblers can be added a few at a time; it works part-built.
 Needs power.""",
-        "ports": {(2.5, 35.5): ("copper-in", "copper-plate"),
+        "ports": {(2.5, 35.5): ("copper-in", "copper-plate on ONE lane only: inside the block the gear assembler adds gears to "
+                                             "the other lane of this same belt (red science takes both). Copper filling both lanes "
+                                             "leaves no room for gears. Side-load it onto one lane; if no gears appear, move it to "
+                                             "the other lane"),
                   (2.5, 41.5): ("circuits-in", "electronic-circuit"),
                   (2.5, 42.5): ("iron-in", "iron-plate"),
                   (46.5, 2.5): ("packs-out", "automation-science-pack and logistic-science-pack, on one belt")},

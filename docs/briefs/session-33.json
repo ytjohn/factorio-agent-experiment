@@ -1,0 +1,18 @@
+[
+ {
+  "to": "all",
+  "text": "OPERATOR: from this session, machines placed outside your own blocks are REFUSED (the starter district can still be repaired; belts, poles and pipes go anywhere). Coal plan: the starter coal patch is running down, and electric drills empty a patch faster. The next coal is NO53 (x 0..49, y 400..449), a big patch 400 tiles south near the copper at ON07 (x 250..299, y 100..149). A long coal belt north into NN65 or onto the bus comes after the science block runs; plan for it, don't start it yet."
+ },
+ {
+  "to": "lead-b",
+  "text": "YOUR GOAL THIS SESSION (operator): make NN83 produce packs into the NN82 labs. 1) Finish the last ghosts (fac_plan_status): 13 in NN83, 12 long inserters in NN82. 2) Fix the copper input at (152.5,-64.5): it is an underground EXIT, so the copper must arrive through an underground ENTRANCE facing east on the road just west of it. Put copper on ONE lane: inside the block the gear assembler puts gears on the other lane of the same belt, and red science takes both. If no gears appear, move the copper to the other lane. 3) Iron in at (152.5,-57.5) and circuits at (152.5,-58.5) the same way, with lead-a's supply. Success: packs reaching the labs, fac_area green-science-2 not stalled."
+ },
+ {
+  "to": "lead-a",
+  "text": "YOUR GOAL THIS SESSION (operator): supply the NN83 science block from the bus (NN73). 1) Copper: repair copper-smelting-west (starter repairs are allowed) and belt its plates to the bus and down to NN83's copper input (152.5,-64.5); lead-b makes the last hop into the port. 2) Iron: south-2 has plates backed up; belt them onto the bus to NN83's iron input (152.5,-57.5). 3) Circuits: belt the starter circuit assemblers' output to NN83's circuit input (152.5,-58.5). Coordinate the last tiles with lead-b. Keep the workshop going for parts between runs (fac_workshop_load / collect); its parts build blocks, never feed science."
+ },
+ {
+  "to": "reviewer",
+  "text": "This session's goals (operator): lead-b finishes NN83/NN82 and fixes its inputs (copper on one lane through an underground entrance; iron; circuits); lead-a brings copper, iron and circuits along the bus to NN83's west edge. Machines outside a lead's own blocks are now refused. Judge on: packs reaching the NN82 labs, belts to each port. The coal plan (NO53 to the north by a long belt) comes later: mention it when the science block runs."
+ }
+]

@@ -20,7 +20,7 @@ x = 2.5
 y = 35.5
 flow = "east"
 dir = "in"
-carries = ["copper-plate"]
+carries = ["copper-plate on ONE lane only: inside the block the gear assembler adds gears to the other lane of this same belt (red science takes both). Copper filling both lanes leaves no room for gears. Side-load it onto one lane; if no gears appear, move it to the other lane"]
 note = "an underground-belt EXIT at the block's edge, facing east: feed it from an underground ENTRANCE facing east, west of it with up to 4 tiles between them (on the road, or the block next door)"
 
 [[ports]]
