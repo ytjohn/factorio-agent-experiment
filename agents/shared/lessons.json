@@ -390,5 +390,13 @@
   "curated_by": "reviewer",
   "t": 1795624505,
   "from": "p2a2548"
+ },
+ {
+  "id": "L53",
+  "text": "A smelter block fed by ONE loader inserter through one splitter fills its row belts slowly (front creeps for minutes); verify feed rate with a drill-fed belt or a second loader before calling the block slow. And a terminus chest is not a terminus for a high-rate line: at 135/min one chest saturates in a minute and backs the whole output belt up \u2014 end outflow belts in a belt to real consumers, not a lone chest.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795640886,
+  "from": "p8f9f3e"
  }
 ]

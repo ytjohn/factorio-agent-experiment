@@ -48,6 +48,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 28 | `b015cdc` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 507 | $1.74 | 3 / 2 |
 | Session 29 | `8a575c4` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 410 | $1.52 | 5 / 3 |
 | Session 30 | `fe0e350` / `f5e0f76` | or-glm-flash | claude-sonnet-5-5 | 431 | $1.45 | 5 / 1 |
+| Session 31 | `9649c02` / `72b8176` | or-glm-flash | claude-sonnet-5-5 | 492 | $1.73 | 6 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -876,6 +877,34 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 **Harness issues:**
 
 - fac_area define accepts a replacement whose boxes overlap the area it replaces: green-science-2 measures the old machines.
+
+## Session 31
+
+2026-11-25 15:54 to 16:40. First session with city blocks (50x50, rules warn; starter NN34 NN43 NN44 NN52-NN55 NN62 NN63 NN65, bus NN71-NN75). Nobody claimed a block: lead-a built the mall row and a 60+21-belt plate trunk from south-2's terminus inside the starter district; lead-b electrified the west copper cluster (burner drills 18 to 11) and revived green by hand. At the end (20-min window) every area regressed or stalled: red 1.6/min, green 0, green-science-2 0.3, south iron 1.1 (old rows out of ore and fuel), south-2 full output, copper-west 0. Session rates: iron 23.5/min, red 0.7, green 0.4. M1 still open by the gateway's measure (lead-b reported it closed).
+
+**Setup:** Commit 9649c02 (city blocks 50x50, viewer overlay), no uncommitted harness changes; 79 lead tools. Cost lead-a $0.52, lead-b $0.79, reviewer $0.42.
+
+**Harness:** commit `9649c02c2e`; 79 lead tools (47630 chars, `72b817693267`); prompts lead-a `c7ea89d`, lead-b `45eba51`, reviewer `43ba7d8`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 200 | $0.52 | 80k | 222 | 7 | refused 7 | 16 |
+| lead-b | otari/or-glm-flash | high | 287 | $0.79 | 117k | 418 | 15 | refused 13 bad_args 2 | 48 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 5 | $0.42 | 56k | 9 | 0 |  | 0 |
+
+**Model judgement:**
+
+- City blocks went unused: each lead called fac_blocks once; lead-a wrote that it would claim NN42 for the mall and then built in the starter district. No new area was defined.
+- All 18 placement warnings were streets inside the starter district (repairs to old machines on what are now streets): noise, which taught the leads to ignore the warning.
+- lead-b hand-fed green again: about 30 inserters and 836 belts into the terminus chest, the construction items carried into science that the new rule flags.
+- lead-b electrified the west copper cluster: 7 electric drills on poles, burner drills 18 to 11, the first electrify progress.
+- The reviewer used the reserved slot (mall, electrify) but named no blocks and never called fac_blocks.
+- Turn sizes held: lead-a 200 turns / 222 calls (median 189 output tokens, largest 14k), lead-b 287 / 418 (median 305, largest 11k).
+
+**Harness issues:**
+
+- The street rule warned inside the starter district; fixed after the session (starter blocks are exempt, streets included).
+- Nothing pushes a lead from the starter district into blocks while the rules only warn and a lead can keep patching the starter.
 
 ## Unlabelled transcripts
 

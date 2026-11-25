@@ -136,6 +136,15 @@ wrong. Don't design production blocks yourself:
   near the power point.
   Trees, rocks and items in the way are cleared first; buildings, ghosts and water are not
   (pick another spot).
+- **Nilaus's city blocks** (`nilaus-smelting-block`, `nilaus-science-red-green`, `nilaus-labs`): whole
+  blocks from a human who has built them hundreds of times. Claim a free block, then
+  `fac_place_template{name, block: "NN83"}`: it lands on the block, and only what your force can make is
+  laid (research-locked parts, lamps and labels are left out and listed). A block is a few hundred
+  parts: crafting them is still far less work than designing and repairing your own, and the design
+  works. Each works part-built (a few furnace columns, a few assemblers), so build the belts and a
+  first slice, then grow it. The ports are underground belts at the block's edge: their other end goes
+  on the road. Put `nilaus-labs` directly north of `nilaus-science-red-green` and its packs flow
+  straight into the labs.
 - **Make your own templates.** When a layout you built works (its machines show `working`, it
   keeps running) and you will want it again, save it: `fac_save_template{name, area, ports,
   description}`. The gateway refuses unless at least half the machines in the area are working.
@@ -274,11 +283,20 @@ The work now:
   electric one in each one's place (same direction, same output), then pick the burner one up, a row
   at a time so output never stops. Electric machines need no coal and keep running between
   sessions. The `electrify` advisory (`fac_progress`) counts the burner ones left.
-- **A mall.** A block of assemblers that only make construction items: iron gear wheels, inserters,
-  transport belts, small electric poles. Each is fed from a plate belt (and the gear assembler for
-  inserters and belts), with an output inserter into its own chest that nothing unloads: a shop.
-  Bodies take building materials from it instead of hand-crafting, so building gets faster. Make it a
-  production area so it is measured; the `mall` advisory says which items still have no assembler.
+- **A workshop, then a mall: the parts for blocks.** Both make construction items (gears, inserters,
+  belts, poles, furnaces, assemblers) for building blocks; they differ in how they are fed.
+  - A **workshop** is a row of assemblers bodies fill by hand (`fac_area define kind: "workshop"`,
+    in a block). `fac_workshop_load{area, recipe, crafts}` sets the recipe and fills every assembler
+    the body's inventory covers in one job; the body is free while they craft;
+    `fac_workshop_collect{area}` sweeps the output. 16 assemblers out-craft 12 bodies. Hands are its
+    job, not a fault: it is never reviewed. Its output is the bill of materials for the next block.
+  - A **mall** is the same made automatic: each assembler fed from a plate belt, an output inserter
+    into its own chest nothing unloads (`kind: "mall"`; judged like production). The `mall` advisory
+    says which items still have no assembler.
+  - **Neither feeds science.** A science area makes its own gears, inserters and belts from plates
+    (Nilaus's science block does). Construction items carried into a science area by hand are flagged
+    (CONSTRUCTION ITEMS CARRIED IN), and so are inserters carrying a mall's or workshop's output out to
+    a line.
 
 ## Rebuilding is fine: declare it first
 

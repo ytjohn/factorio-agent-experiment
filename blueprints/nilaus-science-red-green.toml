@@ -1,0 +1,56 @@
+# From Nilaus's City Blocks book (Factorio Space Age Master Class): 'Red/Green Science 1.5/sec'.
+name = "nilaus-science-red-green"
+title = "Nilaus red/green science block: plates and circuits in from the west, packs out the north-east"
+size = [46, 46]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+description = """
+Nilaus's starter science city block: red and green science in assembling-machine-2s, with its own gear,
+inserter and belt assemblers for green. Copper, electronic circuits and iron come in from the west (the
+bus side); both packs leave on one belt at the north-east corner, heading north. Put the lab block
+(nilaus-labs) directly north of it and the packs flow straight into the labs, no belt needed.
+Full speed 1.5/s of each (90/min, we need ~5): assemblers can be added a few at a time; it works part-built.
+Needs power."""
+string = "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"
+
+[[ports]]
+name = "copper-in"
+x = 2.5
+y = 35.5
+flow = "east"
+dir = "in"
+carries = ["copper-plate"]
+note = "an underground-belt EXIT at the block's edge, facing east: feed it from an underground ENTRANCE facing east, west of it with up to 4 tiles between them (on the road, or the block next door)"
+
+[[ports]]
+name = "circuits-in"
+x = 2.5
+y = 41.5
+flow = "east"
+dir = "in"
+carries = ["electronic-circuit"]
+note = "an underground-belt EXIT at the block's edge, facing east: feed it from an underground ENTRANCE facing east, west of it with up to 4 tiles between them (on the road, or the block next door)"
+
+[[ports]]
+name = "iron-in"
+x = 2.5
+y = 42.5
+flow = "east"
+dir = "in"
+carries = ["iron-plate"]
+note = "an underground-belt EXIT at the block's edge, facing east: feed it from an underground ENTRANCE facing east, west of it with up to 4 tiles between them (on the road, or the block next door)"
+
+[[ports]]
+name = "packs-out"
+x = 46.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["automation-science-pack and logistic-science-pack, on one belt"]
+note = "an underground-belt ENTRANCE at the block's edge, facing north: items surface at an exit facing north, north of it with up to 4 tiles between them (on the road, or the next block's matching input)"
+
+[power]
+x = 6.5
+y = 36.5
+note = "the small-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

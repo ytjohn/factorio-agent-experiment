@@ -68,6 +68,7 @@ def test_placement_rule():
         P = lambda c, items: BK.problems(s, data, c, items)
         assert P("lead-a", [("stone-furnace", 120.5, -75.5)]) == []                   # own block
         assert P("lead-a", [("stone-furnace", 20.5, -75.5)]) == []                    # starter
+        assert P("lead-a", [("stone-furnace", 1, -75.5)]) == []                       # starter, streets included
         assert P("lead-a", [("transport-belt", 60.5, -160.5), ("small-electric-pole", 50.5, -75.5)]) == []
         assert P("lead-a", [("electric-mining-drill", 60.5, -175.5)]) == []           # drills go where the ore is
         assert "bus" in P("lead-a", [("assembling-machine-1", 60.5, -175.5)])[0]

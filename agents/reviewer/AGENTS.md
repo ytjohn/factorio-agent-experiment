@@ -75,7 +75,12 @@ At each checkpoint:
      and none of them got here.
    - **City blocks** (the report's `blocks`): past M1 every new production area claims its own free
      block, or up to 4 in a rectangle (`fac_area define blocks=[...]`), and nothing new goes into the starter district.
-     When you suggest a new area, name a block for it from `fac_blocks` (free, no water or cliffs, near
+     When you suggest a new area, name a block for it from `fac_blocks` (call it), and a template:
+     `nilaus-science-red-green` (with `nilaus-labs` north of it) and `nilaus-smelting-block` are proven
+     whole-block designs that lay only what can be made. A workshop (`kind: "workshop"`, hand-fed
+     assemblers with fac_workshop_load) makes their parts; it is never judged for its hands. A mall or
+     workshop never feeds science: CONSTRUCTION ITEMS CARRIED IN on a science area is a fault to name.
+     Session 31: nobody claimed a block and green was fed 836 belts by hand. Name the block (free, no water or cliffs, near
      the bus or the ore it needs). You designate the bus (`fac_block_designate`): a line of blocks
      next to the starter district and the production blocks, belts only. On a new world, do it at the
      first review after the blocks turn on.

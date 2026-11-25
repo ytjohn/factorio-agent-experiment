@@ -225,14 +225,14 @@ def problems(s: dict, areas_data: dict, controller: str, items: list) -> list:
         if kind != "machine":
             continue
         b = block_at(x, y)
+        if s["kinds"].get(b) == "starter":
+            continue                     # the first base, streets included (session 31: 18 warnings for repairs there)
         if on_street(x, y):
             key, msg = ("street", b), (f"{name} at ({x:g},{y:g}) is on the street around {b}: streets carry only "
                                        f"{STREET_WORDS}; machines go inside a block (2+ tiles in from its edge)")
         elif s["kinds"].get(b) == "bus":
             key, msg = ("bus", b), (f"{b} is the bus: only {STREET_WORDS}. What takes from the bus stands in the "
                                     "production block beside it")
-        elif s["kinds"].get(b) == "starter":
-            continue
         elif b in cl:
             area, owner = cl[b]
             if owner == controller:
