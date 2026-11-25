@@ -49,6 +49,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 29 | `8a575c4` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 410 | $1.52 | 5 / 3 |
 | Session 30 | `fe0e350` / `f5e0f76` | or-glm-flash | claude-sonnet-5-5 | 431 | $1.45 | 5 / 1 |
 | Session 31 | `9649c02` / `72b8176` | or-glm-flash | claude-sonnet-5-5 | 492 | $1.73 | 6 / 2 |
+| Session 32 | `390d9c2` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 521 | $1.78 | 6 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -905,6 +906,33 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - The street rule warned inside the starter district; fixed after the session (starter blocks are exempt, streets included).
 - Nothing pushes a lead from the starter district into blocks while the rules only warn and a lead can keep patching the starter.
+
+## Session 32
+
+2026-11-25 16:58 to 17:44. First session with a brief (docs/briefs/session-32.json): the starter district closed to new building; lead-b to move green-science-2 into NN82-NN83 from Nilaus's templates, lead-a a workshop in NN84 for its parts and plates on the bus. Both did it. lead-b redefined green-science-2 on NN82+NN83, laid nilaus-science-red-green (240 ghosts) and nilaus-labs (91), and built 227/240 and 79/91 with power in both, hand-crafting 27 assembler-2s, 42 fast inserters, 13 labs and 23 medium poles; a copper tap toward the copper-in port is one underground pair short. lead-a defined the workshop (kind workshop) on NN84: 20 fac_workshop_load and 11 collects made 30 fast inserters, 120 belts, 8 long inserters and 105 circuits for the block; it also closed the south-2 trunk end (iron 96/min for one window). At the end every old area regressed: copper 0 (copper-west out of fuel and ore), iron 8-17/min, red and green 0. No block warnings.
+
+**Setup:** Commit 390d9c2 (Nilaus templates, workshop and mall kinds, starter streets exempt, session brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.62, lead-b $0.67, reviewer $0.49.
+
+**Harness:** commit `390d9c2456`; 82 lead tools (50070 chars, `164b6e079f0c`); prompts lead-a `7945b8b`, lead-b `f080fcd`, reviewer `f47e19f`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 228 | $0.62 | 80k | 301 | 24 | refused 21 bad_args 3 | 35 |
+| lead-b | otari/or-glm-flash | high | 286 | $0.67 | 81k | 339 | 35 | refused 34 bad_args 1 | 27 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 7 | $0.49 | 64k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- The brief worked where the rules alone hadn't: both leads dropped their own plans within four minutes and said why ('the operator's session goal supersedes it').
+- A Nilaus block went from ghosts to 95% built in one session. Building a proven design was fast; the time went into crafting parts, not designing or repairing.
+- The workshop jobs were used as meant: load, do other work, collect. The 7 failed loads were bodies short of ingredients, and the error said what to fetch.
+- The old factory decayed while both leads built: copper fell to 0 and the science block has no copper to run on. The new block needs a copper supply before it makes a pack.
+- The reviewer judged on the brief's goals and named blocks and templates, as asked.
+- Turn sizes held: lead-a 228 turns / 301 calls (median 399, largest 10k), lead-b 286 / 339 (median 67, largest 2.7k).
+
+**Harness issues:**
+
+- A workshop's status reads idle at the end of a window after its batches finish; its measure should be parts collected per session, not the last window's rate.
 
 ## Unlabelled transcripts
 
