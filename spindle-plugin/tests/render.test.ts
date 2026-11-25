@@ -151,3 +151,16 @@ describe("production areas", () => {
     expect(out).toContain("Your areas: green-science: stalled");
   });
 });
+
+describe("malformed events", () => {
+  it("renders research with an empty unlock list sent as {}", () => {
+    const out = renderWake(ev({ class: "wake", kind: "research", technology: "stone-wall", unlocks: {} } as never), "lead-a")!;
+    expect(out).toContain("research complete: stone-wall (unlocks nothing new)");
+  });
+  it("doesn't let one bad event break the batch", () => {
+    const bad = ev({ class: "wake", kind: "checkpoint", report: undefined, role: "lead" } as never);
+    const good = ev({ class: "wake", kind: "research", technology: "railway", unlocks: ["rail"] } as never);
+    const out = renderBatch([bad, good], "lead-a", [])!;
+    expect(out.text).toContain("research complete: railway (unlocks rail)");
+  });
+});

@@ -164,7 +164,8 @@ export function renderWake(ev: GatewayEvent, me: string): string {
     case "duty_ended":
       return `${ev.by} ended ${ev.body}'s fuel-keeper duty: ${ev.reason}. Nobody is refuelling now; agree who takes it over.${late}`;
     case "research":
-      return `research complete: ${ev.technology} (unlocks ${(ev.unlocks as string[] | undefined)?.join(", ") || "nothing new"}).${late}`;
+      // Lua sends an empty unlock list as {} (session 26: .join on it crashed both leads at start)
+      return `research complete: ${ev.technology} (unlocks ${(Array.isArray(ev.unlocks) ? ev.unlocks as string[] : []).join(", ") || "nothing new"}).${late}`;
     case "mission": {
       const m = ev.mission as { id: string; title: string; state: string; claimed_by?: string; criteria: { what: string; ok: boolean }[] };
       const ok = m.criteria.filter((c) => c.ok).length;
@@ -206,9 +207,13 @@ export function renderAmbient(ev: GatewayEvent): string {
 /** One message for a batch, or null if there is nothing that should wake the agent. */
 export function renderBatch(events: GatewayEvent[], me: string, heldAmbient: string[]): { text: string; steer: boolean } | null {
   const wake = events.filter((e) => e.class === "wake");
-  for (const e of events) if (e.class === "ambient") heldAmbient.push(renderAmbient(e));
+  // One malformed event must not take the controller down: render it as its kind and carry on.
+  const safe = (f: () => string, e: GatewayEvent) => {
+    try { return f(); } catch { return `${e.kind} (could not render this event)`; }
+  };
+  for (const e of events) if (e.class === "ambient") heldAmbient.push(safe(() => renderAmbient(e), e));
   if (!wake.length) return null;
-  const lines = wake.map((e) => "- " + renderWake(e, me));
+  const lines = wake.map((e) => "- " + safe(() => renderWake(e, me), e));
   let text = `[factorio] ${lines.length === 1 ? lines[0].slice(2) : "\n" + lines.join("\n")}`;
   if (heldAmbient.length) {
     const bg = heldAmbient.splice(0, heldAmbient.length).slice(-12);
