@@ -235,6 +235,7 @@ export interface RightNow {
   others?: Record<string, { next: string; min_ago: number }>;
   my_rebuilds?: string[];
   my_areas?: string[];
+  blocks?: { rules: string; yours?: string[]; bus?: string[] };
 }
 
 /**
@@ -272,6 +273,7 @@ export function renderRightNow(r: RightNow, now: Date, sessionEnd?: number, sess
   for (const [c, v] of Object.entries(r.others ?? {})) if (v.next) p.push(`${c} is on: "${clip(v.next, 110)}".`);
   if (r.my_rebuilds?.length) p.push(`Your rebuilds: ${r.my_rebuilds.join("; ")}.`);
   if (r.my_areas?.length) p.push(`Your areas: ${r.my_areas.join("; ")}.`);
+  if (r.blocks) p.push(`City blocks (${r.blocks.rules}): yours ${r.blocks.yours?.length ? r.blocks.yours.join(", ") : "none yet (claim a free one: fac_blocks, fac_area define blocks)"}` + (r.blocks.bus?.length ? `; bus ${r.blocks.bus.join(", ")}.` : "."));
   const sci = Object.entries(r.science_per_min ?? {}).map(([k, v]) => `${k} ${v}`);
   p.push(sci.length ? `Science/min: ${sci.join(", ")}.` : "Science/min: none.");
   const ppl = (r.players ?? []).map((x) => (x.x !== undefined && x.x !== null ? `${x.name} near (${x.x},${x.y})` : x.name));

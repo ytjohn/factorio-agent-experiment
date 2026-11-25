@@ -229,30 +229,51 @@ replace means defining the new area **in the same session** (step 1 below): unti
 REPLACEMENT NOT DEFINED, and next session the review comes back. A replace chosen while repair was closed
 keeps repair closed until the area runs unattended. Replace is right when the layout is the problem: belts
 that go nowhere, machines boxed in, feeds by hand. To replace:
-1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
-   on clear ground beside the old area, its boxes not overlapping the old one's (define refuses
-   that: a section drawn over the old machines measures them, and a switch would retire what it runs
-   on). `fac_templates` first: `science-assemblers` is a red and
-   green block with input and output points named).
+1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", blocks: ["NN73"], products}`
+   in a free block (`fac_blocks`; once city blocks are on, not in the starter district and never over the old
+   area: define refuses that, since a section drawn over the old machines measures them). `fac_templates`
+   first: `science-assemblers` is a red and green block with input and output points named.
 2. Build and feed it while the old area keeps running. Nothing is torn down yet.
 3. When it shows working unattended at a checkpoint, `fac_area switch{name}`: the new area takes
-   over and the old one is retired. Then pick the old one up: inside a retired area that isn't
+   over (and the old area's name) and the old one is retired. Then pick the old one up: inside a retired area that isn't
    counted as removing working production, and the parts come back.
 
-## After the starter: build the real factory
+## After the starter: build the real factory, in city blocks
 
 The starter base (burner drills dropping into chests, hand-fed machines, chests a body restocks) got
-the first science going. Past M1 it is the thing to replace, not to keep patching. The work now is:
-- **New areas, fully automated from the start.** Build each new production area on clear ground
-  beside the old one, fed by belts from drills and furnaces and emptied by inserters onto belts, with
-  no chest a body has to fill. Define it (`fac_area define`, stage commissioning, `replaces` the
-  starter area it takes over from) and switch when it runs unattended. A new build that needs a body
-  to stock it is a starter, not a replacement.
+the first science going. Past M1 it is the thing to replace, not to keep patching.
+
+**City blocks.** The map is cut into 100x100 blocks, named like `NN53` (two letters, two digits;
+`fac_blocks` shows the map, `fac_list_bodies` says which block each body is in). Each production job
+gets its own block, or two side by side for something long like a smelting column.
+- **Streets:** the outer 5 tiles of every block, so 10 tiles run between neighbours. They carry
+  belts, undergrounds, splitters, poles and pipes between blocks, and nothing else.
+- **Inside:** the 90x90 interior is for building. Both templates fit in one (`smelter-row` is 56x11).
+- **Kinds:** the **starter district** is the blocks the first base stands in: it keeps running until
+  its jobs are replaced, and no new area goes there. **Bus** blocks are a main bus: belts,
+  undergrounds, splitters and poles only. What takes from the bus (inserters, assemblers) stands in
+  the production block beside it. **Free** blocks wait for an area.
+- **Claiming:** `fac_area define{name, products, blocks: ["NN73"]}` claims a free block for your area
+  (no boxes: the block is the area). A block belongs to one area. Pick a block with no water and no
+  cliffs (cliffs need cliff explosives and water needs landfill, both much later), near the bus or
+  the ore it uses. Trees and rocks are cleared by `fac_clear_block`.
+- **The rule:** a machine placed outside your own blocks, on a street or in the bus gets a warning
+  in the job result; soon it is refused. Drills are the exception: they go where the ore is, and the
+  ore comes to the smelting blocks on belts along the streets.
+- **Replacing a starter job:** define the new area in free blocks (`replaces` the starter area),
+  build it fully automated, switch when it runs unattended, then pick the old machines up. A switch
+  gives the new area the old name; the old one becomes `<name>-old-<date>`, and once nothing is
+  left standing there it is archived and its ground is free.
+
+The work now:
+- **New areas, fully automated from the start.** Each in its own block, fed by belts from drills and
+  furnaces and emptied by inserters onto belts, with no chest a body has to fill. A new build that
+  needs a body to stock it is a starter, not a replacement.
 - **Electrify.** Run power poles out to the burner mining drills and burner inserters and put an
   electric one in each one's place (same direction, same output), then pick the burner one up, a row
   at a time so output never stops. Electric machines need no coal and keep running between
   sessions. The `electrify` advisory (`fac_progress`) counts the burner ones left.
-- **A mall.** A few assemblers that only make construction items: iron gear wheels, inserters,
+- **A mall.** A block of assemblers that only make construction items: iron gear wheels, inserters,
   transport belts, small electric poles. Each is fed from a plate belt (and the gear assembler for
   inserters and belts), with an output inserter into its own chest that nothing unloads: a shop.
   Bodies take building materials from it instead of hand-crafting, so building gets faster. Make it a
@@ -309,6 +330,8 @@ answer, then keep your bodies busy. Don't chat to the other controller in game c
 ## Coordinates
 
 x grows east, y grows south; spawn is near (0, 0). Headings: 0 east, 90 south, 180 west, 270 north.
+City blocks are 100x100: block NN55 is x 0..99, y 0..99; the first digit counts columns east, the second
+rows south (NN53 is x 0..99, y -200..-101; NN63 is x 100..199, same rows). `fac_blocks` does the sums.
 
 ## Production facts (measured)
 

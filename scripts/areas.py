@@ -44,12 +44,14 @@ import threading
 import time
 from pathlib import Path
 
+import blocks as BK
+
 WORKING_SHARE = 0.8
 STALLED_SHARE = 0.25
 REVIEW_AFTER = 2
 MIN_WINDOW_S = 120
 HISTORY_KEEP = 80
-STAGES = ("active", "commissioning", "retired")
+STAGES = ("active", "commissioning", "retired")   # and "archived": retired with nothing left standing
 MODES = ("repair", "replace")
 
 MANUAL = {"insert", "deposit", "collect", "extract", "fetch", "refuel", "upkeep", "keep_fueled", "load_labs", "scoop",
@@ -130,20 +132,44 @@ def area_at(data: dict, x: float, y: float, stages=("active", "commissioning")) 
 # ------------------------------------------------------------------ definitions and decisions
 def define(state_dir: Path, by: str, name: str, title: str | None, products: dict | None, boxes: list | None,
            owner: str | None, inputs: list | None, outputs: list | None, stage: str | None,
-           replaces: str | None) -> dict:
+           replaces: str | None, blocks: list | None = None) -> dict:
     data = load(state_dir)
     a = data["areas"].get(name) if name else None
+    if a is not None and a.get("stage") == "archived":
+        raise ValueError(f"{name} is archived (retired and picked up): use a new name")
     new = a is None
+    bs = BK.load(state_dir)
     missing = []
     if not name or not name.replace("-", "").replace("_", "").isalnum():
         missing.append("name (letters, digits and dashes, e.g. green-science-2)")
     if new and not products:
         missing.append("products ({item: target per min})")
-    if new and not boxes:
-        missing.append("boxes ([[x1,y1,x2,y2], ...])")
+    if new and not (boxes or blocks):
+        missing.append("blocks ([\"NN73\"] or two side by side; fac_blocks shows them)" if bs["enforce"] != "off"
+                       else "boxes ([[x1,y1,x2,y2], ...])")
     if missing:
         raise ValueError(("a new area needs " if new else "") + "; ".join(missing)
                          + (". All of them in one call" if len(missing) > 1 else ""))
+    if stage == "retired" and by != "operator":
+        raise ValueError("an area is retired by fac_area switch, once its replacement runs unattended")
+    if blocks is not None:
+        blocks = BK.normalize(blocks)
+        boxes = BK.area_boxes(blocks)
+        cl = BK.claims(data)
+        for b in blocks:
+            if bs["kinds"].get(b) == "bus":
+                raise ValueError(f"{b} is the bus (belts only): pick a free block beside it (fac_blocks)")
+            if bs["kinds"].get(b) == "starter" and bs["enforce"] != "off":
+                raise ValueError(f"{b} is in the starter district: a new area goes in a free block (fac_blocks), "
+                                 "so the starter keeps running until it is replaced")
+            if b in cl and cl[b][0] != name:
+                raise ValueError(f"{b} belongs to area {cl[b][0]} ({cl[b][1]})")
+    elif boxes is not None and bs["enforce"] != "off":
+        outside = sorted({BK.block_at(x, y) for b in boxes for x, y in ((b[0], b[1]), (b[2] - 0.5, b[3] - 0.5))}
+                         - {n for n, k in bs["kinds"].items() if k == "starter"})
+        if outside:
+            raise ValueError(f"boxes reach {', '.join(outside)}, outside the starter district: areas there are "
+                             "defined by blocks (blocks=[...], fac_blocks), not boxes")
     if new:
         a = {"name": name, "title": title or name, "stage": stage or "active", "mode": "repair",
              "owner": owner or by, "products": {}, "boxes": [], "inputs": [], "outputs": [], "history": [],
@@ -157,6 +183,8 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
         if not boxes or any(len(b) != 4 for b in boxes):
             raise ValueError("boxes: [[x1,y1,x2,y2], ...], each a rectangle in tile coordinates")
         a["boxes"] = [[float(v) for v in b] for b in boxes]
+    if blocks is not None:
+        a["blocks"] = blocks
     if title:
         a["title"] = title
     if owner:
@@ -238,14 +266,27 @@ def switch(state_dir: Path, by: str, name: str) -> dict:
     if running != "unattended":
         raise ValueError(f"{name} has not run unattended at a checkpoint yet (last: {running or 'not measured'}); "
                          "switch over once it does, so the old area keeps the labs fed meanwhile")
-    old = data["areas"][new["replaces"]]
-    old["stage"] = "retired"
-    old["retired"] = {"t": round(time.time()), "by": by, "for": name}
-    new["stage"] = "active"
+    old_name = new["replaces"]
+    old = data["areas"].pop(old_name)
+    # the name moves to the new area, so notes and reports keep meaning the working one; the old one is kept
+    # as <name>-old-<date>, retired (session 30, the user: names should stay stable as areas are replaced)
+    stamp = time.strftime("%m%d")
+    retired_name = f"{old_name}-old-{stamp}"
+    i = 2
+    while retired_name in data["areas"]:
+        retired_name, i = f"{old_name}-old-{stamp}-{i}", i + 1
+    old.update(name=retired_name, stage="retired",
+               retired={"t": round(time.time()), "by": by, "for": old_name, "was": old_name})
+    data["areas"].pop(name)
+    new.update(name=old_name, stage="active", was=name, switched={"t": round(time.time()), "by": by, "from": name})
+    new.pop("replaces", None)
+    data["areas"][old_name] = new
+    data["areas"][retired_name] = old
     save(state_dir, data)
-    return {"switched": name, "retired": old["name"],
-            "next": f"pick up {old['name']}'s machines and belts when its output is no longer needed: inside a retired "
-                    "area that isn't counted as removing working production"}
+    return {"switched": f"{name} is now {old_name}", "retired": retired_name,
+            "next": f"pick up {retired_name}'s machines and belts when its output is no longer needed: inside a retired "
+                    "area that isn't counted as removing working production. Once nothing is left there it is archived "
+                    "and its ground is free"}
 
 
 def in_retired(data: dict, x: float, y: float) -> bool:
@@ -364,7 +405,7 @@ def measure(d, state_dir: Path, now: float | None = None, names: list | None = N
     """Each area's output, hands and machines since its snapshot (not stored)."""
     now = now or time.time()
     data = load(state_dir)
-    live = [n for n, a in data["areas"].items() if a.get("stage", "active") != "retired" and (names is None or n in names)]
+    live = [n for n, a in data["areas"].items() if a.get("stage", "active") not in ("retired", "archived") and (names is None or n in names)]
     ms = _measure_machines(d, data, live)
     snap_t = min((data["areas"][n].get("snapshot") or {}).get("t", now) for n in live) if live else now
     jobs = read_jobs(state_dir, min(snap_t, now - 6 * 3600))
@@ -429,8 +470,34 @@ def record(d, state_dir: Path) -> dict:
         a.setdefault("history", []).append(entry)
         a["history"] = a["history"][-HISTORY_KEEP:]
         a["snapshot"] = {"t": r["t"], "crafts": r["crafts"]}
+    try:
+        for n, left in _standing(d, data, [n for n, a in data["areas"].items() if a.get("stage") == "retired"]).items():
+            if left == 0:
+                data["areas"][n]["stage"] = "archived"
+                data["areas"][n]["archived"] = round(time.time())
+    except Exception:
+        pass
     save(state_dir, data)
     return data
+
+
+STANDING_LUA = """
+local s=game.surfaces[1] local out={}
+local T={'assembling-machine','furnace','mining-drill','lab','inserter','container','boiler','generator'}
+for n,boxes in pairs(helpers.json_to_table([==[QUERY]==])) do
+  local c=0 for _,b in pairs(boxes) do c=c+s.count_entities_filtered{area={{b[1],b[2]},{b[3],b[4]}},force='player',type=T} end
+  out[n]=c
+end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def _standing(d, data: dict, names: list) -> dict:
+    """Machines still standing in each named area's boxes."""
+    if not names:
+        return {}
+    q = {n: data["areas"][n]["boxes"] for n in names}
+    return d.lua(STANDING_LUA.replace("QUERY", json.dumps(q))) or {}
 
 
 # ------------------------------------------------------------------ judging and the assessment
@@ -577,7 +644,8 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
     hs = a.get("history") or []
     last = hs[-1] if hs else None
     title = a.get("title") or a["name"]
-    head = f"{a['name']} ({title}; owner {a.get('owner')}, mode {a.get('mode', 'repair')})"
+    head = (f"{a['name']} ({title}; owner {a.get('owner')}, mode {a.get('mode', 'repair')}"
+            + (f", blocks {' '.join(a['blocks'])}" if a.get("blocks") else "") + ")")
     if a.get("stage") == "retired":
         return f"{head}: retired for {(a.get('retired') or {}).get('for')}; pick up what's left."
     if not last and not (current and current.get("rates") is not None):
@@ -644,8 +712,8 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
 def short(a: dict, session: float | None = None) -> str:
     """For the right-now line: status and output in a few words."""
     hs = a.get("history") or []
-    if a.get("stage") == "retired":
-        return f"{a['name']}: retired"
+    if a.get("stage") in ("retired", "archived"):
+        return f"{a['name']}: {a['stage']}"
     if not hs:
         return f"{a['name']}: not measured yet" + _flag(a, session)
     h = hs[-1]
@@ -663,4 +731,4 @@ def short(a: dict, session: float | None = None) -> str:
 def assessments(state_dir: Path, current: dict | None = None) -> list:
     data = load(state_dir)
     s = session_start(state_dir)
-    return [assess(a, (current or {}).get(n), s) for n, a in data["areas"].items()]
+    return [assess(a, (current or {}).get(n), s) for n, a in data["areas"].items() if a.get("stage") != "archived"]

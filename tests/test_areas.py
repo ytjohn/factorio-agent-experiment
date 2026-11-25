@@ -99,8 +99,13 @@ def test_replace_and_switch():
         except ValueError as exc:
             raise AssertionError(f"switch should accept an unattended commissioning area: {exc}")
         data = AR.load(d)
-        assert data["areas"]["old"]["stage"] == "retired" and data["areas"]["new"]["stage"] == "active"
+        # the name moves to the new area; the old one is kept as old-old-<date>, retired
+        assert "new" not in data["areas"] and data["areas"]["old"]["stage"] == "active"
+        assert data["areas"]["old"]["boxes"] == [[20.0, 0.0, 30.0, 10.0]] and data["areas"]["old"]["was"] == "new"
+        gone = [n for n in data["areas"] if n.startswith("old-old-")]
+        assert len(gone) == 1 and data["areas"][gone[0]]["stage"] == "retired"
         assert AR.in_retired(data, 5, 5) and not AR.in_retired(data, 25, 5)
+        assert AR.area_at(data, 25, 5) == "old"
 
 
 def test_repair_closed_after_a_review_repair():

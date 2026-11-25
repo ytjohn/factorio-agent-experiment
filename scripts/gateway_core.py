@@ -28,6 +28,7 @@ import planner as PN
 import critical as CR
 import belt_trace as BT
 import areas as AR
+import blocks as BK
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -468,7 +469,8 @@ class Gateway:
                     self.set_lease(body, None, f"{holder} disconnected for over {LEASE_TTL_S}s")
 
     # ------------------------------------------------------------------ calls
-    ROLE_TOOLS = {"curate_lessons": "reviewer", "session_ending": "operator", "reset_leases": "operator"}
+    ROLE_TOOLS = {"curate_lessons": "reviewer", "session_ending": "operator", "reset_leases": "operator",
+                  "block_designate": "reviewer"}
 
     def tool_list(self, controller: str | None = None) -> list[dict]:
         out = []
@@ -539,6 +541,7 @@ class Gateway:
                 raise ToolError("busy", f"{body} is running {j.tool} ({j.id}); cancel_job it or wait")
             job = Job(id="j" + uuid.uuid4().hex[:8], body=body, tool=t.name,
                       args={k: v for k, v in args.items() if k not in ("body", "note")}, controller=controller)
+            block_warn = self._block_check(controller, t.name, args)   # refuses when enforce is 'refuse'
             work = t.fn(self, controller, args)           # validate args before the thread starts
             self.jobs[job.id] = job
             self.running[body] = job
@@ -584,7 +587,41 @@ class Gateway:
         th = threading.Thread(target=run, name=f"job-{body}-{job.id}", daemon=True)
         job.thread = th
         th.start()
-        return {"job_id": job.id, "body": body, "tool": t.name, "state": "running"}
+        out = {"job_id": job.id, "body": body, "tool": t.name, "state": "running"}
+        if block_warn:
+            out["BLOCKS"] = ("Started, but this breaks the city-block rules (they will refuse it soon): "
+                             + " | ".join(block_warn))
+        return out
+
+    def _block_items(self, tool: str, args: dict) -> list:
+        """[(entity, x, y)] a placing job will put down, for the block rules."""
+        if tool == "place":
+            p = args.get("position") or {}
+            return [(args.get("entity", ""), float(p.get("x", 0)), float(p.get("y", 0)))]
+        if tool == "place_many":
+            return [(args.get("entity", ""), float(p.get("x", 0)), float(p.get("y", 0))) for p in args.get("positions") or []]
+        if tool == "place_template":
+            _, world, _, _ = TP._layout(self.d, TP.load(args["name"]), args["at"])
+            return [(e["name"], e["x"], e["y"]) for e in world]
+        if tool == "build_plan":
+            items = (PL._load().get(args.get("plan_id")) or {}).get("items") or []
+            return [(i.get("name", ""), float((i.get("pos") or {}).get("x", 0)), float((i.get("pos") or {}).get("y", 0)))
+                    for i in items]
+        return []
+
+    def _block_check(self, controller: str, tool: str, args: dict) -> list:
+        if tool not in ("place", "place_many", "place_template", "build_plan"):
+            return []
+        try:
+            s = BK.load(self.dir)
+            if s.get("enforce", "off") == "off":
+                return []
+            found = BK.problems(s, AR.load(self.dir), controller, self._block_items(tool, args))
+        except Exception:
+            return []
+        if found and s.get("enforce") == "refuse":
+            raise ToolError("refused", "city-block rules: " + " | ".join(found) + ". Nothing placed.")
+        return found
 
     def _connections_after(self, job: "Job"):
         """Connection check around what a build job touched: 'ok', or what can't work as built."""
@@ -760,7 +797,16 @@ class Gateway:
                 plans[r.get("from")] = {"next": r.get("next_improvement", "")[:200],
                                         "min_ago": round((now - r.get("t", now)) / 60)}
         crit = self.critical_cache or {}
-        return {"bodies": bodies, "pool": pool, "power": world.get("power"), "players": world.get("players") or [],
+        extra = {}
+        try:
+            bs = BK.load(self.dir)
+            if bs.get("enforce", "off") != "off":
+                mine = sorted(b for b, (_, o) in BK.claims(AR.load(self.dir)).items() if o == controller)
+                extra["blocks"] = {"rules": bs["enforce"], "yours": mine,
+                                   "bus": sorted(b for b, k in bs["kinds"].items() if k == "bus")}
+        except Exception:
+            pass
+        return {**extra, "bodies": bodies, "pool": pool, "power": world.get("power"), "players": world.get("players") or [],
                 "critical_open": [{"id": r["id"], "measured": r.get("measured", "")} for r in crit.get("open") or []],
                 "science_per_min": {k.replace("-science-pack", ""): v for k, v in rates.items() if "science-pack" in k},
                 "my_plan": plans.get(controller),
@@ -768,7 +814,7 @@ class Gateway:
                 "others": {c: v for c, v in plans.items() if c != controller and c not in self.reviewers and c != "operator"},
                 "my_rebuilds": [r["id"] + ": " + r["what"][:80] for r in MEM.rebuilds(self.dir) if r["by"] == controller],
                 "my_areas": [AR.short(a, self.session_start()) for a in AR.load(self.dir)["areas"].values()
-                             if a.get("owner") == controller and a.get("stage", "active") != "retired"]}
+                             if a.get("owner") == controller and a.get("stage", "active") not in ("retired", "archived")]}
 
     # ------------------------------------------------------------------ checkpoints and review
     def factory_report(self, window_s: float = CHECKPOINT_S) -> dict:
@@ -824,6 +870,7 @@ class Gateway:
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
                 "areas": self._areas(),
+                "blocks": self._blocks_summary(),
                 "rebuilds": MEM.rebuilds(self.dir),
                 "removed_working_production": self._removal_summary(window_s),
                 "removed_not_rebuilt": self._unrebuilt(),
@@ -915,6 +962,20 @@ class Gateway:
         except Exception as exc:
             return {"error": str(exc)[:120]}
 
+    def _blocks_summary(self) -> dict:
+        try:
+            bs = BK.load(self.dir)
+            if bs.get("enforce", "off") == "off":
+                return {"rules": "off (until M1)"}
+            cl = BK.claims(AR.load(self.dir))
+            return {"rules": bs["enforce"],
+                    "starter": sorted(b for b, k in bs["kinds"].items() if k == "starter"),
+                    "bus": sorted(b for b, k in bs["kinds"].items() if k == "bus"),
+                    "claimed": {b: f"{a} ({o})" for b, (a, o) in sorted(cl.items())},
+                    "note": "fac_blocks for the map: free blocks with their ore, water, cliffs and trees"}
+        except Exception as exc:
+            return {"error": str(exc)[:120]}
+
     def checkpoint(self) -> dict:
         self._last_checkpoint = time.time()
         try:
@@ -922,6 +983,14 @@ class Gateway:
         except Exception as exc:
             self._append_log("errors.jsonl", {"where": "areas.record", "error": str(exc)[:200]})
         rep = self.factory_report()
+        try:                                        # city blocks: on at the first checkpoint with M1 done
+            if BK.load(self.dir).get("enforce", "off") == "off" and "M1" in (rep.get("missions_done") or []):
+                on = BK.turn_on(self.d, self.dir, "gateway", "warn")
+                rep["blocks_on"] = (f"M1 is done: city blocks are on. The starter district is {', '.join(on['starter'])} "
+                                    "(keeps running until replaced); new areas go in free blocks (fac_blocks, fac_area "
+                                    "define blocks=[...]). The guide's 'City blocks' section says how.")
+        except Exception as exc:
+            self._append_log("errors.jsonl", {"where": "blocks.turn_on", "error": str(exc)[:200]})
         self._append_log("checkpoints.jsonl", rep)
         leads = sorted(self.controllers() - self.reviewers - {"operator"})
         self.emit(leads, "wake", "checkpoint", report=rep, role="lead")
@@ -984,6 +1053,8 @@ def _list_bodies(g, c, a):
         row = {"body": b, "label": m["label"], "holder": g.leases.get(b),
                "position": {k: round(v, 1) for k, v in (m.get("position") or {}).items()},
                "busy": job.view() if job else None}
+        if m.get("position"):
+            row["block"] = BK.tag(m["position"].get("x", 0), m["position"].get("y", 0)).strip(" []")
         if g.leases.get(b) == c:
             row["inventory"] = A.inventory(g.d, b)
         out.append(row)
@@ -1649,23 +1720,26 @@ def _place_bp(g, c, a):
 @_t("area", "instant", "Production areas: is each part of the factory dependable? An area runs UNATTENDED when its "
     "machines make its target rate with no body feeding, emptying or refuelling it; that, measured at checkpoints, is "
     "its success, not a finished build. action list: every area's assessment. show: one area's record. define: a new "
-    "area or change one (name, title, products {item: target/min}, boxes [[x1,y1,x2,y2]], owner, inputs, outputs, "
-    "stage, replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW; the owner's "
+    "area or change one (name, title, products {item: target/min}, blocks [\"NN73\"] (one city block or two side by "
+    "side, fac_blocks; boxes [[x1,y1,x2,y2]] only inside the starter district), owner, inputs, outputs, stage, "
+    "replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW; the owner's "
     "call, not the reviewer's). A repair's why must name what will make the area run with NO hands that the last "
     "repairs didn't (a chest a body restocks is still a hand); a repair chosen at a review gets one session. Replace = a "
     "parallel section: define a new area beside the old (stage commissioning, replaces=<old>) in the same session you "
-    "choose replace (until then the old one reads REPLACEMENT NOT DEFINED), on clear ground (its boxes must not "
-    "overlap the old area's), build and test it while "
-    "the old keeps running, then switch: once the new one runs unattended at a checkpoint, the old is retired and "
-    "may be picked up.",
+    "choose replace (until then the old one reads REPLACEMENT NOT DEFINED), in its own free block(s), build and test "
+    "it while the old keeps running, then switch: once the new one runs unattended at a checkpoint it takes the old "
+    "one's name, and the old one is retired (renamed <name>-old-<date>) and may be picked up; once nothing is left "
+    "standing there it is archived.",
     {"action": {"type": "string", "enum": ["list", "show", "define", "decide", "switch"]},
      "name": {"type": "string"}, "title": {"type": "string"},
      "products": {"type": "object", "description": "{item: target per minute}, e.g. {\"logistic-science-pack\": 5}"},
+     "blocks": {"type": "array", "items": {"type": "string"},
+                "description": "city blocks the area stands in: one, or two side by side, e.g. [\"NN73\"]"},
      "boxes": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
-               "description": "rectangles [x1,y1,x2,y2] the area's machines and belts stand in"},
+               "description": "starter district only: rectangles [x1,y1,x2,y2] the area's machines and belts stand in"},
      "owner": {"type": "string"}, "inputs": {"type": "array", "items": {"type": "string"}},
      "outputs": {"type": "array", "items": {"type": "string"}},
-     "stage": {"type": "string", "enum": ["active", "commissioning", "retired"]},
+     "stage": {"type": "string", "enum": ["active", "commissioning"]},
      "replaces": {"type": "string"},
      "choice": {"type": "string", "enum": ["repair", "replace"]}, "why": {"type": "string"}},
     ["action"])
@@ -1684,8 +1758,11 @@ def _area(g, c, a):
                     "history": [{k: h.get(k) for k in ("t", "status", "rates", "hands", "repairs_this_session")}
                                 for h in (ar.get("history") or [])[-8:]]}
         if act == "define":
+            ar = AR.load(g.dir)["areas"].get(name)
+            if ar and ar.get("owner") not in (c, None) and c not in g.reviewers and c != "operator":
+                raise ValueError(f"{name} is {ar.get('owner')}'s area: they change it (or ask them)")
             r = AR.define(g.dir, c, name, a.get("title"), a.get("products"), a.get("boxes"), a.get("owner"),
-                          a.get("inputs"), a.get("outputs"), a.get("stage"), a.get("replaces"))
+                          a.get("inputs"), a.get("outputs"), a.get("stage"), a.get("replaces"), blocks=a.get("blocks"))
             try:
                 AR.snapshot(g.d, g.dir)
             except Exception:
@@ -1702,11 +1779,84 @@ def _area(g, c, a):
         if act == "switch":
             r = AR.switch(g.dir, c, name)
             for o in sorted(g.controllers() - {c, "operator"}):
-                g.message(c, o, f"Area {name} switched over; {r['retired']} is retired.")
+                g.message(c, o, f"Area switch: {r['switched']}; {r['retired']} is retired.")
             return r
     except ValueError as exc:
         raise ToolError("bad_args", str(exc))
     raise ToolError("bad_args", "action: list, show, define, decide or switch")
+
+
+@_t("blocks", "read", "The city-block map: the map is cut into 100x100 blocks named like NN53 (fac_list_bodies "
+    "and positions tell you which block you are in). For each block around a point: who has it (starter district, bus, "
+    "an area, or free), its ore, water tiles, cliffs, trees, rocks and how much is built. Choose free blocks with no "
+    "water or cliffs for new areas; streets (the outer 5 tiles of each block) carry belts, poles and pipes only.",
+    {"block": {"type": "string", "description": "centre block, e.g. NN63 (default: where your first body stands)"},
+     "radius": {"type": "integer", "description": "blocks each way, 1-4 (default 2: a 5x5 map)"}})
+def _blocks(g, c, a):
+    center = a.get("block")
+    if not center:
+        bodies = g.my_bodies(c)
+        p = A.position(g.d, bodies[0]) if bodies else {"x": 0, "y": 0}
+        center = BK.block_at(p["x"], p["y"])
+    try:
+        center = BK.normalize([center])[0]
+        return BK.block_map(g.d, BK.load(g.dir), AR.load(g.dir), center, int(a.get("radius") or 2))
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
+
+
+@_t("block_designate", "instant", "Reviewer or operator: mark city blocks as the bus (belts, undergrounds, splitters, "
+    "poles and pipes only: a main bus between production blocks) or free them again. Operator also: rules "
+    "off/warn/refuse.",
+    {"blocks": {"type": "array", "items": {"type": "string"}}, "kind": {"type": "string", "enum": ["bus", "free"]},
+     "rules": {"type": "string", "enum": ["off", "warn", "refuse"]}})
+def _block_designate(g, c, a):
+    if c not in g.reviewers and c != "operator":
+        raise ToolError("not_allowed", "the reviewer designates blocks; ask it (fac_message reviewer)")
+    out = {}
+    try:
+        if a.get("blocks"):
+            out = BK.set_kind(g.dir, a["blocks"], a.get("kind") or "bus", c, AR.load(g.dir))
+        if a.get("rules"):
+            if c != "operator":
+                raise ToolError("not_allowed", "only the operator changes the rules")
+            if a["rules"] != "off" and BK.load(g.dir).get("enforce", "off") == "off":
+                out["on"] = BK.turn_on(g.d, g.dir, c, a["rules"])
+            else:
+                st = BK.load(g.dir)
+                st["enforce"] = a["rules"]
+                BK.save(g.dir, st)
+                out["rules"] = a["rules"]
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
+    if a.get("blocks"):
+        for o in sorted(g.controllers() - {c, "operator"}):
+            g.message(c, o, f"Blocks {', '.join(out['blocks'])} are now {out['kind']}.")
+    return out
+
+
+@_job("clear_block", "Mine the trees and rocks in a city block (or the part nearest this body), nearest first, so the "
+      "block is ready to build on. Long: about 3 seconds a tree; up to `max` per job, run it again for the rest.",
+      {"block": {"type": "string"}, "max": {"type": "integer", "description": "default 120"}}, ["block"])
+def _clear_block(g, c, a):
+    try:
+        name = BK.normalize([a["block"]])[0]
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
+    x0, y0, x1, y1 = BK.bounds(name)
+    limit = max(1, min(300, int(a.get("max") or 120)))
+
+    def run():
+        found = g.d.lua(
+            f"local o={{}} for _,e in pairs(game.surfaces[1].find_entities_filtered{{area={{{{{x0},{y0}}},{{{x1},{y1}}}}},"
+            "type={'tree','simple-entity'}}) do o[#o+1]={type=e.type,name=e.name,x=e.position.x,y=e.position.y} end "
+            "rcon.print(helpers.table_to_json(o))") or []
+        here = A.position(g.d, a["body"])
+        found.sort(key=lambda o: A.dist(here, o))
+        r = TP._clear(g.d, a["body"], found[:limit])
+        return {"block": name, "cleared": r["cleared"], "left": max(0, len(found) - r["cleared"]),
+                "failed": r["failed"][:3]}
+    return run
 
 
 @_t("rebuild_start", "instant", "Declare that you are tearing something down to rebuild it (or building a clean "

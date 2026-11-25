@@ -73,6 +73,12 @@ At each checkpoint:
      reserved slot:** while `electrify` or `mall` is open and no critical check is, one of your
      (at most 3) improvements is one of these, whatever ranks above it. Session 29 had three reviews
      and none of them got here.
+   - **City blocks** (the report's `blocks`): past M1 every new production area claims its own free
+     block or two (`fac_area define blocks=[...]`), and nothing new goes into the starter district.
+     When you suggest a new area, name a block for it from `fac_blocks` (free, no water or cliffs, near
+     the bus or the ore it needs). You designate the bus (`fac_block_designate`): a line of blocks
+     next to the starter district and the production blocks, belts only. On a new world, do it at the
+     first review after the blocks turn on.
    - **Manual work that a refactor removes.** The rule of the game: anything a body carries or tops
      up is the next thing to automate. Typical refactors: burner drills dropping into chests →
      electric drills dropping onto a belt to the furnaces; hand-fed furnaces → a belt and inserters;
