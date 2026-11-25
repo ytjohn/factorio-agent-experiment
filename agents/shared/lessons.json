@@ -342,5 +342,13 @@
   "curated_by": "reviewer",
   "t": 1795572512,
   "from": "pf4ade1"
+ },
+ {
+  "id": "L47",
+  "text": "When a 2-ingredient machine stalls with the WRONG ingredient blocking it, check the feeder's filter before anything else: an unfiltered inserter on a mixed chest quietly starves one ingredient while jamming the other (our red asm ate iron-ore from the copper chest until the copper-plate whitelist was set).",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795574725,
+  "from": "p8a7ee6"
  }
 ]
