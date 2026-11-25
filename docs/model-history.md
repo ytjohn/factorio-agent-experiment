@@ -47,6 +47,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 27 | `701ca77` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 263 | $0.87 | 2 / 1 |
 | Session 28 | `b015cdc` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 507 | $1.74 | 3 / 2 |
 | Session 29 | `8a575c4` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 410 | $1.52 | 5 / 3 |
+| Session 30 | `fe0e350` / `f5e0f76` | or-glm-flash | claude-sonnet-5-5 | 431 | $1.45 | 5 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -849,6 +850,32 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 - An area in replace mode with no replacement defined gets no reviews: green spent the whole session like that, hand-fed. Needs a nudge (replace with no replacement after a checkpoint) or the review back.
 - fac_area define reports one missing field at a time (products and boxes, then name): lead-a took 9 calls to define iron-smelting-south-2.
 - The reviewer's ordering (critical, science, connections, ...) leaves no slot for the starter replacement under the 3-improvement cap.
+
+## Session 30
+
+2026-11-25 11:27 to 12:13. First session with REPLACEMENT NOT DEFINED and the reserved reviewer slot. lead-b defined green-science-2 two minutes in and built the corridor auto-refill (asm, unloader, UG under the pole and copper lines, west row, side-load to the terminus chest; traced clean). lead-a built iron-smelting-south-2 (smelter-row template, ore line plus loader, a 198-tile coal lane, plates into one terminus chest that filled; 791 plates in it at the end) and defined a mall area at 12:00 (parts banked, no assemblers yet). At the end (20-min window): red working unattended 6/min, old south iron with assistance 49.9/min, copper-west with assistance 24.7/min, green regressed 3.2/min, green-science-2 commissioning 3.2/min, south-2 commissioning stalled (16 furnaces in its box with no ingredients), mall commissioning with no machines. Electrify unchanged: 18 burner drills, 99 burner inserters.
+
+**Setup:** Commit fe0e350 (replacement not defined, review returns, reserved reviewer slot, define lists missing fields), no uncommitted harness changes; 77 lead tools. Cost lead-a $0.65, lead-b $0.44, reviewer $0.36.
+
+**Harness:** commit `fe0e350847`; 77 lead tools (45715 chars, `f5e0f763b2af`); prompts lead-a `78eafc2`, lead-b `46d93e0`, reviewer `73a0bc0`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 264 | $0.65 | 81k | 310 | 30 | refused 30 | 37 |
+| lead-b | otari/or-glm-flash | high | 162 | $0.44 | 88k | 194 | 3 | refused 3 | 17 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 5 | $0.36 | 48k | 7 | 0 |  | 0 |
+
+**Model judgement:**
+
+- The nudge worked: green-science-2 was defined at 11:29, and the auto-refill link, owed for three sessions, was built and traced end to end by 11:59.
+- But green-science-2's box (18,-70 to 31,-60) covers the old area's own lab-corner box (21,-67 to 26,-61): the same green assembler, terminus chest and outflow. Both areas read 3.2/min. It is the old chain repaired and relabelled, not a parallel section, and a switch would retire the machines it runs on.
+- The reviewer used the reserved slot both times (the mall at 11:35 and 11:55, electrify at 11:35); lead-a defined the mall area and banked parts. It also questioned south-2 because iron is in surplus, which is a fair point about need and the wrong frame for a hand-fed area meant to be replaced.
+- south-2 is fed partly from a chest loader and coal chests, and its plates go into one chest: not yet the drill-fed, belt-out block lead-a described when it chose replace.
+- Turn sizes held: lead-a 264 turns / 310 calls (median 82 output tokens, largest 4.3k), lead-b 162 / 194 (median 283, largest 10k); no cap hits; compactions 1 each. lead-a's 30 refusals were all 'body busy' retries.
+
+**Harness issues:**
+
+- fac_area define accepts a replacement whose boxes overlap the area it replaces: green-science-2 measures the old machines.
 
 ## Unlabelled transcripts
 

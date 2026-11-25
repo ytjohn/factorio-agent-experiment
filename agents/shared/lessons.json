@@ -382,5 +382,13 @@
   "curated_by": "reviewer",
   "t": 1795619063,
   "from": "pcf3b8f"
+ },
+ {
+  "id": "L52",
+  "text": "A belt head that points INTO its feeder loader is a dead end \u2014 ore piles at the loader tile and never reaches the takers, and fac_trace_belt shows \"takers_at_end: 0\" with the front AT the end. When a trace's item_front sits at the last tile with nothing taking from it, the belt's FLOW (not the loader's filter) is the first suspect; verify belt dir with fac_entities before re-filtering or re-feeding.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795624505,
+  "from": "p2a2548"
  }
 ]
