@@ -42,6 +42,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 22 | `855ec38` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 234 | $1.71 | 3 / 3 |
 | Session 23 | `537a021` / `90991cc` | or-glm-flash | claude-sonnet-5-5 | 334 | $1.25 | 3 / 1 |
 | Session 24 | `66dfb7a` / `90991cc` | or-glm-flash | claude-sonnet-5-5 | 343 | $1.46 | 3 / 1 |
+| Session 25 | `0d66840` / `e1e96fd` | or-glm-flash | claude-sonnet-5-5 | 187 | $1.23 | 3 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -719,6 +720,31 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - place_underground had no pre-check: 16 placements failed with a Lua stack trace ('Cannot place entity'), most where a belt of the same line stood on an end tile. Fixed after: an end on a belt of this line facing the pair's way replaces it (as the game's fast replace); a belt facing another way is refused naming what it carries; any other building is named.
 
+## Session 25
+
+2026-11-24 20:28 to 21:14. First with production areas. A first start at 20:10 was aborted after 11 minutes: both leads went into runaway generations at the same moment (lead-a one turn of 108,710 tokens ending in word salad), likely the provider; restarted at 20:28 with GLM's response cap at 16k. M1 done again (red 6/min used); M2 active. Areas at the last checkpoint: red-science and green-science working with assistance (5.8 and 5.2/min, 9 and 7 hand jobs), copper working with assistance (17.7/min), south iron below target (12.8 of 35). Science red 6, green 6.3/min at the end.
+
+**Setup:** Commit 0d66840 (areas e39a239; GLM maxTokens 16384), no uncommitted harness changes; 77 lead tools (fac_area added). lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost (both starts) lead-a $0.45, lead-b $0.39, reviewer $0.65. Own compaction: every summary worked (~11s).
+
+**Harness:** commit `0d668401e4`; 77 lead tools (45398 chars, `e1e96fdc4d53`); prompts lead-a `22f0852`, lead-b `399cb78`, reviewer `6a0fe77`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 104 | $0.37 | 89k | 229 | 3 | refused 3 | 12 |
+| lead-b | otari/or-glm-flash | low | 71 | $0.30 | 110k | 136 | 6 | refused 6 | 5 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 12 | $0.56 | 55k | 16 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Redesign review: the reviewer's first review told lead-b to 'choose repair, since the corridor is built', and lead-b recorded repair within two minutes ('stall is feed/stock level, not structure'), although its own reason says the corridor starts from a chest stocked by hand. The decision belonged to lead-b; the reviewer made it.
+- lead-b used the areas framing at the close: both its areas 'working with assistance', and the remaining job named as removing exactly those hand jobs (the corridor's source chest and feed chests restocked by bodies).
+- lead-a (104 calls): un-jammed the x=65.5 ore/coal line (south iron 0 -> 12-22/min), fed the starved consumers (green machine's chest, red assembler), pointed every report at its area.
+
+**Harness issues:**
+
+- The 16k response cap cut lead turns off 8 times (lead-b 6): early-session planning turns of 16-35k tokens are normal (previous sessions up to 43k). A turn cut off with no tool call ended the run, and nothing woke the lead: lead-b lost 20:34-20:43 and 20:53-20:57; the human woke both leads by chat at 20:40.
+- The reviewer decided a redesign review for the owner.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -729,3 +755,6 @@ Tests and smoke runs outside any session window.
 | 2026-11-23 11:02 | lead-b | otari/or-glm-flash | 8 | $0.03 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-23T16-02-42-939Z_01a20925-347b-7dbe-882b-519ddc299b3a.jsonl` |
 | 2026-11-23 11:02 | lead-a | anthropic/claude-sonnet-5-5 | 8 | $0.14 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-23T16-02-43-071Z_01a20925-34ff-78c9-b19e-983c89e261e2.jsonl` |
 | 2026-11-23 15:43 | lead-a | otari/or-glm-flash | 20 | $0.05 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-23T20-43-48-156Z_01a20a26-8c3c-7766-8044-e2593804f98e.jsonl` |
+| 2026-11-24 20:10 | lead-a | otari/or-glm-flash | 5 | $0.08 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T01-10-49-384Z_01a21041-5f28-731d-8857-461ee67df1e5.jsonl` |
+| 2026-11-24 20:10 | lead-b | otari/or-glm-flash | 4 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-25T01-10-51-386Z_01a21041-66fa-7cc3-af8c-f0cf33210a29.jsonl` |
+| 2026-11-24 20:10 | reviewer | anthropic/claude-sonnet-5-5 | 1 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T01-10-53-435Z_01a21041-6efb-73ec-bbe4-87eaedfae773.jsonl` |

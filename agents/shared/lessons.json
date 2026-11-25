@@ -334,5 +334,13 @@
   "curated_by": "reviewer",
   "t": 1795566133,
   "from": "pd77d57"
+ },
+ {
+  "id": "L46",
+  "text": "Before adding terminal capacity (chest+inserter) to a line, find where it actually backs up: a new taker downstream of an earlier full chest sits idle.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795572512,
+  "from": "pf4ade1"
  }
 ]
