@@ -483,3 +483,17 @@ harness_issues = [
   "Session start crashed both leads on a malformed event; fixed (1019c28): render tolerates {} and one bad event no longer kills a controller.",
   "Lead turns are dominated by reasoning at the provider's default effort (13k+ tokens on a summary prompt; explicit 'high' 1.6k, 'medium' 20, 'low' 0). Open: send a real effort for play turns.",
 ]
+
+[[session]]
+name = "Session 27"
+from = "2026-11-25T07:27"
+to = "2026-11-25T07:47"
+summary = "20 minutes, first with an explicit reasoning effort (high) for the leads. Overnight the factory decayed: red science 0/min since ~05:49 (ingredient shortage), south iron 4.4/min of 35 (18 furnaces with no ore, 13 drills backed up). At the end (18.5-min window): copper-west working unattended 32/min, green working with assistance 5.1/min (5 hand jobs), red regressed 0/min, south iron regressed. No closing checkpoint (20-min session = one checkpoint interval). lead-a built a second red assembler (35.5,-54.5) and a gear assembler (32.5,-49.5), both running on hand-inserted stock, plumbing not done; lead-b restored the green machine and fed the inserter assembler by hand."
+harness = "Commit 701ca77 (GLM reasoning_effort high via otari compat thinkingFormat openai), no uncommitted harness changes; 77 lead tools. Cost lead-a $0.31, lead-b $0.38, reviewer $0.17."
+judgement = [
+  "Effort 'high' fixed the turn sizes: lead-a 104 turns / 135 calls, lead-b 152 turns / 194 calls in 20 minutes (session 26: 49 and 23 in 45). Median turn 133-201 output tokens, largest 13.4k; no cap hits, no cut-off turns; 1 compaction (lead-b).",
+  "Both leads still fed new or repaired machines by hand and named the plumbing as next session's work rather than building it: the work rate rose, the habit of stocking by hand did not change.",
+]
+harness_issues = [
+  "A 20-minute session gets only the opening checkpoint: areas have no in-session measurement. Measured by hand at the end with factory_report.",
+]
