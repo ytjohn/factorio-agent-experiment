@@ -1,0 +1,12 @@
+[Unit]
+Description=Factorio agents web viewer (scripts/viewer.py, LAN HTTP on :27200)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/projects/factorio-agents
+ExecStart=%h/projects/factorio-agents/.venv/bin/python scripts/viewer.py --host 0.0.0.0 --port 27200
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal

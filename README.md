@@ -87,3 +87,18 @@ FACTORIO_HOME=/path/to/factorio-headless ./start-server.sh
 
 Additional arguments are passed to Factorio. Server settings are in
 `server-settings.json`; the launcher regenerates `data/config.ini` on each run.
+
+## Web viewer
+
+The viewer (`scripts/viewer.py`, docs/viewer.md) runs as a user unit on plain
+HTTP, LAN only, port 27200. Like the server unit, it has no `[Install]` section:
+
+```bash
+cp factorio-agent-viewer.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user start factorio-agent-viewer    # stop / restart / status
+journalctl --user -u factorio-agent-viewer -f
+```
+
+It only reads the gateway's replay logs, so restart it whenever you like, including mid-session.
+Restart it after changing `scripts/viewer.py` or `viewer/`.
