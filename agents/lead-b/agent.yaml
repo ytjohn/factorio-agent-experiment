@@ -34,7 +34,7 @@ pi:
   # For Claude instead: provider anthropic, model claude-sonnet-5-5.
   provider: otari
   model: or-glm-flash
-  thinking_level: low
+  thinking_level: high   # sent to GLM as reasoning_effort (otari passes only that); provider default reasons ~8x more
   extensions: false
   skills: false
   tools: []

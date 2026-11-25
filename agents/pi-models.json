@@ -6,9 +6,9 @@
    "baseUrl": "http://10.10.0.43:8000/api/v1",
    "compat": {
     "supportsDeveloperRole": false,
-    "supportsReasoningEffort": false,
+    "supportsReasoningEffort": true,
     "maxTokensField": "max_tokens",
-    "thinkingFormat": "qwen-chat-template"
+    "thinkingFormat": "openai"
    },
    "models": [
     {
@@ -26,6 +26,9 @@
       "output": 0.5,
       "cacheRead": 0.03,
       "cacheWrite": 0
+     },
+     "thinkingLevelMap": {
+      "off": "minimal"
      }
     },
     {
@@ -43,6 +46,9 @@
       "output": 0.5,
       "cacheRead": 0.03,
       "cacheWrite": 0
+     },
+     "thinkingLevelMap": {
+      "off": "minimal"
      }
     }
    ]
