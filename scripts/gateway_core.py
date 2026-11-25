@@ -1654,7 +1654,8 @@ def _place_bp(g, c, a):
     "call, not the reviewer's). A repair's why must name what will make the area run with NO hands that the last "
     "repairs didn't (a chest a body restocks is still a hand); a repair chosen at a review gets one session. Replace = a "
     "parallel section: define a new area beside the old (stage commissioning, replaces=<old>) in the same session you "
-    "choose replace (until then the old one reads REPLACEMENT NOT DEFINED), build and test it while "
+    "choose replace (until then the old one reads REPLACEMENT NOT DEFINED), on clear ground (its boxes must not "
+    "overlap the old area's), build and test it while "
     "the old keeps running, then switch: once the new one runs unattended at a checkpoint, the old is retired and "
     "may be picked up.",
     {"action": {"type": "string", "enum": ["list", "show", "define", "decide", "switch"]},

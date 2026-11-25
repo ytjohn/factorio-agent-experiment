@@ -41,7 +41,10 @@ At each checkpoint:
    **REPLACEMENT NOT DEFINED** (replace chosen, no area replaces it yet) means the replace hasn't started:
    the improvement is defining and building the new area, not more work on the old one. Session 29:
    green was set to replace, then hand-fed all session, and a review asked for the old area's output
-   link. Work on the old area only keeps it running until the new one takes over.
+   link. Work on the old area only keeps it running until the new one takes over. **OVERLAPS** on a
+   replacement means its boxes cover the old area's own machines (session 30: green-science-2 drawn
+   over green's lab corner): it is the old area relabelled and doesn't count; the replacement is
+   still to build on clear ground.
    Phrase improvements as an area reaching a status ("green-science working unattended at 5/min"),
    not as wiring to finish.
 5. Look for the biggest gain, in this order:

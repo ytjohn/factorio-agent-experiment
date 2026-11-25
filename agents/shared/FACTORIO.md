@@ -230,7 +230,9 @@ REPLACEMENT NOT DEFINED, and next session the review comes back. A replace chose
 keeps repair closed until the area runs unattended. Replace is right when the layout is the problem: belts
 that go nowhere, machines boxed in, feeds by hand. To replace:
 1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
-   on clear ground beside the old area (`fac_templates` first: `science-assemblers` is a red and
+   on clear ground beside the old area, its boxes not overlapping the old one's (define refuses
+   that: a section drawn over the old machines measures them, and a switch would retire what it runs
+   on). `fac_templates` first: `science-assemblers` is a red and
    green block with input and output points named).
 2. Build and feed it while the old area keeps running. Nothing is torn down yet.
 3. When it shows working unattended at a checkpoint, `fac_area switch{name}`: the new area takes

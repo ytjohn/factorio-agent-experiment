@@ -29,6 +29,8 @@ unattended at its target rate?", measured, not reported:
                  no replacement defined is flagged (REPLACEMENT NOT DEFINED) from the first checkpoint, and
                  after the session it was chosen in the review comes back: define the replacement, or
                  choose repair if it is open. A replace made while repair was closed keeps it closed.
+                 A replacement must not overlap the area it replaces (define refuses it; one drawn
+                 before that rule is flagged OVERLAPS and doesn't count).
 
 Replacement: define a new area with stage commissioning and replaces=<old>, built beside the old one
 (which keeps running). When the new one runs unattended at a checkpoint, switch over: the old one is
@@ -73,14 +75,33 @@ def load(state_dir: Path) -> dict:
     return data
 
 
+def _overlap(b1: list, b2: list) -> bool:
+    """Two [x1,y1,x2,y2] rectangles share some area (touching edges don't count)."""
+    ax1, ax2 = sorted((b1[0], b1[2])); ay1, ay2 = sorted((b1[1], b1[3]))
+    bx1, bx2 = sorted((b2[0], b2[2])); by1, by2 = sorted((b2[1], b2[3]))
+    return ax1 < bx2 and bx1 < ax2 and ay1 < by2 and by1 < ay2
+
+
+def boxes_overlap(boxes1: list, boxes2: list) -> bool:
+    return any(_overlap(p, q) for p in boxes1 or [] for q in boxes2 or [])
+
+
 def _link_replacements(data: dict) -> None:
-    """replaced_by on each old area: the live (not retired) area that replaces it, if any."""
+    """replaced_by on each old area: the live (not retired) area that replaces it, if any. One whose boxes cover
+    the old area's is not a parallel section (session 30: green-science-2 was drawn over green's own machines):
+    it is marked overlaps_replaced and doesn't count (the old area gets overlapped_by instead)."""
     areas = data.get("areas") or {}
     for a in areas.values():
-        a.pop("replaced_by", None)
+        for k in ("replaced_by", "overlapped_by", "overlaps_replaced"):
+            a.pop(k, None)
     for n, a in areas.items():
         old = areas.get(a.get("replaces") or "")
-        if old is not None and a.get("stage") != "retired":
+        if old is None or a.get("stage") == "retired":
+            continue
+        if boxes_overlap(a.get("boxes"), old.get("boxes")):
+            a["overlaps_replaced"] = True
+            old["overlapped_by"] = n
+        else:
             old["replaced_by"] = n
 
 
@@ -152,6 +173,14 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
         if replaces not in data["areas"] or replaces == name:
             raise ValueError(f"replaces: no area {replaces!r}")
         a["replaces"] = replaces
+    if (replaces or boxes is not None) and a.get("replaces") in data["areas"] \
+            and boxes_overlap(a["boxes"], data["areas"][a["replaces"]].get("boxes")):
+        old = data["areas"][a["replaces"]]
+        raise ValueError(
+            f"{name}'s boxes overlap {old['name']}'s ({old.get('boxes')}): a replacement is a parallel section on "
+            f"clear ground beside the old one, with its own machines, so the old one keeps running until the switch. "
+            "Give it boxes that don't overlap (fac_find_spot for clear ground).")
+    if replaces:
         a["stage"] = stage or ("commissioning" if new else a["stage"])
     data["areas"][name] = a
     save(state_dir, data)
@@ -201,6 +230,9 @@ def switch(state_dir: Path, by: str, name: str) -> dict:
     new = data["areas"].get(name)
     if not new or not new.get("replaces"):
         raise ValueError(f"{name!r} is not a replacement area (define it with replaces=<old area>)")
+    if new.get("overlaps_replaced"):
+        raise ValueError(f"{name}'s boxes overlap {new['replaces']}'s: it measures the old machines, so it can't take "
+                         "over from them. Move its boxes onto its own machines (fac_area define name, boxes)")
     last = (new.get("history") or [{}])[-1]
     running = last.get("running") if last.get("status") == "commissioning" else last.get("status")
     if running != "unattended":
@@ -517,6 +549,11 @@ def review_text(a: dict) -> str:
     return (REPLACE_TEXT if repair_closed(a) else REVIEW_TEXT).format(name=a["name"])
 
 
+OVERLAP_TEXT = ("OVERLAPS {old}: its boxes cover {old}'s own machines, so it measures the old area and is not a "
+                "parallel section; it doesn't count as {old}'s replacement. Build the replacement on clear ground "
+                "beside it and move these boxes there (fac_area define {name}, boxes).")
+
+
 def _flag(a: dict, session: float | None) -> str:
     """The short tail for the right-now line."""
     if review_due(a, session):
@@ -524,7 +561,9 @@ def _flag(a: dict, session: float | None) -> str:
             return " REDESIGN REVIEW DUE (replace not started: define the replacement)"
         return " REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")
     if replacement_missing(a):
-        return " REPLACEMENT NOT DEFINED"
+        return " REPLACEMENT NOT DEFINED" + (f" ({a['overlapped_by']} overlaps it)" if a.get("overlapped_by") else "")
+    if a.get("overlaps_replaced"):
+        return f" OVERLAPS {a.get('replaces')} (not a parallel section)"
     return ""
 
 
@@ -582,12 +621,16 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
     n = sessions_without_unattended(a, session)
     if n:
         parts.append(f"Sessions of repair work without running unattended: {n}.")
-    if a.get("stage") == "commissioning" and st.get("running") == "unattended":
+    if a.get("overlaps_replaced"):
+        parts.append(OVERLAP_TEXT.format(old=a.get("replaces"), name=a["name"]))
+    elif a.get("stage") == "commissioning" and st.get("running") == "unattended":
         parts.append(f"READY TO SWITCH OVER from {a.get('replaces')}: fac_area switch.")
     elif review_due(a, session):
         parts.append(review_text(a))
     elif replacement_missing(a):
         parts.append(MISSING_TEXT.format(name=a["name"]))
+    if a.get("overlapped_by"):
+        parts.append(f"{a['overlapped_by']} is drawn over this area's machines, so it doesn't count as its replacement.")
     if a.get("replaced_by"):
         parts.append(f"Being replaced by {a['replaced_by']}.")
     dec = (a.get("decisions") or [])[-1:]
@@ -612,7 +655,7 @@ def short(a: dict, session: float | None = None) -> str:
     if h.get("status") == "commissioning":
         s += f" ({STATUS_WORDS.get(h.get('running'), h.get('running'))})"
     tail = _flag(a, session)
-    if a.get("stage") == "commissioning" and h.get("running") == "unattended":
+    if a.get("stage") == "commissioning" and h.get("running") == "unattended" and not a.get("overlaps_replaced"):
         tail = " READY TO SWITCH"
     return f"{a['name']}: {s}, {out}/min, mode {a.get('mode', 'repair')}{tail}"
 

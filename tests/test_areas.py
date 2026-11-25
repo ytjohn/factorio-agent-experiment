@@ -217,6 +217,48 @@ def test_define_lists_every_missing_field():
             assert "name" in str(e) and "products" in str(e) and "boxes" in str(e)
 
 
+def test_replacement_must_not_overlap():
+    """Session 30: green-science-2 was drawn over green's own lab-corner machines and measured them."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "session.json").write_text('{"started": 1000}')
+        AR.define(d, "op", "g", "Green", T, [[60, 0, 80, 20], [20, 0, 26, 6]], "lead-b", [], [], "active", None)
+        try:
+            AR.define(d, "lead-b", "g2", "Green 2", T, [[18, -3, 31, 7]], "lead-b", [], [], None, "g")
+            raise AssertionError("an overlapping replacement should be refused")
+        except ValueError as e:
+            assert "overlap" in str(e)
+        assert "g2" not in AR.load(d)["areas"]
+        # touching edges is fine: beside, not over
+        AR.define(d, "lead-b", "g2", "Green 2", T, [[26, 0, 36, 6]], "lead-b", [], [], None, "g")
+        assert AR.load(d)["areas"]["g"]["replaced_by"] == "g2"
+        # one drawn over the old area before the rule (written straight into the state) is flagged, doesn't count
+        data = AR.load(d)
+        data["areas"]["g2"]["boxes"] = [[18, -3, 31, 7]]
+        data["areas"]["g"]["mode"] = "replace"
+        data["areas"]["g"]["decisions"] = [{"t": 10, "by": "lead-b", "choice": "replace", "why": "x" * 20,
+                                            "at_review": True, "session": 1000}]
+        data["areas"]["g"]["history"] = [{"t": 20, "session": 1000, "status": "regressed"}]
+        data["areas"]["g2"]["history"] = [{"t": 20, "session": 1000, "status": "commissioning", "running": "unattended",
+                                           "rates": {"logistic-science-pack": 5}}]
+        AR.save(d, data)
+        data = AR.load(d)
+        g, g2 = data["areas"]["g"], data["areas"]["g2"]
+        assert g2["overlaps_replaced"] and g["overlapped_by"] == "g2" and not g.get("replaced_by")
+        assert AR.replacement_missing(g) and AR.review_due(g, 2000)
+        assert "OVERLAPS g" in AR.assess(g2, session=2000) and "READY TO SWITCH" not in AR.assess(g2, session=2000)
+        assert "OVERLAPS g" in AR.short(g2, 2000)
+        try:
+            AR.switch(d, "lead-b", "g2")
+            raise AssertionError("switch should be refused while overlapping")
+        except ValueError as e:
+            assert "overlap" in str(e)
+        # moving its boxes clear of the old area makes it count
+        AR.define(d, "lead-b", "g2", None, None, [[30, 0, 40, 6]], None, None, None, None, None)
+        g = AR.load(d)["areas"]["g"]
+        assert g["replaced_by"] == "g2" and not AR.replacement_missing(g)
+
+
 def test_job_counts():
     jobs = [{"t": 10, "tool": "deposit", "state": "done", "args": {"position": {"x": 5, "y": 5}}},
             {"t": 10, "tool": "deposit", "state": "failed", "args": {"position": {"x": 5, "y": 5}}},
