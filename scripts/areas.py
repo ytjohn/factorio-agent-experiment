@@ -53,9 +53,16 @@ MIN_WINDOW_S = 120
 HISTORY_KEEP = 80
 STAGES = ("active", "commissioning", "retired")   # and "archived": retired with nothing left standing
 MODES = ("repair", "replace")
+KINDS = ("production", "mall", "workshop")
+# A mall and a workshop make the items blocks are built from; a mall is fed by belts (judged like production), a
+# workshop by bodies (hands expected). Neither feeds science (the user): a science area makes its own.
+CONSTRUCTION = {"iron-gear-wheel", "inserter", "burner-inserter", "fast-inserter", "long-handed-inserter",
+                "transport-belt", "underground-belt", "splitter", "small-electric-pole", "medium-electric-pole",
+                "pipe", "pipe-to-ground", "stone-furnace", "assembling-machine-1", "assembling-machine-2",
+                "electric-mining-drill", "wooden-chest", "iron-chest"}
 
 MANUAL = {"insert", "deposit", "collect", "extract", "fetch", "refuel", "upkeep", "keep_fueled", "load_labs", "scoop",
-          "smelt"}
+          "smelt", "workshop_load", "workshop_collect"}
 REPAIR = {"place", "place_many", "place_belt", "place_underground", "rotate", "pickup", "set_recipe",
           "set_inserter_filter", "set_splitter", "build_plan", "build_drill", "place_pole_line"}
 
@@ -132,7 +139,7 @@ def area_at(data: dict, x: float, y: float, stages=("active", "commissioning")) 
 # ------------------------------------------------------------------ definitions and decisions
 def define(state_dir: Path, by: str, name: str, title: str | None, products: dict | None, boxes: list | None,
            owner: str | None, inputs: list | None, outputs: list | None, stage: str | None,
-           replaces: str | None, blocks: list | None = None) -> dict:
+           replaces: str | None, blocks: list | None = None, kind: str | None = None) -> dict:
     data = load(state_dir)
     a = data["areas"].get(name) if name else None
     if a is not None and a.get("stage") == "archived":
@@ -185,6 +192,12 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
         a["boxes"] = [[float(v) for v in b] for b in boxes]
     if blocks is not None:
         a["blocks"] = blocks
+    if kind is not None:
+        if kind not in KINDS:
+            raise ValueError(f"kind: {', '.join(KINDS)}")
+        if (replaces or a.get("replaces")) and kind == "workshop":
+            raise ValueError("a replacement is fully automated: production or mall, not a workshop")
+        a["kind"] = kind
     if title:
         a["title"] = title
     if owner:
@@ -363,6 +376,29 @@ def job_counts(jobs: list, boxes: list, since: float, kinds: set) -> dict:
     return out
 
 
+def is_science(a: dict) -> bool:
+    return a.get("kind", "production") == "production" and any(p.endswith("-science-pack") for p in a.get("products") or {})
+
+
+def construction_fed(jobs: list, a: dict, since: float, data: dict) -> dict:
+    """Construction items (what a mall or workshop makes) put into a science area by hand: {item: count}."""
+    if not is_science(a):
+        return {}
+    made = set(CONSTRUCTION)
+    for o in (data.get("areas") or {}).values():
+        if o.get("kind") in ("mall", "workshop"):
+            made |= set(o.get("products") or {})
+    out: dict = {}
+    for j in jobs:
+        if j.get("t", 0) < since or j.get("tool") not in ("deposit", "insert") or j.get("state") != "done":
+            continue
+        item = (j.get("args") or {}).get("item")
+        if item in made and any(in_boxes(a["boxes"], p["x"], p["y"]) for p in _job_points(j)):
+            n = int((j.get("args") or {}).get("count") or 1)
+            out[item] = out.get(item, 0) + n
+    return out
+
+
 def read_jobs(state_dir: Path, since: float) -> list:
     p = Path(state_dir) / "jobs.jsonl"
     if not p.exists():
@@ -378,10 +414,15 @@ def read_jobs(state_dir: Path, since: float) -> list:
     return out
 
 
-def classify(rates: dict, targets: dict, hands: int, history: list, stage: str = "active") -> dict:
-    """Status from output against target and hands; regressed if it worked at an earlier checkpoint."""
+def classify(rates: dict, targets: dict, hands: int, history: list, stage: str = "active",
+             kind: str = "production") -> dict:
+    """Status from output against target and hands; regressed if it worked at an earlier checkpoint. A workshop
+    is hand-fed by design: it is only making or idle."""
     if stage == "retired":
         return {"status": "retired", "share": None}
+    if kind == "workshop":
+        return {"status": "workshop", "running": "making" if any(v > 0 for v in rates.values()) else "idle",
+                "share": None}
     shares = [min(rates.get(item, 0.0) / t, 9.9) for item, t in targets.items() if t > 0]
     share = min(shares) if shares else 0.0
     if share >= WORKING_SHARE:
@@ -431,9 +472,11 @@ def measure(d, state_dir: Path, now: float | None = None, names: list | None = N
             rates = None
         hands = job_counts(jobs, a["boxes"], snap.get("t", now), MANUAL)
         repairs = job_counts(jobs, a["boxes"], start or now, REPAIR)
+        fed = construction_fed(jobs, a, snap.get("t", now), data)
         out[n] = {"t": round(now), "window_min": round(dt / 60, 1) if dt else 0, "rates": rates,
                   "hands": hands, "hands_n": sum(hands.values()), "repairs_this_session": sum(repairs.values()),
-                  "machines": statuses, "crafts": {str(m["u"]): m.get("n") or 0 for m in ms.get(n, [])}}
+                  "machines": statuses, "crafts": {str(m["u"]): m.get("n") or 0 for m in ms.get(n, [])},
+                  **({"construction_fed": fed} if fed else {})}
     return out
 
 
@@ -463,13 +506,21 @@ def record(d, state_dir: Path) -> dict:
         a = data["areas"][n]
         if r["rates"] is None:
             continue
-        c = classify(r["rates"], a["products"], r["hands_n"], a.get("history") or [], a.get("stage", "active"))
+        c = classify(r["rates"], a["products"], r["hands_n"], a.get("history") or [], a.get("stage", "active"),
+                     a.get("kind", "production"))
         entry = {"t": r["t"], "session": start, "window_min": r["window_min"], "rates": r["rates"],
                  "hands": r["hands"], "repairs_this_session": r["repairs_this_session"], "machines": r["machines"],
-                 **c}
+                 **({"construction_fed": r["construction_fed"]} if r.get("construction_fed") else {}), **c}
         a.setdefault("history", []).append(entry)
         a["history"] = a["history"][-HISTORY_KEEP:]
         a["snapshot"] = {"t": r["t"], "crafts": r["crafts"]}
+    try:
+        sup = [n for n, a in data["areas"].items() if a.get("kind") in ("mall", "workshop")
+               and a.get("stage", "active") in ("active", "commissioning")]
+        for n, k in _leaks(d, data, sup).items():
+            data["areas"][n]["leaks"] = k
+    except Exception:
+        pass
     try:
         for n, left in _standing(d, data, [n for n, a in data["areas"].items() if a.get("stage") == "retired"]).items():
             if left == 0:
@@ -490,6 +541,33 @@ for n,boxes in pairs(helpers.json_to_table([==[QUERY]==])) do
 end
 rcon.print(helpers.table_to_json(out))
 """
+
+
+LEAKS_LUA = """
+local s=game.surfaces[1] local out={}
+local function inside(boxes,p) for _,b in pairs(boxes) do if p.x>=b[1] and p.x<b[3] and p.y>=b[2] and p.y<b[4] then return true end end return false end
+for n,boxes in pairs(helpers.json_to_table([==[QUERY]==])) do
+  local c=0 local seen={}
+  for _,b in pairs(boxes) do
+    for _,i in pairs(s.find_entities_filtered{area={{b[1]-3,b[2]-3},{b[3]+3,b[4]+3}},type='inserter',force='player'}) do
+      local k=i.position.x..','..i.position.y
+      if not seen[k] then seen[k]=true
+        if inside(boxes,i.pickup_position) and not inside(boxes,i.drop_position) then c=c+1 end
+      end
+    end
+  end
+  out[n]=c
+end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def _leaks(d, data: dict, names: list) -> dict:
+    """Inserters taking from inside a mall's or workshop's boxes and dropping outside them: its output feeding a line."""
+    if not names:
+        return {}
+    q = {n: data["areas"][n]["boxes"] for n in names}
+    return d.lua(LEAKS_LUA.replace("QUERY", json.dumps(q))) or {}
 
 
 def _standing(d, data: dict, names: list) -> dict:
@@ -584,6 +662,8 @@ def review_due(a: dict, current_session: float | None = None) -> bool:
     """Not for an area being replaced (mode replace, a replacement defined): repairs there keep it running
     while the new section is built, however many sessions that takes (the user: a new area takes time to
     build). A replace with nothing defined for a whole session is reviewed again."""
+    if a.get("kind") == "workshop":
+        return False
     if a.get("stage", "active") == "active" and a.get("mode") == "replace":
         return _replace_stale(a, current_session) and (a.get("history") or [{}])[-1].get("status") != "unattended"
     return a.get("stage", "active") == "active" \
@@ -634,7 +714,8 @@ def _flag(a: dict, session: float | None) -> str:
     return ""
 
 
-STATUS_WORDS = {"unattended": "working unattended", "assisted": "working with assistance",
+STATUS_WORDS = {"workshop": "workshop (hand-fed)", "making": "making", "idle": "idle",
+                "unattended": "working unattended", "assisted": "working with assistance",
                 "below_target": "running below target", "stalled": "stalled", "regressed": "REGRESSED",
                 "commissioning": "commissioning", "retired": "retired"}
 
@@ -644,7 +725,9 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
     hs = a.get("history") or []
     last = hs[-1] if hs else None
     title = a.get("title") or a["name"]
-    head = (f"{a['name']} ({title}; owner {a.get('owner')}, mode {a.get('mode', 'repair')}"
+    kind = a.get("kind", "production")
+    head = (f"{a['name']} ({title}; {kind + ', ' if kind != 'production' else ''}owner {a.get('owner')}, "
+            f"mode {a.get('mode', 'repair')}"
             + (f", blocks {' '.join(a['blocks'])}" if a.get("blocks") else "") + ")")
     if a.get("stage") == "retired":
         return f"{head}: retired for {(a.get('retired') or {}).get('for')}; pick up what's left."
@@ -664,11 +747,12 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
     rates = r.get("rates") or {}
     out_txt = ", ".join(f"{item} {rates.get(item, 0):g}/min of {t:g}" for item, t in a["products"].items())
     if current and current.get("rates") is not None:
-        st = classify(current["rates"], a["products"], current.get("hands_n", 0), hs, a.get("stage", "active"))
+        st = classify(current["rates"], a["products"], current.get("hands_n", 0), hs, a.get("stage", "active"),
+                      a.get("kind", "production"))
     else:
         st = {k: last.get(k) for k in ("status", "running")}
     status = STATUS_WORDS.get(st["status"], st["status"])
-    if st["status"] == "commissioning":
+    if st["status"] in ("commissioning", "workshop"):
         status += f" ({STATUS_WORDS.get(st.get('running'), st.get('running'))})"
     hands = r.get("hands") or {}
     hands_txt = (f"{sum(hands.values())} hand jobs (" + ", ".join(f"{k} {v}" for k, v in sorted(hands.items(), key=lambda kv: -kv[1])) + ")"
@@ -676,6 +760,17 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
     ms = r.get("machines") or {}
     m_txt = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(ms.items(), key=lambda kv: -kv[1]))
     parts = [f"{head}: {status}. {out_txt} over {r.get('window_min', '?')} min; {hands_txt}; machines: {m_txt or 'none found'}."]
+    fed = r.get("construction_fed") or {}
+    if fed:
+        parts.append("CONSTRUCTION ITEMS CARRIED IN: " + ", ".join(f"{k} {v}" for k, v in fed.items())
+                     + ". A science area makes its own gears, inserters and belts from plates; the mall and the workshop "
+                     "make items for building blocks, not for feeding science.")
+    if a.get("leaks"):
+        parts.append(f"{a['leaks']} inserters carry its output out of the area: a {kind}'s output goes into chests for "
+                     "bodies building blocks, not onto a production line.")
+    if kind == "workshop":
+        parts.append("Hand-fed by design (fac_workshop_load, fac_workshop_collect): its output is the parts for the next "
+                     "block, so the measure is blocks built from it.")
     if ms and st["status"] not in ("unattended", "assisted") and ms.get("full_output", 0) * 2 >= sum(ms.values()):
         parts.append("Most machines are full: what takes the output is the limit, not this area.")
     unatt = sum(1 for h in hs if h.get("status") == "unattended")
@@ -720,7 +815,7 @@ def short(a: dict, session: float | None = None) -> str:
     rates = h.get("rates") or {}
     out = ", ".join(f"{rates.get(i, 0):g}/{t:g}" for i, t in a["products"].items())
     s = STATUS_WORDS.get(h.get("status"), h.get("status"))
-    if h.get("status") == "commissioning":
+    if h.get("status") in ("commissioning", "workshop"):
         s += f" ({STATUS_WORDS.get(h.get('running'), h.get('running'))})"
     tail = _flag(a, session)
     if a.get("stage") == "commissioning" and h.get("running") == "unattended" and not a.get("overlaps_replaced"):

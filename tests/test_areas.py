@@ -264,6 +264,50 @@ def test_replacement_must_not_overlap():
         assert g["replaced_by"] == "g2" and not AR.replacement_missing(g)
 
 
+def test_workshop_and_mall_kinds():
+    """A workshop is hand-fed by design: never judged unattended, never reviewed. Neither it nor a mall feeds science."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        AR.define(d, "op", "ws", "Workshop", {"inserter": 20}, [[0, 0, 10, 10]], "lead-a", [], [], "active", None,
+                  kind="workshop")
+        AR.define(d, "op", "mall", "Mall", {"transport-belt": 20}, [[20, 0, 30, 10]], "lead-a", [], [], "active", None,
+                  kind="mall")
+        AR.define(d, "op", "green", "Green", T, [[40, 0, 50, 10]], "lead-b", [], [], "active", None)
+        try:
+            AR.define(d, "op", "x", "X", T, [[60, 0, 70, 10]], "lead-b", [], [], "active", None, kind="shop")
+            raise AssertionError("bad kind")
+        except ValueError:
+            pass
+        try:
+            AR.define(d, "op", "g2", "G2", T, [[80, 0, 90, 10]], "lead-b", [], [], None, "green", kind="workshop")
+            raise AssertionError("a replacement can't be a workshop")
+        except ValueError:
+            pass
+        assert AR.classify({"inserter": 30}, {"inserter": 20}, 9, [], "active", "workshop") == \
+            {"status": "workshop", "running": "making", "share": None}
+        assert AR.classify({"inserter": 0}, {"inserter": 20}, 0, [], "active", "workshop")["running"] == "idle"
+        data = AR.load(d)
+        ws = data["areas"]["ws"]
+        ws["history"] = [{"t": 100 + i, "session": i, "status": "workshop", "running": "making",
+                          "repairs_this_session": 4, "hands": {"workshop_load": 3}} for i in range(1, 5)]
+        assert not AR.review_due(ws, 99)
+        assert "Hand-fed by design" in AR.assess(ws, session=99)
+        # carrying construction items into science is flagged; plates are not
+        jobs = [{"t": 50, "tool": "deposit", "state": "done", "args": {"position": {"x": 45, "y": 5}, "item": "inserter", "count": 30}},
+                {"t": 50, "tool": "insert", "state": "done", "args": {"position": {"x": 45, "y": 5}, "item": "iron-plate", "count": 50}},
+                {"t": 50, "tool": "deposit", "state": "done", "args": {"position": {"x": 25, "y": 5}, "item": "inserter", "count": 9}}]
+        assert AR.construction_fed(jobs, data["areas"]["green"], 0, data) == {"inserter": 30}
+        assert AR.construction_fed(jobs, data["areas"]["mall"], 0, data) == {}       # only science areas
+        g = data["areas"]["green"]
+        g["history"] = [{"t": 60, "status": "assisted", "rates": {"logistic-science-pack": 5}, "hands": {"deposit": 1},
+                         "construction_fed": {"inserter": 30}, "machines": {}}]
+        assert "CONSTRUCTION ITEMS CARRIED IN: inserter 30" in AR.assess(g)
+        m = data["areas"]["mall"]
+        m["leaks"] = 2
+        m["history"] = [{"t": 60, "status": "assisted", "rates": {"transport-belt": 20}, "hands": {}, "machines": {}}]
+        assert "2 inserters carry its output out of the area" in AR.assess(m)
+
+
 def test_job_counts():
     jobs = [{"t": 10, "tool": "deposit", "state": "done", "args": {"position": {"x": 5, "y": 5}}},
             {"t": 10, "tool": "deposit", "state": "failed", "args": {"position": {"x": 5, "y": 5}}},

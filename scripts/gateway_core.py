@@ -29,6 +29,7 @@ import critical as CR
 import belt_trace as BT
 import areas as AR
 import blocks as BK
+import workshop as WS
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -1740,6 +1741,9 @@ def _place_bp(g, c, a):
      "owner": {"type": "string"}, "inputs": {"type": "array", "items": {"type": "string"}},
      "outputs": {"type": "array", "items": {"type": "string"}},
      "stage": {"type": "string", "enum": ["active", "commissioning"]},
+     "kind": {"type": "string", "enum": ["production", "mall", "workshop"],
+              "description": "production (default); mall: automated, makes construction items into chests; workshop: "
+                             "hand-fed assemblers batch-making construction items. Neither mall nor workshop feeds science"},
      "replaces": {"type": "string"},
      "choice": {"type": "string", "enum": ["repair", "replace"]}, "why": {"type": "string"}},
     ["action"])
@@ -1762,7 +1766,8 @@ def _area(g, c, a):
             if ar and ar.get("owner") not in (c, None) and c not in g.reviewers and c != "operator":
                 raise ValueError(f"{name} is {ar.get('owner')}'s area: they change it (or ask them)")
             r = AR.define(g.dir, c, name, a.get("title"), a.get("products"), a.get("boxes"), a.get("owner"),
-                          a.get("inputs"), a.get("outputs"), a.get("stage"), a.get("replaces"), blocks=a.get("blocks"))
+                          a.get("inputs"), a.get("outputs"), a.get("stage"), a.get("replaces"), blocks=a.get("blocks"),
+                          kind=a.get("kind"))
             try:
                 AR.snapshot(g.d, g.dir)
             except Exception:
@@ -1857,6 +1862,44 @@ def _clear_block(g, c, a):
         return {"block": name, "cleared": r["cleared"], "left": max(0, len(found) - r["cleared"]),
                 "failed": r["failed"][:3]}
     return run
+
+
+def _workshop_area(g, c, name: str) -> dict:
+    ar = AR.load(g.dir)["areas"].get(name or "")
+    if not ar:
+        raise ToolError("bad_args", f"no area {name!r}: define it first (fac_area define kind=workshop, blocks=[...])")
+    if ar.get("kind") != "workshop":
+        raise ToolError("bad_args", f"{name} is a {ar.get('kind', 'production')} area: these jobs are for a workshop "
+                                    "(hand-fed); a mall or production area is fed by belts")
+    return ar
+
+
+@_job("workshop_load", "Workshop (hand-fed assemblers making construction items): set `recipe` on the workshop's "
+      "assemblers and fill as many as this body's inventory covers with ingredients for `crafts` crafts each, in one "
+      "job. The assemblers then work while the body does other things; fac_workshop_collect gathers the output.",
+      {"area": {"type": "string", "description": "the workshop area"}, "recipe": {"type": "string"},
+       "crafts": {"type": "integer", "description": "crafts per assembler (e.g. 20)"},
+       "machines": {"type": "integer", "description": "at most this many assemblers (default: all that fit)"}},
+      ["area", "recipe", "crafts"])
+def _workshop_load(g, c, a):
+    ar = _workshop_area(g, c, a["area"])
+    return lambda: WS.load(g.d, a["body"], ar["boxes"], a["recipe"], max(1, min(200, int(a["crafts"]))),
+                           int(a["machines"]) if a.get("machines") else None)
+
+
+@_job("workshop_collect", "Workshop: take every finished item out of the workshop's assemblers into this body "
+      "(or only `item`), nearest first.",
+      {"area": {"type": "string"}, "item": {"type": "string"}}, ["area"])
+def _workshop_collect(g, c, a):
+    ar = _workshop_area(g, c, a["area"])
+    return lambda: WS.collect(g.d, a["body"], ar["boxes"], a.get("item"))
+
+
+@_t("workshop_status", "read", "Workshop: its assemblers by recipe, how many are working, what is finished and "
+    "what is still to craft.", {"area": {"type": "string"}}, ["area"])
+def _workshop_status(g, c, a):
+    ar = _workshop_area(g, c, a["area"])
+    return WS.status(g.d, ar["boxes"])
 
 
 @_t("rebuild_start", "instant", "Declare that you are tearing something down to rebuild it (or building a clean "
