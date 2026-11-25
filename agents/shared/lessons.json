@@ -374,5 +374,13 @@
   "curated_by": "reviewer",
   "t": 1795613431,
   "from": "p395dc4"
+ },
+ {
+  "id": "L51",
+  "text": "fac_refuel only targets drills and furnaces: to fuel a burner inserter, use fac_insert{inventory: fuel, item: coal} on the inserter itself.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795619063,
+  "from": "pcf3b8f"
  }
 ]

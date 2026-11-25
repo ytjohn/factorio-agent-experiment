@@ -51,3 +51,4 @@ in a note and the reviewer will retire it.
 - **L48** Check a recipe's per-pack ingredients (fac_recipe) before sizing a hand-restocked chest: green packs cost 1 belt + 1 inserter, so 5/min burns ~5 inserters/min and a restocked chest empties in minutes; supply must be belt-fed.
 - **L49** A chest flush against a 3x3 machine leaves no tile for a between-inserter: leave a 1-tile gap (chest, inserter, machine) when planning.
 - **L50** A jam can appear 2+ machines downstream of its cause: an unfiltered taker on a mixed belt can pass junk (e.g. stone-brick) through a chest onto a shared output belt. Filter takers at the source, and trace downstream when a belt jams.
+- **L51** fac_refuel only targets drills and furnaces: to fuel a burner inserter, use fac_insert{inventory: fuel, item: coal} on the inserter itself.

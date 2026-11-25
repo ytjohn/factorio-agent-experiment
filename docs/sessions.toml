@@ -513,3 +513,22 @@ harness_issues = [
   "Two provider errors on lead-b (a streaming error, an HTTP 502); both recovered on the next turn.",
   "A repair chosen at a review gets one session, but nothing stops the same choice at the next review: green has had repair at two reviews in a row.",
 ]
+
+[[session]]
+name = "Session 29"
+from = "2026-11-25T09:53"
+to = "2026-11-25T10:38"
+summary = "First session with repair closed and the electrify/mall advisories. At the end (6.9-min window): red science working unattended 6/min, copper-west working unattended 46.6/min, green regressed 1.2/min (mode replace, no replacement defined), south iron regressed 15.3/min (mode replace; iron-smelting-south-2 defined, nothing built), red-science-2 commissioning 4.2/min of 10. Between sessions south iron ran unattended (08:50-09:31) and regressed during this one. Critical all passed (research re-queued). Electrify: 18 burner drills, 99 burner inserters (was 98). Mall: unchanged, one inserter assembler, not running."
+harness = "Commit 8a575c4 (repair closed unless the area ran unattended after the review repair; no review while mode is replace; electrify and mall advisories), no uncommitted harness changes; 77 lead tools. Cost lead-a $0.60, lead-b $0.51, reviewer $0.40."
+judgement = [
+  "Repair closed worked as a rule: lead-b chose replace for green at the opening review (09:54, 'build green-science-2 beside the old row as a fully automated section'). Then it never defined green-science-2 and spent the session hand-feeding the old area: 37 crafts, 13 deposits, about 50 electric inserters carried to the terminus chest. With mode replace the old area gets no review, so replace became a way to keep it running by hand unreviewed.",
+  "lead-a chose replace for south iron on its own (10:25, not at a review) and defined iron-smelting-south-2 (a box south of the rows; nothing built yet). It also found real root causes in the old rows: a reversed head loader that drained the belt into its chest, and unfiltered loaders off mixed ore and coal chests that jammed the belts with coal. It filtered them to ore only. red-science-2 runs on two hand-stocked chests.",
+  "No lead touched electrify or the mall. The reviewer had three reviews and put neither in any of them, despite 'keep one in every review': science and iron took all three slots each time.",
+  "The reviewer asked for green-science-2 at 10:04, then at 10:24 asked lead-b to finish the old area's output link: repair work on the replaced area.",
+  "Turn sizes held: lead-a 208 turns / 274 calls (median 152 output tokens, one turn at the 48k cap), lead-b 196 / 237 (median 106, largest 12k); compactions 2 and 1, all worked.",
+]
+harness_issues = [
+  "An area in replace mode with no replacement defined gets no reviews: green spent the whole session like that, hand-fed. Needs a nudge (replace with no replacement after a checkpoint) or the review back.",
+  "fac_area define reports one missing field at a time (products and boxes, then name): lead-a took 9 calls to define iron-smelting-south-2.",
+  "The reviewer's ordering (critical, science, connections, ...) leaves no slot for the starter replacement under the 3-improvement cap.",
+]

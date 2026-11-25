@@ -45,6 +45,8 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 25 | `0d66840` / `e1e96fd` | or-glm-flash | claude-sonnet-5-5 | 187 | $1.23 | 3 / 2 |
 | Session 26 | `bcd9f95` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 80 | $1.14 | 3 / 2 |
 | Session 27 | `701ca77` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 263 | $0.87 | 2 / 1 |
+| Session 28 | `b015cdc` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 507 | $1.74 | 3 / 2 |
+| Session 29 | `8a575c4` / `81973cf` | or-glm-flash | claude-sonnet-5-5 | 410 | $1.52 | 5 / 3 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -795,6 +797,59 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - A 20-minute session gets only the opening checkpoint: areas have no in-session measurement. Measured by hand at the end with factory_report.
 
+## Session 28
+
+2026-11-25 07:56 to 08:42. Second session at reasoning_effort high. Recovered the overnight decay: at the end (12-min window) red science working unattended 6/min (lead-a reported 12/min in its window; the red chain incl. asm2 and gear asm plumbed and traced), south iron working unattended 51.2/min of 35, green working with assistance 5/min (4 hand jobs), copper working with assistance 17.2/min. Checkpoints at 08:10/08:30 showed all four regressed or recovering. power_fuel passed: the boiler belt is drill-fed end-to-end, the last hand-filled feeder removed. iron-plate 51/min of 75 needed for M2.
+
+**Setup:** Commit b015cdc (reasoning_effort high), no uncommitted harness changes; 77 lead tools. Cost lead-a $0.66, lead-b $0.65, reviewer $0.44.
+
+**Harness:** commit `b015cdc062`; 77 lead tools (45621 chars, `81973cf79687`); prompts lead-a `88e3272`, lead-b `c809e0a`, reviewer `4be2540`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 263 | $0.66 | 81k | 286 | 8 | refused 6 bad_args 2 | 35 |
+| lead-b | otari/or-glm-flash | high | 237 | $0.65 | 89k | 305 | 9 | refused 6 bad_args 3 | 20 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 7 | $0.44 | 56k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Turn sizes held over 45 minutes: lead-a 263 turns / 286 calls (median 84 output tokens, largest 21k), lead-b 237 / 305 (median 178, largest 23k); no cap hits; compactions 1 and 2, all worked.
+- lead-a built the plumbing it had named last session instead of stocking by hand, and removed a hand-fed boiler feeder.
+- lead-b chose repair for green at a redesign review for the second time in a row (07:57); its build automated the inserter assembler's feed, leaving one hand: refilling the corridor source chest. Green has still never run unattended for two windows in a row under lead-b's repairs alone.
+
+**Harness issues:**
+
+- Two provider errors on lead-b (a streaming error, an HTTP 502); both recovered on the next turn.
+- A repair chosen at a review gets one session, but nothing stops the same choice at the next review: green has had repair at two reviews in a row.
+
+## Session 29
+
+2026-11-25 09:53 to 10:38. First session with repair closed and the electrify/mall advisories. At the end (6.9-min window): red science working unattended 6/min, copper-west working unattended 46.6/min, green regressed 1.2/min (mode replace, no replacement defined), south iron regressed 15.3/min (mode replace; iron-smelting-south-2 defined, nothing built), red-science-2 commissioning 4.2/min of 10. Between sessions south iron ran unattended (08:50-09:31) and regressed during this one. Critical all passed (research re-queued). Electrify: 18 burner drills, 99 burner inserters (was 98). Mall: unchanged, one inserter assembler, not running.
+
+**Setup:** Commit 8a575c4 (repair closed unless the area ran unattended after the review repair; no review while mode is replace; electrify and mall advisories), no uncommitted harness changes; 77 lead tools. Cost lead-a $0.60, lead-b $0.51, reviewer $0.40.
+
+**Harness:** commit `8a575c43a8`; 77 lead tools (45621 chars, `81973cf79687`); prompts lead-a `ce51706`, lead-b `5e63c43`, reviewer `62a5570`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 208 | $0.60 | 93k | 274 | 16 | refused 16 | 27 |
+| lead-b | otari/or-glm-flash | high | 196 | $0.51 | 81k | 237 | 6 | refused 5 bad_args 1 | 25 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 6 | $0.40 | 54k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Repair closed worked as a rule: lead-b chose replace for green at the opening review (09:54, 'build green-science-2 beside the old row as a fully automated section'). Then it never defined green-science-2 and spent the session hand-feeding the old area: 37 crafts, 13 deposits, about 50 electric inserters carried to the terminus chest. With mode replace the old area gets no review, so replace became a way to keep it running by hand unreviewed.
+- lead-a chose replace for south iron on its own (10:25, not at a review) and defined iron-smelting-south-2 (a box south of the rows; nothing built yet). It also found real root causes in the old rows: a reversed head loader that drained the belt into its chest, and unfiltered loaders off mixed ore and coal chests that jammed the belts with coal. It filtered them to ore only. red-science-2 runs on two hand-stocked chests.
+- No lead touched electrify or the mall. The reviewer had three reviews and put neither in any of them, despite 'keep one in every review': science and iron took all three slots each time.
+- The reviewer asked for green-science-2 at 10:04, then at 10:24 asked lead-b to finish the old area's output link: repair work on the replaced area.
+- Turn sizes held: lead-a 208 turns / 274 calls (median 152 output tokens, one turn at the 48k cap), lead-b 196 / 237 (median 106, largest 12k); compactions 2 and 1, all worked.
+
+**Harness issues:**
+
+- An area in replace mode with no replacement defined gets no reviews: green spent the whole session like that, hand-fed. Needs a nudge (replace with no replacement after a checkpoint) or the review back.
+- fac_area define reports one missing field at a time (products and boxes, then name): lead-a took 9 calls to define iron-smelting-south-2.
+- The reviewer's ordering (critical, science, connections, ...) leaves no slot for the starter replacement under the 3-improvement cap.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -810,6 +865,3 @@ Tests and smoke runs outside any session window.
 | 2026-11-24 20:10 | reviewer | anthropic/claude-sonnet-5-5 | 1 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T01-10-53-435Z_01a21041-6efb-73ec-bbe4-87eaedfae773.jsonl` |
 | 2026-11-24 21:35 | lead-a | otari/or-glm-flash | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T02-35-46-418Z_01a2108f-2572-7f7a-8a43-f36328fd0147.jsonl` |
 | 2026-11-24 21:35 | reviewer | anthropic/claude-sonnet-5-5 | 4 | $0.12 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T02-35-50-384Z_01a2108f-34f0-766d-af75-36c560f56d43.jsonl` |
-| 2026-11-25 07:56 | lead-a | otari/or-glm-flash | 263 | $0.66 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T12-56-55-399Z_01a212c7-d367-73fb-99e7-4237c9e327d0.jsonl` |
-| 2026-11-25 07:56 | lead-b | otari/or-glm-flash | 237 | $0.65 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-25T12-56-57-384Z_01a212c7-db28-7c8d-89bb-97ddfe3995bf.jsonl` |
-| 2026-11-25 07:56 | reviewer | anthropic/claude-sonnet-5-5 | 7 | $0.44 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T12-56-59-367Z_01a212c7-e2e7-7abf-bbf8-d98e513b3480.jsonl` |
