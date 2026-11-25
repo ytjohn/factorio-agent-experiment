@@ -601,7 +601,7 @@ class Gateway:
         if tool == "place_many":
             return [(args.get("entity", ""), float(p.get("x", 0)), float(p.get("y", 0))) for p in args.get("positions") or []]
         if tool == "place_template":
-            _, world, _, _ = TP._layout(self.d, TP.load(args["name"]), args["at"])
+            world = TP.plan_world(self.d, args["name"], args.get("at"), args.get("block"))["world"]
             return [(e["name"], e["x"], e["y"]) for e in world]
         if tool == "build_plan":
             items = (PL._load().get(args.get("plan_id")) or {}).get("items") or []
@@ -2003,14 +2003,19 @@ def _templates(g, c, a):
     return TP.templates()
 
 
-@_job("place_template", "Lay out a template (fac_templates) as ghosts with its top-left corner at `at`, after "
-      "checking the whole area is free (nothing is placed if not). Returns a plan id for fac_build_plan, and the "
-      "ports and power point in world coordinates.",
+@_job("place_template", "Lay out a template (fac_templates) as ghosts: a city-block template (Nilaus's blocks) at "
+      "`block`, any other with its top-left corner at `at`, after checking the whole area is free (nothing is placed "
+      "if not). Only what your force can make is laid; research-locked parts, lamps and labels are left out (listed "
+      "in left_out). Returns a plan id for fac_build_plan, and the ports and power point in world coordinates.",
       {"name": {"type": "string"}, "at": POS,
+       "block": {"type": "string", "description": "city block for a block template, e.g. NN83 (claim it first)"},
        "clear": {"type": "boolean", "description": "Clear trees, rocks and items in the way first (default true)"}},
-      ["name", "at"])
+      ["name"])
 def _place_template(g, c, a):
-    return lambda: TP.place_template(g.d, a["body"], a["name"], a["at"], a.get("clear", True) is not False)
+    if not a.get("at") and not a.get("block"):
+        raise ToolError("bad_args", "pass block (a city-block template) or at (any other template's top-left corner)")
+    return lambda: TP.place_template(g.d, a["body"], a["name"], a.get("at"), a.get("clear", True) is not False,
+                                     block=a.get("block"))
 
 
 @_job("save_template", "Save a build that WORKS as a template, so the next one is a copy instead of a new design. "

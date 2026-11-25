@@ -23,6 +23,7 @@ from pathlib import Path
 
 import actions as A
 import behaviors as B
+import blocks as BK
 import building as BL
 import plans as PL
 from driver import ROOT, Driver
@@ -33,6 +34,56 @@ DIRS = {0: "north", 4: "east", 8: "south", 12: "west"}
 
 def decode(bp_string: str) -> dict:
     return json.loads(zlib.decompress(base64.b64decode(bp_string[1:])))["blueprint"]
+
+
+def decode_any(bp_string: str) -> dict:
+    """A blueprint or a blueprint book, as the game exports it ({"blueprint": ...} or {"blueprint_book": ...})."""
+    return json.loads(zlib.decompress(base64.b64decode(bp_string.strip()[1:])))
+
+
+def encode(bp: dict) -> str:
+    return "0" + base64.b64encode(zlib.compress(json.dumps({"blueprint": bp}, separators=(",", ":")).encode(), 9)).decode()
+
+
+# Never laid as ghosts: decoration, and the constant combinators Nilaus's blocks use as lane labels on the road.
+SKIP_ALWAYS = {"small-lamp", "constant-combinator"}
+
+MAKEABLE_LUA = """
+local o={} local r=game.forces.player.recipes
+for _,n in pairs(helpers.json_to_table([==[NAMES]==])) do
+  local p=prototypes.entity[n] local ok=false
+  if p and p.items_to_place_this then
+    for _,it in pairs(p.items_to_place_this) do
+      local nm=type(it)=='string' and it or it.name
+      if r[nm] and r[nm].enabled then ok=true end
+    end
+  end
+  o[n]=ok
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
+
+def buildable(d: Driver, bp: dict) -> tuple:
+    """The blueprint with only what this force can make (an enabled recipe for the item that places it), without
+    lamps and label combinators, ground tiles (concrete/stone path is optional) or grid snapping; and what was left
+    out, by name. The user: they place what they can actually make items for."""
+    names = sorted({e["name"] for e in bp.get("entities", [])})
+    ok = d.lua(MAKEABLE_LUA.replace("NAMES", json.dumps(names))) or {}
+    keep, skipped = [], {}
+    for e in bp.get("entities", []):
+        if e["name"] in SKIP_ALWAYS or not ok.get(e["name"]):
+            why = "decoration/label" if e["name"] in SKIP_ALWAYS else "not researched yet"
+            skipped[f"{e['name']} ({why})"] = skipped.get(f"{e['name']} ({why})", 0) + 1
+            continue
+        keep.append(e)
+    nums = {e["entity_number"] for e in keep if "entity_number" in e}
+    out = {k: v for k, v in bp.items() if k not in ("tiles", "snap-to-grid", "absolute-snapping",
+                                                    "position-relative-to-grid", "entities", "wires")}
+    out["entities"] = keep
+    if bp.get("wires"):
+        out["wires"] = [w for w in bp["wires"] if w[0] in nums and w[2] in nums]
+    return out, skipped
 
 
 def _sizes(d: Driver, names: list) -> dict:
@@ -73,19 +124,62 @@ def templates() -> dict:
         t = tomllib.loads(f.read_text())
         bp = decode(t["string"])
         out.append({"name": t["name"], "title": t.get("title", ""), "size": t["size"],
+                    **({"fills": "one city block (place with block=...)"} if t.get("block") else {}),
                     "by": t.get("author", "human"), "verified": t.get("verified"),
                     "description": t.get("description", "").strip(), "ports": t.get("ports", []),
                     "power": t.get("power"), "bill_of_materials": _bom(bp["entities"])})
     return {"templates": out,
-            "how": "fac_place_template{name, at: top-left corner} lays it out as ghosts (it checks the space first, "
-                   "and clears trees and rocks) "
+            "how": "fac_place_template{name, at: top-left corner} (or {name, block: \"NN83\"} for a template that fills "
+                   "a city block) lays it out as ghosts (it checks the space first, and clears trees and rocks); only what "
+                   "your force can make is laid (research-locked parts, lamps and labels are left out) "
                    "and returns a plan id; fac_build_plan fills the ghosts from a body's inventory. Ports and power "
                    "come back in world coordinates: connect belts to the ports, a pole near the power point."}
 
 
 def _layout(d: Driver, t: dict, at: dict):
+    return _layout_bp(d, decode(t["string"]), at)
+
+
+def _bbox(d: Driver, ents: list) -> tuple:
+    size = _sizes(d, [e["name"] for e in ents])
+    boxes = []
+    for e in ents:
+        w, h = size.get(e["name"], [1, 1])
+        if e.get("direction", 0) in (4, 12) and w != h:
+            w, h = h, w
+        boxes.append((e["position"]["x"] - w / 2, e["position"]["y"] - h / 2,
+                      e["position"]["x"] + w / 2, e["position"]["y"] + h / 2))
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def plan_world(d: Driver, name: str, at: dict | None = None, block: str | None = None) -> dict:
+    """What placing template `name` would lay down: the buildable blueprint, where its top-left goes, and every
+    entity's world spot. A block template (block = true in its file, coordinates from the block's corner) goes at
+    the named city block; any other at `at`, its top-left corner."""
+    t = load(name)
+    bp, skipped = buildable(d, decode(t["string"]))
+    if not bp["entities"]:
+        raise A.ActionError(f"nothing in {name} can be made yet (all of it needs research): {skipped}")
+    corner = None
+    if t.get("block"):
+        if not block:
+            raise A.ActionError(f"{name} fills a city block: pass block (e.g. \"NN83\", a free block you claimed; "
+                                "fac_blocks), not at")
+        try:
+            corner = BK.bounds(BK.normalize([block])[0])[:2]
+        except ValueError as exc:
+            raise A.ActionError(str(exc))
+        x0, y0, _, _ = _bbox(d, bp["entities"])
+        at = {"x": corner[0] + x0, "y": corner[1] + y0}
+    elif at is None:
+        raise A.ActionError(f"pass at: where {name}'s top-left corner goes")
+    pos, world, (left, top), (w, h) = _layout_bp(d, bp, at)
+    return {"t": t, "bp": bp, "skipped": skipped, "corner": corner, "pos": pos, "world": world,
+            "left": left, "top": top, "w": w, "h": h}
+
+
+def _layout_bp(d: Driver, bp: dict, at: dict):
     """World position for build_blueprint so the top-left lands on `at`, and every entity's world spot."""
-    bp = decode(t["string"])
     ents = bp["entities"]
     size = _sizes(d, [e["name"] for e in ents])
     boxes = []
@@ -170,9 +264,10 @@ def _clear(d: Driver, agent: str, obstacles: list) -> dict:
     return {"cleared": cleared, "failed": failed}
 
 
-def place_template(d: Driver, agent: str, name: str, at: dict, clear: bool = True) -> dict:
-    t = load(name)
-    pos, world, (left, top), (w, h) = _layout(d, t, at)
+def place_template(d: Driver, agent: str, name: str, at: dict | None = None, clear: bool = True,
+                   block: str | None = None) -> dict:
+    pw = plan_world(d, name, at, block)
+    t, pos, world, left, top, w, h = pw["t"], pw["pos"], pw["world"], pw["left"], pw["top"], pw["w"], pw["h"]
     chk = d.lua(CHECK_LUA.format(items=json.dumps(world))) or {}
     blocked = chk.get("blocked") or []
     if blocked:
@@ -194,15 +289,18 @@ def place_template(d: Driver, agent: str, name: str, at: dict, clear: bool = Tru
             raise A.ActionError(f"area still blocked after clearing {cleared['cleared']} obstacles "
                                 f"({len(chk.get('clear') or [])} left; failures: {cleared['failed'][:3]}). Nothing placed.")
     B._near(d, agent, {"x": left + w / 2, "y": top + h / 2})
-    r = A._ok(d.call(agent, "build_blueprint", t["string"], pos, 0, False), "build_blueprint")
+    r = A._ok(d.call(agent, "build_blueprint", encode(pw["bp"]), pos, 0, False), "build_blueprint")
     items = [{"name": g["name"], "pos": g["position"], "direction": g.get("direction"), "role": g["name"], "fuel": 0}
              for g in r.get("entities") or []]
     plan = _record(d, f"template-{name}", items, {"template": name, "top_left": {"x": left, "y": top}})
+    ox, oy = pw["corner"] if pw["corner"] else (left, top)     # block templates: ports from the block's corner
     return {**plan, "template": name, "top_left": {"x": left, "y": top}, "size": [w, h],
+            **({"block": BK.block_at(ox + 25, oy + 25)} if pw["corner"] else {}),
             **({"cleared_first": cleared} if cleared else {}),
             "ghosts_placed": r.get("ghosts"), "not_placed": r.get("not_placed"),
-            "ports": [{**p, "x": left + p["x"], "y": top + p["y"]} for p in t.get("ports", [])],
-            "power": {**t["power"], "x": left + t["power"]["x"], "y": top + t["power"]["y"]} if t.get("power") else None,
+            **({"left_out": pw["skipped"]} if pw["skipped"] else {}),
+            "ports": [{**p, "x": ox + p["x"], "y": oy + p["y"]} for p in t.get("ports", [])],
+            "power": {**t["power"], "x": ox + t["power"]["x"], "y": oy + t["power"]["y"]} if t.get("power") else None,
             "next": f"fac_build_plan with {plan['plan_id']} on a body carrying the bill of materials; "
                     "then belts to the ports and a pole to the power point"}
 
