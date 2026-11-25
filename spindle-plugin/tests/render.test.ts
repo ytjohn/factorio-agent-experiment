@@ -129,3 +129,25 @@ describe("renderRightNow commitment", () => {
   });
 });
 
+
+describe("production areas", () => {
+  it("puts each area's assessment ahead of the report, not inside the JSON", () => {
+    const out = renderWake(ev({ class: "wake", kind: "checkpoint", role: "lead", report: {
+      areas: ["green-science (Green science; owner lead-b, mode repair): stalled. REDESIGN REVIEW DUE: decide"],
+      rates_per_min: { "iron-plate": 4 } } }), "lead-b")!;
+    expect(out).toContain("PRODUCTION AREAS (success = runs UNATTENDED");
+    expect(out).toContain("REDESIGN REVIEW DUE");
+    expect(out.indexOf("PRODUCTION AREAS")).toBeLessThan(out.indexOf("rates_per_min"));
+    expect(out.match(/REDESIGN REVIEW DUE/g)?.length).toBe(2);   // the area line + the instruction, not the JSON copy
+    expect(out).toContain("fac_area decide");
+  });
+  it("tells the reviewer to judge areas by status", () => {
+    const out = renderWake(ev({ class: "wake", kind: "checkpoint", role: "reviewer", report: { areas: ["red-science: assisted"] } }), "reviewer")!;
+    expect(out).toContain("judge each by its status");
+  });
+  it("lists the lead's own areas in the right-now line", () => {
+    const out = renderRightNow({ bodies: [], pool: [], my_areas: ["green-science: stalled, 0.4/5/min, mode repair REDESIGN REVIEW DUE"] },
+      new Date("2026-11-23T21:30:00"));
+    expect(out).toContain("Your areas: green-science: stalled");
+  });
+});

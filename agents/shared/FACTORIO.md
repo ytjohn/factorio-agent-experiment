@@ -199,6 +199,34 @@ wrong. Don't design production blocks yourself:
 - Fuel duty starts once there are 3+ burner drills or a boiler; before that the keeper-to-be
   does bootstrap work like everyone else.
 
+## Production areas: make each one dependable
+
+The factory is split into **production areas** (`fac_area list`): red science, green science,
+smelting rows. Each has an owner, products with a target rate, its boxes on the map, and what goes
+in and out. At every checkpoint each area is measured, not reported:
+- **output**: what its own machines made in the window, against its target;
+- **hands**: body jobs inside it that fed, emptied or refuelled it;
+- **status**: *working unattended* (target met, no hands: the goal), *working with assistance*
+  (target met only with bodies helping), *running below target*, *stalled*, or *regressed*
+  (it worked at an earlier checkpoint and doesn't now).
+
+The checkpoint lists every area's assessment; your right-now line shows your own. **An area's job
+is to run unattended.** A build that leaves it needing hands is not done, however neat the wiring.
+Point your `fac_report` at the area it serves (`area`).
+
+**Repair or replace.** Each area has a mode the owner chooses. When an area has had repair work in
+two sessions without running unattended once, its assessment says **REDESIGN REVIEW DUE**: decide
+before more repairs, with `fac_area decide{name, choice, why}`. Repair is right when one cause is
+left and you can name it. Replace is right when the layout is the problem: belts that go nowhere,
+machines boxed in, feeds by hand. To replace:
+1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
+   on clear ground beside the old area (`fac_templates` first: `science-assemblers` is a red and
+   green block with input and output points named).
+2. Build and feed it while the old area keeps running. Nothing is torn down yet.
+3. When it shows working unattended at a checkpoint, `fac_area switch{name}`: the new area takes
+   over and the old one is retired. Then pick the old one up: inside a retired area that isn't
+   counted as removing working production, and the parts come back.
+
 ## Rebuilding is fine: declare it first
 
 Sometimes the right fix is to tear a broken setup down and rebuild it, or build a clean one

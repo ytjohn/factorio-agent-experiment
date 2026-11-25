@@ -27,6 +27,7 @@ import memory as MEM
 import planner as PN
 import critical as CR
 import belt_trace as BT
+import areas as AR
 import world as W
 from driver import ROOT, Driver, JobCancelled
 
@@ -326,7 +327,8 @@ class Gateway:
                "resource": before.get("resource"), "x": p.get("x"), "y": p.get("y"), "working": working,
                "status": before.get("status"), "recipe": before.get("recipe"), "note": args.get("note"),
                "in_rebuild": any(MEM.in_area(r.get("area"), p.get("x", 0), p.get("y", 0))
-                                 for r in MEM.rebuilds(self.dir) if r["by"] == controller)}
+                                 for r in MEM.rebuilds(self.dir) if r["by"] == controller)
+                             or AR.in_retired(AR.load(self.dir), p.get("x", 0), p.get("y", 0))}
         self._append_log("removals.jsonl", rec)
         if working and not rec["in_rebuild"]:
             others = sorted(self.controllers() - {controller, "operator"})
@@ -351,7 +353,9 @@ class Gateway:
         """Production machines picked up with nothing of the same kind (a drill: on the same ore) built
         back within REBUILT_R tiles since. Grouped by who, what and where; no time limit: a patch left
         unmined stays listed until someone mines it again."""
-        rs = [r for r in self.removals(10 ** 9) if r.get("x") is not None and r.get("type")]
+        retired = AR.load(self.dir)
+        rs = [r for r in self.removals(10 ** 9) if r.get("x") is not None and r.get("type")
+              and not AR.in_retired(retired, r["x"], r["y"])]
         if not rs:
             return []
         q = [{"i": i, "type": r["type"], "resource": r.get("resource"), "x": r["x"], "y": r["y"]} for i, r in enumerate(rs)]
@@ -410,6 +414,9 @@ class Gateway:
             return None
         out = {"text": last["next_improvement"][:300], "said_min_ago": round((time.time() - last["t"]) / 60),
                "status": closed["previous"] if closed else "open"}
+        if last.get("area"):
+            a = AR.load(self.dir)["areas"].get(last["area"])
+            out["area"] = AR.short(a) if a else last["area"]
         if closed:
             out["closed_note"] = closed.get("summary", "")[:160]
         return out
@@ -434,6 +441,10 @@ class Gateway:
                     keep[c].append(free.pop(0))
             want = {b: c for c, bs in keep.items() for b in bs}
             (self.dir / "session.json").write_text(json.dumps({"started": round(time.time(), 3), "split": split}))
+            try:
+                AR.snapshot(self.d, self.dir)       # production areas: the session's first window starts now
+            except Exception:
+                pass
             for b in sorted(self.leases):
                 if b in self.running and b not in want:
                     continue                                    # busy and not in the split: leave it
@@ -748,7 +759,9 @@ class Gateway:
                 "my_plan": plans.get(controller),
                 "my_commitment": (lambda m: m if m and m["status"] == "open" else None)(self.commitment(controller)),
                 "others": {c: v for c, v in plans.items() if c != controller and c not in self.reviewers and c != "operator"},
-                "my_rebuilds": [r["id"] + ": " + r["what"][:80] for r in MEM.rebuilds(self.dir) if r["by"] == controller]}
+                "my_rebuilds": [r["id"] + ": " + r["what"][:80] for r in MEM.rebuilds(self.dir) if r["by"] == controller],
+                "my_areas": [AR.short(a) for a in AR.load(self.dir)["areas"].values()
+                             if a.get("owner") == controller and a.get("stage", "active") != "retired"]}
 
     # ------------------------------------------------------------------ checkpoints and review
     def factory_report(self, window_s: float = CHECKPOINT_S) -> dict:
@@ -803,6 +816,7 @@ class Gateway:
                               "open": [c["what"] for c in m["criteria"] if not c["ok"]]} for m in active],
                 "missions_done": [m["id"] for m in ms if m["state"] == "done"],
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
+                "areas": self._areas(),
                 "rebuilds": MEM.rebuilds(self.dir),
                 "removed_working_production": self._removal_summary(window_s),
                 "removed_not_rebuilt": self._unrebuilt(),
@@ -829,6 +843,18 @@ class Gateway:
                 "note": "Open critical items come before science work: everything stops without them. Advisories are "
                         "manual work to automate when you can. Pass a check by building, never by removing working "
                         "machines."}
+
+    def _areas(self) -> list:
+        """Each production area's assessment (scripts/areas.py): measured now if a window has passed since
+        the last checkpoint, else as recorded there."""
+        try:
+            cur = AR.measure(self.d, self.dir)
+        except Exception:
+            cur = None
+        try:
+            return AR.assessments(self.dir, cur)
+        except Exception as exc:
+            return [f"areas: {str(exc)[:120]}"]
 
     def _unrebuilt(self) -> list:
         try:
@@ -884,6 +910,10 @@ class Gateway:
 
     def checkpoint(self) -> dict:
         self._last_checkpoint = time.time()
+        try:
+            AR.record(self.d, self.dir)             # production areas: close this window, open the next
+        except Exception as exc:
+            self._append_log("errors.jsonl", {"where": "areas.record", "error": str(exc)[:200]})
         rep = self.factory_report()
         self._append_log("checkpoints.jsonl", rep)
         leads = sorted(self.controllers() - self.reviewers - {"operator"})
@@ -1114,12 +1144,16 @@ def _factory_report(g, c, a):
     "commitment for the next one: `previous` says what became of the one you carried in (done, in_progress, or "
     "dropped: say why in summary).",
     {"summary": {"type": "string"}, "next_improvement": {"type": "string"},
-     "previous": {"type": "string", "enum": ["done", "in_progress", "dropped"]}}, ["summary", "next_improvement"])
+     "previous": {"type": "string", "enum": ["done", "in_progress", "dropped"]},
+     "area": {"type": "string", "description": "the production area next_improvement is for (fac_area list)"}},
+    ["summary", "next_improvement"])
 def _report(g, c, a):
     rec = {"from": c, "summary": str(a["summary"])[:800], "next_improvement": str(a["next_improvement"])[:400],
            "t": round(time.time(), 3)}
     if a.get("previous") in ("done", "in_progress", "dropped"):
         rec["previous"] = a["previous"]
+    if a.get("area"):
+        rec["area"] = str(a["area"])[:60]
     g._append_log("reports.jsonl", rec)
     line = f"{rec['summary'][:200]} | next: {rec['next_improvement'][:160]}".replace("]==]", "] ==]").replace("\n", " ")
     g.d.lua(f"game.print('[{c} checkpoint] ' .. [==[{line}]==], {{color={{r=0.7,g=1,b=0.7}}}}) rcon.print('1')")
@@ -1603,6 +1637,65 @@ def _rotate(g, c, a):
       {"blueprint": {"type": "string"}, "position": POS, "direction": DIR}, ["blueprint", "position"])
 def _place_bp(g, c, a):
     return lambda: BL.place_blueprint(g.d, a["body"], a["blueprint"], a["position"], a.get("direction"))
+
+
+@_t("area", "instant", "Production areas: is each part of the factory dependable? An area runs UNATTENDED when its "
+    "machines make its target rate with no body feeding, emptying or refuelling it; that, measured at checkpoints, is "
+    "its success, not a finished build. action list: every area's assessment. show: one area's record. define: a new "
+    "area or change one (name, title, products {item: target/min}, boxes [[x1,y1,x2,y2]], owner, inputs, outputs, "
+    "stage, replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW). Replace = a "
+    "parallel section: define a new area beside the old (stage commissioning, replaces=<old>), build and test it while "
+    "the old keeps running, then switch: once the new one runs unattended at a checkpoint, the old is retired and "
+    "may be picked up.",
+    {"action": {"type": "string", "enum": ["list", "show", "define", "decide", "switch"]},
+     "name": {"type": "string"}, "title": {"type": "string"},
+     "products": {"type": "object", "description": "{item: target per minute}, e.g. {\"logistic-science-pack\": 5}"},
+     "boxes": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+               "description": "rectangles [x1,y1,x2,y2] the area's machines and belts stand in"},
+     "owner": {"type": "string"}, "inputs": {"type": "array", "items": {"type": "string"}},
+     "outputs": {"type": "array", "items": {"type": "string"}},
+     "stage": {"type": "string", "enum": ["active", "commissioning", "retired"]},
+     "replaces": {"type": "string"},
+     "choice": {"type": "string", "enum": ["repair", "replace"]}, "why": {"type": "string"}},
+    ["action"])
+def _area(g, c, a):
+    act = a["action"]
+    try:
+        if act == "list":
+            return {"areas": AR.assessments(g.dir, AR.measure(g.d, g.dir))}
+        name = a.get("name") or ""
+        if act == "show":
+            ar = AR.load(g.dir)["areas"].get(name)
+            if not ar:
+                raise ValueError(f"no area {name!r}; fac_area list")
+            cur = AR.measure(g.d, g.dir, names=[name]).get(name)
+            return {"assessment": AR.assess(ar, cur), "record": {k: v for k, v in ar.items() if k not in ("snapshot", "history")},
+                    "history": [{k: h.get(k) for k in ("t", "status", "rates", "hands", "repairs_this_session")}
+                                for h in (ar.get("history") or [])[-8:]]}
+        if act == "define":
+            r = AR.define(g.dir, c, name, a.get("title"), a.get("products"), a.get("boxes"), a.get("owner"),
+                          a.get("inputs"), a.get("outputs"), a.get("stage"), a.get("replaces"))
+            try:
+                AR.snapshot(g.d, g.dir)
+            except Exception:
+                pass
+            return {"defined": r, "note": "measured from now; the first status comes at the next checkpoint"}
+        if act == "decide":
+            ar = AR.load(g.dir)["areas"].get(name)
+            if ar and ar.get("owner") not in (c, None) and c not in g.reviewers and c != "operator":
+                raise ValueError(f"{name} is {ar.get('owner')}'s area: they decide (or ask the reviewer)")
+            r = AR.decide(g.dir, c, name, a.get("choice") or "", a.get("why") or "")
+            for o in sorted(g.controllers() - {c, "operator"}):
+                g.message(c, o, f"Area {name}: {c} chose {r['mode']}. {a.get('why', '')[:200]}")
+            return r
+        if act == "switch":
+            r = AR.switch(g.dir, c, name)
+            for o in sorted(g.controllers() - {c, "operator"}):
+                g.message(c, o, f"Area {name} switched over; {r['retired']} is retired.")
+            return r
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
+    raise ToolError("bad_args", "action: list, show, define, decide or switch")
 
 
 @_t("rebuild_start", "instant", "Declare that you are tearing something down to rebuild it (or building a clean "

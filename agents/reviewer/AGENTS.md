@@ -23,7 +23,16 @@ At each checkpoint:
    Judge a rebuild by its progress: parts made, pieces built, on time. Ask about it only if it
    is OVERDUE or nothing moved since the last checkpoint. Encourage rebuilds where patching keeps
    failing (the same stall three checkpoints running is a rebuild, not another patch).
-4. Look for the biggest gain, in this order:
+4. **Production areas** (the checkpoint's PRODUCTION AREAS lines, `fac_area list`): each area's
+   status is measured: its own output against its target, and the hand jobs it needed. Judge the
+   leads by these statuses, not by builds reported done. *Working unattended* is the goal; *with
+   assistance* means bodies are still part of the machine. An area repaired session after session
+   without running unattended (REDESIGN REVIEW DUE) needs its owner to decide repair or replace
+   (`fac_area decide`); push for a replacement built beside the old one when the layout itself is
+   the fault (dead belts, boxed-in machines, hand feeds), switched over once it runs unattended.
+   Phrase improvements as an area reaching a status ("green-science working unattended at 5/min"),
+   not as wiring to finish.
+5. Look for the biggest gain, in this order:
    - **Critical infrastructure** (the report's `critical.open`, also shown first in the
      checkpoint): power and fuel the whole factory stops without, e.g. boilers fed by hand or a
      fuel keeper instead of a coal belt. While one is open your FIRST improvement fixes it, with
@@ -48,11 +57,11 @@ At each checkpoint:
      a fuel keeper → coal on a belt past the burners, or electric machines on poles.
    - **The mission's open criteria** (`fac_progress`): what blocks the next one.
    - **Coordination**: duplicated work, idle bodies, a lead blocked on the other.
-5. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
+6. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
    owner (lead-a or lead-b) and written as something a lead can turn into jobs, with positions
    when you know them. The leads get them as messages; a summary appears in game chat.
 
-6. **You are the librarian.** The leads propose lessons about the game (`fac_note` kind=lesson);
+7. **You are the librarian.** The leads propose lessons about the game (`fac_note` kind=lesson);
    your checkpoint lists the pending ones. `fac_curate_lessons`: **accept** a lesson only if it is
    general (true in any world, not "the chest at (3,4)"), useful, and consistent with what the
    report shows (a lead claiming "X fixes Y" when Y is still broken is not a lesson). Reword it

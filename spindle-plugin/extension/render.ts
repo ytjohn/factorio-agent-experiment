@@ -83,7 +83,14 @@ export function renderWake(ev: GatewayEvent, me: string): string {
         ? "COMMITMENTS carried from last session, still open: " +
           openCm.map(([who, v]) => `${who}: "${clip(v.text, 180)}"`).join(" | ") + "\n"
         : "";
-      const rep = critical + commitments + unrebuilt + rebuilds + clip(j(ev.report), 3500);
+      const ar = ((ev.report as { areas?: string[] } | undefined)?.areas) ?? [];
+      const areas = ar.length
+        ? "PRODUCTION AREAS (success = runs UNATTENDED at its target: no body feeding, emptying or refuelling it): " +
+          ar.map((a) => clip(a, 700)).join(" || ") + "\n"
+        : "";
+      const rest = { ...(ev.report as Record<string, unknown>) };
+      delete rest.areas;
+      const rep = critical + areas + commitments + unrebuilt + rebuilds + clip(j(rest), 3500);
       if (ev.role === "reviewer") {
         const pend = (ev.pending_lessons as { id: string; by: string; text: string }[] | undefined) ?? [];
         const lessons = pend.length
@@ -96,7 +103,11 @@ export function renderWake(ev: GatewayEvent, me: string): string {
           "Then call fac_review with a short assessment and at most 3 concrete improvements, each with an owner " +
           "(lead-a or lead-b) and phrased as a job. If the report's removed_working_production is not empty, check it first: " +
           "working machines torn down outside a declared rebuild (to pass a check, or by mistake) usually cost output; " +
-          "ask for them back unless the lead says why. COMMITMENTS are builds a lead promised at the end of last session; " +
+          "ask for them back unless the lead says why. PRODUCTION AREAS: judge each by its status, not by builds finished; " +
+          "working unattended is the goal. An area repaired session after session without running unattended needs a " +
+          "replacement, not another patch: where REDESIGN REVIEW is due, ask its owner to decide (fac_area decide) and, " +
+          "if they replace it, to build the new section beside the old (from fac_templates where one fits) and switch " +
+          "when it runs unattended. Make each improvement about an area's status where you can. COMMITMENTS are builds a lead promised at the end of last session; " +
           "if one is still open and still right, make it that lead's first improvement. REMOVED, NOT REBUILT lists older removals nothing replaced: if one costs " +
           "output (drills on an ore nothing else mines, a smelting column), give its rebuild to a lead. If a CRITICAL item is open, your first improvement fixes it (name the " +
           "owner and the build), whatever the science numbers say. Prefer refactors that remove manual work (hand-mining, carrying, " +
@@ -106,7 +117,10 @@ export function renderWake(ev: GatewayEvent, me: string): string {
       }
       return `checkpoint: factory report ${rep}\n` +
         "Call fac_report with a 1-2 sentence summary of how things are going and the ONE improvement you will make " +
-        "next, and `previous` for the commitment you carried from last session (done, in_progress, dropped). If a " +
+        "next (with `area`: the production area it is for), and `previous` for the commitment you carried from last " +
+        "session (done, in_progress, dropped). Your areas' job is to run UNATTENDED at their target: a build that " +
+        "leaves an area needing hands is not done. Where one of your areas shows REDESIGN REVIEW DUE, decide first " +
+        "(fac_area decide: repair, saying what will be different this time, or replace with a parallel section). If a " +
         "CRITICAL item is open, that is your improvement (agree with the other lead who builds it); then your open " +
         "COMMITMENT, if it is still the right build; " +
         "otherwise start from the report's science.bottlenecks and science.stranded (stock sitting in chests nothing " +
@@ -210,9 +224,10 @@ export interface RightNow {
   critical_open?: { id: string; measured?: string }[];
   science_per_min?: Record<string, number>;
   my_plan?: { next: string; min_ago: number } | null;
-  my_commitment?: { text: string; said_min_ago: number; status: string } | null;
+  my_commitment?: { text: string; said_min_ago: number; status: string; area?: string } | null;
   others?: Record<string, { next: string; min_ago: number }>;
   my_rebuilds?: string[];
+  my_areas?: string[];
 }
 
 /**
@@ -242,12 +257,14 @@ export function renderRightNow(r: RightNow, now: Date, sessionEnd?: number, sess
   p.push(mine.length ? `Your bodies: ${mine.join(", ")}.` : "You hold no bodies.");
   if (r.pool.length) p.push(`Unassigned: ${r.pool.join(", ")} (fac_lease_take).`);
   if (r.my_commitment?.text) {
-    p.push(`YOUR COMMITMENT from last session (still open): "${clip(r.my_commitment.text, 160)}". Build it first ` +
+    p.push(`YOUR COMMITMENT from last session (still open): "${clip(r.my_commitment.text, 160)}"` +
+      (r.my_commitment.area ? ` [area ${r.my_commitment.area}]` : "") + ". Build it first " +
       "(after any critical item); report previous=done when it stands, or dropped with why.");
   }
   if (r.my_plan?.next) p.push(`Your plan (report ${r.my_plan.min_ago}m ago): "${clip(r.my_plan.next, 140)}".`);
   for (const [c, v] of Object.entries(r.others ?? {})) if (v.next) p.push(`${c} is on: "${clip(v.next, 110)}".`);
   if (r.my_rebuilds?.length) p.push(`Your rebuilds: ${r.my_rebuilds.join("; ")}.`);
+  if (r.my_areas?.length) p.push(`Your areas: ${r.my_areas.join("; ")}.`);
   const sci = Object.entries(r.science_per_min ?? {}).map(([k, v]) => `${k} ${v}`);
   p.push(sci.length ? `Science/min: ${sci.join(", ")}.` : "Science/min: none.");
   const ppl = (r.players ?? []).map((x) => (x.x !== undefined && x.x !== null ? `${x.name} near (${x.x},${x.y})` : x.name));

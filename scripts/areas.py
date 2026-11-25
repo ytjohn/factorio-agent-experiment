@@ -1,0 +1,468 @@
+"""Production areas: is each part of the factory dependable?
+
+A lead's success used to be "the wiring commitment is done". Sessions 18-24 showed where that leads: the
+green science corner was repaired every session, packs moved for a while, and it never ran on its own
+(30 belt lines in the corner, 13 of them dead). An area record changes the question to "does this area run
+unattended at its target rate?", measured, not reported:
+
+  output         what the area's own machines finished between checkpoints (products_finished deltas,
+                 times the recipe's yield of the area's product), per minute
+  hands          body jobs inside the area in the same window that feed, empty or refuel it
+                 (MANUAL_TOOLS: insert, deposit, collect, extract, refuel, upkeep, scoop...)
+  repairs        build jobs inside the area (place, belts, rotate, pickup...) in the current session
+
+  status         unattended    output >= WORKING_SHARE of target, no hands
+                 assisted      output >= WORKING_SHARE of target, with hands
+                 below_target  output between STALLED_SHARE and WORKING_SHARE of target
+                 stalled       output under STALLED_SHARE of target
+                 regressed     below_target or stalled after having worked (unattended or assisted)
+                               at an earlier checkpoint; stays until the area works again
+                 commissioning a parallel replacement being built and tested (measured, not judged)
+                 retired       replaced; its machines may be picked up without counting as removals
+
+  mode           repair or replace, chosen by the owner (fac_area decide). A REDESIGN REVIEW is due when the
+                 area had repair work in REVIEW_AFTER sessions without one unattended checkpoint since the
+                 last decision: the owner chooses again, saying why.
+
+Replacement: define a new area with stage commissioning and replaces=<old>, built beside the old one
+(which keeps running). When the new one runs unattended at a checkpoint, switch over: the old one is
+retired.
+
+State: state/<world>/areas.json. Recorded at each checkpoint (record), snapshot reset at session start.
+"""
+
+import json
+import time
+from pathlib import Path
+
+WORKING_SHARE = 0.8
+STALLED_SHARE = 0.25
+REVIEW_AFTER = 2
+MIN_WINDOW_S = 120
+HISTORY_KEEP = 80
+STAGES = ("active", "commissioning", "retired")
+MODES = ("repair", "replace")
+
+MANUAL = {"insert", "deposit", "collect", "extract", "fetch", "refuel", "upkeep", "keep_fueled", "load_labs", "scoop",
+          "smelt"}
+REPAIR = {"place", "place_many", "place_belt", "place_underground", "rotate", "pickup", "set_recipe",
+          "set_inserter_filter", "set_splitter", "build_plan", "build_drill", "place_pole_line"}
+
+
+# ------------------------------------------------------------------ storage
+def _file(state_dir: Path) -> Path:
+    return Path(state_dir) / "areas.json"
+
+
+def load(state_dir: Path) -> dict:
+    p = _file(state_dir)
+    if not p.exists():
+        return {"areas": {}}
+    try:
+        return json.loads(p.read_text())
+    except json.JSONDecodeError:
+        return {"areas": {}}
+
+
+def save(state_dir: Path, data: dict) -> None:
+    p = _file(state_dir)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1))
+    tmp.replace(p)
+
+
+def in_boxes(boxes: list, x: float, y: float) -> bool:
+    return any(min(b[0], b[2]) <= x <= max(b[0], b[2]) and min(b[1], b[3]) <= y <= max(b[1], b[3]) for b in boxes or [])
+
+
+def area_at(data: dict, x: float, y: float, stages=("active", "commissioning")) -> str | None:
+    for name, a in data.get("areas", {}).items():
+        if a.get("stage", "active") in stages and in_boxes(a.get("boxes"), x, y):
+            return name
+    return None
+
+
+# ------------------------------------------------------------------ definitions and decisions
+def define(state_dir: Path, by: str, name: str, title: str | None, products: dict | None, boxes: list | None,
+           owner: str | None, inputs: list | None, outputs: list | None, stage: str | None,
+           replaces: str | None) -> dict:
+    if not name or not name.replace("-", "").replace("_", "").isalnum():
+        raise ValueError("name: letters, digits and dashes, e.g. green-science-2")
+    data = load(state_dir)
+    a = data["areas"].get(name)
+    new = a is None
+    if new:
+        if not (products and boxes):
+            raise ValueError("a new area needs products ({item: target per min}) and boxes ([[x1,y1,x2,y2], ...])")
+        a = {"name": name, "title": title or name, "stage": stage or "active", "mode": "repair",
+             "owner": owner or by, "products": {}, "boxes": [], "inputs": [], "outputs": [], "history": [],
+             "decisions": [], "created": round(time.time()), "created_by": by}
+    if products is not None:
+        bad = [k for k, v in products.items() if not isinstance(v, (int, float)) or v <= 0]
+        if bad or not products:
+            raise ValueError("products: {item: target per minute > 0}")
+        a["products"] = {k: float(v) for k, v in products.items()}
+    if boxes is not None:
+        if not boxes or any(len(b) != 4 for b in boxes):
+            raise ValueError("boxes: [[x1,y1,x2,y2], ...], each a rectangle in tile coordinates")
+        a["boxes"] = [[float(v) for v in b] for b in boxes]
+    if title:
+        a["title"] = title
+    if owner:
+        a["owner"] = owner
+    if inputs is not None:
+        a["inputs"] = [str(s)[:160] for s in inputs][:8]
+    if outputs is not None:
+        a["outputs"] = [str(s)[:160] for s in outputs][:8]
+    if stage:
+        if stage not in STAGES:
+            raise ValueError(f"stage: one of {', '.join(STAGES)}")
+        a["stage"] = stage
+    if replaces:
+        if replaces not in data["areas"] or replaces == name:
+            raise ValueError(f"replaces: no area {replaces!r}")
+        a["replaces"] = replaces
+        a["stage"] = stage or ("commissioning" if new else a["stage"])
+    data["areas"][name] = a
+    save(state_dir, data)
+    return {k: v for k, v in a.items() if k not in ("history", "snapshot")}
+
+
+def decide(state_dir: Path, by: str, name: str, choice: str, why: str) -> dict:
+    if choice not in MODES:
+        raise ValueError(f"choice: {' or '.join(MODES)}")
+    if not why or len(why.strip()) < 10:
+        raise ValueError("why: say what makes this the right choice (what was tried, what will be different)")
+    data = load(state_dir)
+    a = data["areas"].get(name)
+    if not a:
+        raise ValueError(f"no area {name!r}")
+    a["mode"] = choice
+    a.setdefault("decisions", []).append({"t": round(time.time()), "by": by, "choice": choice, "why": why[:400]})
+    save(state_dir, data)
+    return {"area": name, "mode": choice, "next": (
+        "replace: define the new area beside this one (fac_area define, stage commissioning, replaces=" + name +
+        "), build it while this one keeps running, and switch when it runs unattended at a checkpoint"
+        if choice == "replace" else
+        "repair: success is this area running unattended at its target at a checkpoint; another review comes "
+        f"after {REVIEW_AFTER} more sessions of repairs without that")}
+
+
+def switch(state_dir: Path, by: str, name: str) -> dict:
+    data = load(state_dir)
+    new = data["areas"].get(name)
+    if not new or not new.get("replaces"):
+        raise ValueError(f"{name!r} is not a replacement area (define it with replaces=<old area>)")
+    last = (new.get("history") or [{}])[-1]
+    running = last.get("running") if last.get("status") == "commissioning" else last.get("status")
+    if running != "unattended":
+        raise ValueError(f"{name} has not run unattended at a checkpoint yet (last: {running or 'not measured'}); "
+                         "switch over once it does, so the old area keeps the labs fed meanwhile")
+    old = data["areas"][new["replaces"]]
+    old["stage"] = "retired"
+    old["retired"] = {"t": round(time.time()), "by": by, "for": name}
+    new["stage"] = "active"
+    save(state_dir, data)
+    return {"switched": name, "retired": old["name"],
+            "next": f"pick up {old['name']}'s machines and belts when its output is no longer needed: inside a retired "
+                    "area that isn't counted as removing working production"}
+
+
+def in_retired(data: dict, x: float, y: float) -> bool:
+    return area_at(data, x, y, stages=("retired",)) is not None
+
+
+# ------------------------------------------------------------------ measuring
+MEASURE_LUA = """
+local q=helpers.json_to_table([==[QUERY]==]) local s=game.surfaces[1]
+local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
+local function recipe(e)
+  local ok,rc=pcall(function() return e.get_recipe() end)
+  if (not ok or not rc) and e.type=='furnace' and e.previous_recipe then rc=e.previous_recipe.name end
+  if not rc then return nil end
+  if type(rc)=='string' then rc=prototypes.recipe[rc] end
+  return rc
+end
+local out={}
+for name,boxes in pairs(q) do
+  local seen={} local ms={}
+  for _,b in pairs(boxes) do
+    for _,e in pairs(s.find_entities_filtered{area={{math.min(b[1],b[3]),math.min(b[2],b[4])},{math.max(b[1],b[3]),math.max(b[2],b[4])}},
+                                               type={'assembling-machine','furnace'}}) do
+      if not seen[e.unit_number] then seen[e.unit_number]=true
+        local rc=recipe(e) local prod={}
+        if rc then for _,p in pairs(rc.products) do if p.type=='item' then prod[p.name]=(p.amount or p.amount_max or 1) end end end
+        ms[#ms+1]={u=e.unit_number, n=e.products_finished, prod=prod, st=names[e.status] or tostring(e.status)}
+      end
+    end
+  end
+  out[name]=ms
+end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def _measure_machines(d, data: dict, names: list) -> dict:
+    q = {n: data["areas"][n]["boxes"] for n in names}
+    if not q:
+        return {}
+    r = d.lua(MEASURE_LUA.replace("QUERY", json.dumps(q))) or {}
+    return {n: (r.get(n) if isinstance(r.get(n), list) else []) for n in names}
+
+
+def _job_points(j: dict) -> list:
+    """Where a logged job touched the world: its position args and, for refuel rounds, each spot refuelled."""
+    a, r = j.get("args") or {}, j.get("result") or {}
+    pts = []
+    for k in ("position", "entrance", "exit"):
+        p = a.get(k)
+        if isinstance(p, dict) and "x" in p:
+            pts.append(p)
+    for p in (a.get("positions") or []) + (a.get("waypoints") or []):
+        if isinstance(p, dict) and "x" in p:
+            pts.append(p)
+    if isinstance(r, dict):
+        for det in r.get("details") or []:
+            p = det.get("at") if isinstance(det, dict) else None
+            if isinstance(p, dict) and "x" in p:
+                pts.append(p)
+    return pts
+
+
+def job_counts(jobs: list, boxes: list, since: float, kinds: set) -> dict:
+    """Jobs of the given tools done (or partly done) inside the boxes since `since`, by tool."""
+    out: dict = {}
+    for j in jobs:
+        if j.get("t", 0) < since or j.get("tool") not in kinds or j.get("state") not in ("done", "failed"):
+            continue
+        if j.get("state") == "failed" and j.get("tool") in MANUAL:
+            continue
+        if any(in_boxes(boxes, p["x"], p["y"]) for p in _job_points(j)):
+            out[j["tool"]] = out.get(j["tool"], 0) + 1
+    return out
+
+
+def read_jobs(state_dir: Path, since: float) -> list:
+    p = Path(state_dir) / "jobs.jsonl"
+    if not p.exists():
+        return []
+    out = []
+    for line in p.read_text().splitlines():
+        try:
+            j = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if j.get("t", 0) >= since:
+            out.append(j)
+    return out
+
+
+def classify(rates: dict, targets: dict, hands: int, history: list, stage: str = "active") -> dict:
+    """Status from output against target and hands; regressed if it worked at an earlier checkpoint."""
+    if stage == "retired":
+        return {"status": "retired", "share": None}
+    shares = [min(rates.get(item, 0.0) / t, 9.9) for item, t in targets.items() if t > 0]
+    share = min(shares) if shares else 0.0
+    if share >= WORKING_SHARE:
+        status = "unattended" if hands == 0 else "assisted"
+    else:
+        status = "below_target" if share >= STALLED_SHARE else "stalled"
+        # it worked at an earlier checkpoint and doesn't now: regressed, until it works again
+        if stage == "active" and any(h.get("status") in ("unattended", "assisted") for h in history):
+            status = "regressed"
+    if stage == "commissioning":
+        return {"status": "commissioning", "running": status, "share": round(share, 2)}
+    return {"status": status, "share": round(share, 2)}
+
+
+def measure(d, state_dir: Path, now: float | None = None, names: list | None = None) -> dict:
+    """Each area's output, hands and machines since its snapshot (not stored)."""
+    now = now or time.time()
+    data = load(state_dir)
+    live = [n for n, a in data["areas"].items() if a.get("stage", "active") != "retired" and (names is None or n in names)]
+    ms = _measure_machines(d, data, live)
+    snap_t = min((data["areas"][n].get("snapshot") or {}).get("t", now) for n in live) if live else now
+    jobs = read_jobs(state_dir, min(snap_t, now - 6 * 3600))
+    start = session_start(state_dir)
+    out = {}
+    for n in live:
+        a = data["areas"][n]
+        snap = a.get("snapshot") or {}
+        dt = now - snap.get("t", now)
+        prev = {str(k): v for k, v in (snap.get("crafts") or {}).items()}
+        rates: dict = {item: 0.0 for item in a["products"]}
+        statuses: dict = {}
+        for m in ms.get(n, []):
+            statuses[m["st"]] = statuses.get(m["st"], 0) + 1
+            before = prev.get(str(m["u"]), 0)
+            done = max(0, (m.get("n") or 0) - before)
+            for item, amount in (m.get("prod") or {}).items():
+                if item in rates:
+                    rates[item] += done * float(amount)
+        if dt >= MIN_WINDOW_S:
+            rates = {k: round(v / (dt / 60), 1) for k, v in rates.items()}
+        else:
+            rates = None
+        hands = job_counts(jobs, a["boxes"], snap.get("t", now), MANUAL)
+        repairs = job_counts(jobs, a["boxes"], start or now, REPAIR)
+        out[n] = {"t": round(now), "window_min": round(dt / 60, 1) if dt else 0, "rates": rates,
+                  "hands": hands, "hands_n": sum(hands.values()), "repairs_this_session": sum(repairs.values()),
+                  "machines": statuses, "crafts": {str(m["u"]): m.get("n") or 0 for m in ms.get(n, [])}}
+    return out
+
+
+def session_start(state_dir: Path) -> float | None:
+    try:
+        return json.loads((Path(state_dir) / "session.json").read_text()).get("started")
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def snapshot(d, state_dir: Path) -> None:
+    """Start a fresh measuring window for every area (session start: overnight hours aren't one window)."""
+    data = load(state_dir)
+    m = measure(d, state_dir)
+    now = round(time.time())
+    for n, r in m.items():
+        data["areas"][n]["snapshot"] = {"t": now, "crafts": r["crafts"]}
+    save(state_dir, data)
+
+
+def record(d, state_dir: Path) -> dict:
+    """At a checkpoint: measure every area, classify, append to its history, start the next window."""
+    m = measure(d, state_dir)
+    data = load(state_dir)
+    start = session_start(state_dir)
+    for n, r in m.items():
+        a = data["areas"][n]
+        if r["rates"] is None:
+            continue
+        c = classify(r["rates"], a["products"], r["hands_n"], a.get("history") or [], a.get("stage", "active"))
+        entry = {"t": r["t"], "session": start, "window_min": r["window_min"], "rates": r["rates"],
+                 "hands": r["hands"], "repairs_this_session": r["repairs_this_session"], "machines": r["machines"],
+                 **c}
+        a.setdefault("history", []).append(entry)
+        a["history"] = a["history"][-HISTORY_KEEP:]
+        a["snapshot"] = {"t": r["t"], "crafts": r["crafts"]}
+    save(state_dir, data)
+    return data
+
+
+# ------------------------------------------------------------------ judging and the assessment
+def sessions_without_unattended(a: dict) -> int:
+    """Sessions (since the last decision) with repair work in the area and no unattended checkpoint, plus the
+    prior count recorded when the area was set up (if no decision since)."""
+    last_dec = max((x["t"] for x in a.get("decisions") or []), default=0)
+    by_session: dict = {}
+    for h in a.get("history") or []:
+        if h.get("t", 0) < last_dec or not h.get("session"):
+            continue
+        s = by_session.setdefault(h["session"], {"repairs": 0, "unattended": False})
+        s["repairs"] = max(s["repairs"], h.get("repairs_this_session") or 0)
+        s["unattended"] = s["unattended"] or h.get("status") == "unattended"
+    n = sum(1 for s in by_session.values() if s["repairs"] > 0 and not s["unattended"])
+    prior = a.get("prior") or {}
+    if not last_dec:
+        n += int(prior.get("repair_sessions_without_unattended") or 0)
+    return n
+
+
+def regressions(a: dict) -> int:
+    hs = a.get("history") or []
+    n = sum(1 for prev, h in zip(hs, hs[1:]) if h.get("status") == "regressed" and prev.get("status") != "regressed")
+    return n + int((a.get("prior") or {}).get("regressions") or 0)
+
+
+def review_due(a: dict) -> bool:
+    return a.get("stage", "active") == "active" and sessions_without_unattended(a) >= REVIEW_AFTER \
+        and (a.get("history") or [{}])[-1].get("status") != "unattended"
+
+
+REVIEW_TEXT = ("REDESIGN REVIEW DUE: the owner chooses repair or replace (fac_area decide, with why) before more "
+               "repair work; replace = build a parallel section (fac_area define stage commissioning, "
+               "replaces={name}) and switch when it runs unattended.")
+
+STATUS_WORDS = {"unattended": "working unattended", "assisted": "working with assistance",
+                "below_target": "running below target", "stalled": "stalled", "regressed": "REGRESSED",
+                "commissioning": "commissioning", "retired": "retired"}
+
+
+def assess(a: dict, current: dict | None = None) -> str:
+    """One line a lead or reviewer can act on: status, output against target, hands, repair record, verdict."""
+    hs = a.get("history") or []
+    last = hs[-1] if hs else None
+    title = a.get("title") or a["name"]
+    head = f"{a['name']} ({title}; owner {a.get('owner')}, mode {a.get('mode', 'repair')})"
+    if a.get("stage") == "retired":
+        return f"{head}: retired for {(a.get('retired') or {}).get('for')}; pick up what's left."
+    if not last and not (current and current.get("rates") is not None):
+        parts = [f"{head}: not measured yet (first reading at the next checkpoint)."]
+        if (a.get("prior") or {}).get("note"):
+            parts.append(a["prior"]["note"])
+        n = sessions_without_unattended(a)
+        if n:
+            parts.append(f"Sessions of repair work without running unattended: {n}.")
+        if review_due(a):
+            parts.append(REVIEW_TEXT.format(name=a["name"]))
+        return " ".join(parts)
+    r = current if current and current.get("rates") is not None else last
+    rates = r.get("rates") or {}
+    out_txt = ", ".join(f"{item} {rates.get(item, 0):g}/min of {t:g}" for item, t in a["products"].items())
+    if current and current.get("rates") is not None:
+        st = classify(current["rates"], a["products"], current.get("hands_n", 0), hs, a.get("stage", "active"))
+    else:
+        st = {k: last.get(k) for k in ("status", "running")}
+    status = STATUS_WORDS.get(st["status"], st["status"])
+    if st["status"] == "commissioning":
+        status += f" ({STATUS_WORDS.get(st.get('running'), st.get('running'))})"
+    hands = r.get("hands") or {}
+    hands_txt = (f"{sum(hands.values())} hand jobs (" + ", ".join(f"{k} {v}" for k, v in sorted(hands.items(), key=lambda kv: -kv[1])) + ")"
+                 if hands else "no hand jobs")
+    ms = r.get("machines") or {}
+    m_txt = ", ".join(f"{v} {k.replace('_', ' ')}" for k, v in sorted(ms.items(), key=lambda kv: -kv[1]))
+    parts = [f"{head}: {status}. {out_txt} over {r.get('window_min', '?')} min; {hands_txt}; machines: {m_txt or 'none found'}."]
+    if ms and st["status"] not in ("unattended", "assisted") and ms.get("full_output", 0) * 2 >= sum(ms.values()):
+        parts.append("Most machines are full: what takes the output is the limit, not this area.")
+    unatt = sum(1 for h in hs if h.get("status") == "unattended")
+    worked = sum(1 for h in hs if h.get("status") in ("unattended", "assisted"))
+    if hs:
+        parts.append(f"History: {len(hs)} checkpoints, {worked} working ({unatt} unattended)" +
+                     (f", regressed {regressions(a)}x" if regressions(a) else "") + ".")
+    prior = a.get("prior") or {}
+    if prior.get("note"):
+        parts.append(prior["note"])
+    n = sessions_without_unattended(a)
+    if n:
+        parts.append(f"Sessions of repair work without running unattended: {n}.")
+    if a.get("stage") == "commissioning" and st.get("running") == "unattended":
+        parts.append(f"READY TO SWITCH OVER from {a.get('replaces')}: fac_area switch.")
+    elif review_due(a):
+        parts.append(REVIEW_TEXT.format(name=a["name"]))
+    dec = (a.get("decisions") or [])[-1:]
+    if dec:
+        parts.append(f"Last decision: {dec[0]['choice']} ({dec[0]['by']}): {dec[0]['why'][:140]}")
+    return " ".join(parts)
+
+
+def short(a: dict) -> str:
+    """For the right-now line: status and output in a few words."""
+    hs = a.get("history") or []
+    if a.get("stage") == "retired":
+        return f"{a['name']}: retired"
+    if not hs:
+        return f"{a['name']}: not measured yet" + (" REDESIGN REVIEW DUE" if review_due(a) else "")
+    h = hs[-1]
+    rates = h.get("rates") or {}
+    out = ", ".join(f"{rates.get(i, 0):g}/{t:g}" for i, t in a["products"].items())
+    s = STATUS_WORDS.get(h.get("status"), h.get("status"))
+    if h.get("status") == "commissioning":
+        s += f" ({STATUS_WORDS.get(h.get('running'), h.get('running'))})"
+    tail = " REDESIGN REVIEW DUE" if review_due(a) else ""
+    if a.get("stage") == "commissioning" and h.get("running") == "unattended":
+        tail = " READY TO SWITCH"
+    return f"{a['name']}: {s}, {out}/min, mode {a.get('mode', 'repair')}{tail}"
+
+
+def assessments(state_dir: Path, current: dict | None = None) -> list:
+    data = load(state_dir)
+    return [assess(a, (current or {}).get(n)) for n, a in data["areas"].items()]
