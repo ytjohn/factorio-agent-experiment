@@ -288,6 +288,32 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
         raise A.ActionError(f"{entity} spans at most {reach} tiles from entrance to exit (this is {gap:g})")
     flow = (4 if b["x"] > a["x"] else 12) if a["y"] == b["y"] else (8 if b["y"] > a["y"] else 0)
     B._need(d, agent, {entity: 2})
+    # What stands on the two end tiles. A plain belt is replaced, as a player's placement over it does
+    # (fast replace; its items go to the body). Anything else is named (session 24: 16 placements failed
+    # with the mod's bare "Cannot place entity", most on a belt tile).
+    occ = d.lua("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([a, b]) + "]==])) do local t={} "
+                "for _,e in pairs(game.surfaces[1].find_entities_filtered{position={p.x,p.y},radius=0.45}) do "
+                "if e.type~='resource' and e.type~='character' and e.type~='corpse' then local c={} "
+                "if e.type=='transport-belt' then for i=1,2 do for _,x in pairs(e.get_transport_line(i).get_contents()) do c[#c+1]=x.name end end end "
+                "t[#t+1]={name=e.name,type=e.type,d=e.direction,items=c} end end "
+                "o[#o+1]=t end rcon.print(helpers.table_to_json(o))") or [[], []]
+    replaced = []
+    for p, label, things in ((a, "entrance", occ[0] if occ else []), (b, "exit", occ[1] if len(occ) > 1 else [])):
+        hard = [t for t in things or [] if t.get("type") != "transport-belt"]
+        if hard:
+            raise A.ActionError(f"the {label} tile ({p['x']},{p['y']}) holds {', '.join(t['name'] for t in hard)}: an underground "
+                                "end can only go on an empty tile or a plain belt (which it replaces). Move that, or pick "
+                                "other end tiles (the pair can be up to " + str(reach) + " tiles apart).")
+        other = [t for t in things or [] if t.get("d") != flow]
+        if other:
+            carried = sorted({n for t in other for n in t.get("items") or []})
+            raise A.ActionError(f"the {label} tile ({p['x']},{p['y']}) holds a belt facing {DIRWORD.get(other[0].get('d'))}, "
+                                f"not this pair's way ({DIRWORD.get(flow)})" + (f", carrying {', '.join(carried)}" if carried else "")
+                                + ": it belongs to another line, and replacing it would cut that line. Pick end tiles off it "
+                                "(fac_trace_belt shows the line).")
+        if things:
+            pickup(d, agent, "transport-belt", p)
+            replaced.append({"x": p["x"], "y": p["y"]})
     place(d, agent, entity, a, flow)
     place(d, agent, entity, b, OPPOSITE[flow])
     st = d.lua("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([a, b]) + "]==])) do "
@@ -297,6 +323,8 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
     ok = (st[0].get("t") == "input" and st[1].get("t") == "output" and st[0].get("paired")
           and st[0].get("d") == flow and st[1].get("d") == flow)
     out = {"entrance": a, "exit": b, "flow": DIRWORD.get(flow), "paired": bool(ok)}
+    if replaced:
+        out["replaced_belts"] = replaced
     if not ok:
         out["WARNING"] = f"the pair did not connect as entrance->exit: {st}"
     return out

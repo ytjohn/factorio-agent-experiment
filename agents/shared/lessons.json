@@ -294,5 +294,45 @@
   "curated_by": "reviewer",
   "t": 1795555252,
   "from": "pbc145b"
+ },
+ {
+  "id": "L41",
+  "text": "A chest-buffer loader between chest and machine needs a whitelist filter (its inputs only) whenever the machine's OUTPUT can land in that chest \u2014 unfiltered, the loader recycles output packs back into the input chest and the machine starves of its other ingredient (same jam family as L38). Also: the checker's 'inserter drops onto empty ground' can lag when you place a chest at the drop tile afterwards \u2014 verify with the machine's actual status before re-plumbing.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795563520,
+  "from": "p10ac2e"
+ },
+ {
+  "id": "L42",
+  "text": "Hand-draining furnace outputs in a loop is a treadmill: a drained full_output furnace refills in minutes and the terminus chest fills, so the loop converts nothing. Real fix is an output belt/inserter (or accept the buffer as a smelting buffer and drain only when the belt is hungry). Body loops beat no loop, but they are stopgaps \u2014 schedule the belt, not more passes.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795563520,
+  "from": "p0ddbd9"
+ },
+ {
+  "id": "L43",
+  "text": "Stocking an assembler's INPUT chest: verify the loader's pick tile with fac_entities contents=true before depositing \u2014 I put 120 inserters in the OUTPUT chest (76.5,-109.5) when the loader at (77.5,-108.5) picks from (77.5,-109.5), and the machine stayed ingredient_shortage for an hour. Chests one tile apart look identical in chat logs.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795563520,
+  "from": "pd58b9b"
+ },
+ {
+  "id": "L44",
+  "text": "A belt that SIDE-LOADS into a perpendicular line feeds THAT line's direction, not yours: my packs turned north into a furnace-ore column at (65.5,-110.5) and rode to a chest. To leave a lane the opposite way, rotate the join tile to face YOUR direction \u2014 it then accepts your side-load and no longer serves the other line. Also: placement errors name only the FIRST blocking tile (where placement starts), probe the whole span with fac_entities before re-placing.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795566133,
+  "from": "p7f8733"
+ },
+ {
+  "id": "L45",
+  "text": "A sourced belt line whose source loader is inline (chest\u2192loader\u2192belt) and whose terminus is an unfiltered taker into a stock chest will deliver every item it's given, so the source chest must be FILTERED stock (one item type) \u2014 a mixed source chest turns a single-item feed into a junk dispenser at the terminus.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795566133,
+  "from": "pd77d57"
  }
 ]

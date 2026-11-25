@@ -1835,7 +1835,8 @@ def _set_splitter(g, c, a):
 
 @_job("place_underground", "An underground belt pair that carries a belt under whatever is between entrance and exit "
       "(same row or column; yellow: up to 5 tiles apart). Flows entrance -> exit; checks the pair connected. Lay "
-      "fac_place_belt up to the entrance and on from the exit. (fac_place can't make the exit end.)",
+      "fac_place_belt up to the entrance and on from the exit. (fac_place can't make the exit end.) An end on a belt "
+      "of this line (facing the same way) replaces it, as in the game; any other building there is named and refused.",
       {"entrance": POS, "exit": POS, "entity": {"type": "string", "description": "underground-belt (default)"}},
       ["entrance", "exit"])
 def _underground(g, c, a):

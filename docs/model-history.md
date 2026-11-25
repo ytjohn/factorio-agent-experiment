@@ -41,6 +41,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 21 | `2b802da` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 415 | $1.45 | 3 / 2 |
 | Session 22 | `855ec38` / `0cd4a3e` | or-glm-flash | claude-sonnet-5-5 | 234 | $1.71 | 3 / 3 |
 | Session 23 | `537a021` / `90991cc` | or-glm-flash | claude-sonnet-5-5 | 334 | $1.25 | 3 / 1 |
+| Session 24 | `66dfb7a` / `90991cc` | or-glm-flash | claude-sonnet-5-5 | 343 | $1.46 | 3 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -693,6 +694,30 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 **Harness issues:**
 
 - Compaction still fails about 1 in 3-4 with thinking off (the summary itself runs to the 26k cap). Not yet diagnosed: the failed output isn't kept.
+
+## Session 24
+
+2026-11-24 18:38 to 19:24. Both carried commitments built and traced: lead-a's corridor from green pack maker #2's output to the winding line (three underground crossings), ending the hand pack-rescue loop; lead-b's sourced belt from the corner stock chests to the new green machine's input chest (belts and inserters arrive without a body). Science peaked red 4.5 / green 8.1/min mid-session, but at the end the chain was jammed rather than broken: 14 furnaces full, 18 without ore, drills waiting for space, all 5 labs missing packs, red and green ~2/min over the last 10 min; plate output fell from session 23's 118/min (hand drains) to ~4. lead-b names the red assembler's gear feed as the throttle. Research automated-rail-transportation 33%, two more queued.
+
+**Setup:** Commit 66dfb7a, no uncommitted harness changes; 76 lead tools. lead-a and lead-b otari/or-glm-flash, reviewer anthropic/claude-sonnet-5-5. Cost lead-a $0.40, lead-b $0.68, reviewer $0.39. First session with the plugin's own compaction summary (reasoning_effort minimal): 3 of 3 worked, ~11s each, ~2k tokens out, 5-6k chars.
+
+**Harness:** commit `66dfb7a78f`; 76 lead tools (43428 chars, `90991cc8a688`); prompts lead-a `7004202`, lead-b `2b5e37e`, reviewer `b192b16`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | low | 117 | $0.40 | 82k | 181 | 7 | refused 5 bad_args 2 | 18 |
+| lead-b | otari/or-glm-flash | low | 220 | $0.68 | 81k | 342 | 8 | refused 6 bad_args 2 | 51 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 6 | $0.39 | 51k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Commitments worked as meant: both leads made the carried build their session and reported it done with a trace.
+- lead-b (220 calls, 51 failed jobs): most failures were place_underground on an occupied tile (the mod's bare 'Cannot place entity') and missing underground belts; it kept re-reporting next_improvement each checkpoint as the corridor advanced.
+- Nobody drained the full furnaces or fed plates on to the gear and pack assemblers once the hand drains stopped: the throughput problem moved from carrying to the plate -> gear -> pack links.
+
+**Harness issues:**
+
+- place_underground had no pre-check: 16 placements failed with a Lua stack trace ('Cannot place entity'), most where a belt of the same line stood on an end tile. Fixed after: an end on a belt of this line facing the pair's way replaces it (as the game's fast replace); a belt facing another way is refused naming what it carries; any other building is named.
 
 ## Unlabelled transcripts
 
