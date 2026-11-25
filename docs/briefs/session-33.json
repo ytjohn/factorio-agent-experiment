@@ -1,7 +1,7 @@
 [
  {
   "to": "all",
-  "text": "OPERATOR: from this session, machines placed outside your own blocks are REFUSED (the starter district can still be repaired; belts, poles and pipes go anywhere). Coal plan: the starter coal patch is running down, and electric drills empty a patch faster. The next coal is NO53 (x 0..49, y 400..449), a big patch 400 tiles south near the copper at ON07 (x 250..299, y 100..149). A long coal belt north into NN65 or onto the bus comes after the science block runs; plan for it, don't start it yet."
+  "text": "POWER IS OUT: restore power and the boilers' coal first, before anything else (repairs in the starter district are allowed, and drills, belts and poles go anywhere). OPERATOR: from this session, machines placed outside your own blocks are REFUSED (the starter district can still be repaired; belts, poles and pipes go anywhere). Coal plan: the starter coal patch is running down, and electric drills empty a patch faster. The next coal is NO53 (x 0..49, y 400..449), a big patch 400 tiles south near the copper at ON07 (x 250..299, y 100..149). A long coal belt north into NN65 or onto the bus comes after the science block runs; plan for it, don't start it yet."
  },
  {
   "to": "lead-b",
