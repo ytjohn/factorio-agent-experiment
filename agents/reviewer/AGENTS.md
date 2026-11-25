@@ -38,6 +38,10 @@ At each checkpoint:
    built", and the lead recorded exactly that two minutes later. When the assessment says REPAIR
    CLOSED (repair was chosen at the last review and the area still needs hands) the choice is made:
    the improvement is the parallel section, built beside the old one and fully automated.
+   **REPLACEMENT NOT DEFINED** (replace chosen, no area replaces it yet) means the replace hasn't started:
+   the improvement is defining and building the new area, not more work on the old one. Session 29:
+   green was set to replace, then hand-fed all session, and a review asked for the old area's output
+   link. Work on the old area only keeps it running until the new one takes over.
    Phrase improvements as an area reaching a status ("green-science working unattended at 5/min"),
    not as wiring to finish.
 5. Look for the biggest gain, in this order:
@@ -62,15 +66,18 @@ At each checkpoint:
    - **The real factory replacing the starter** (past M1): new areas built fully automated beside
      the hand-fed starters; burner drills and inserters replaced by electric ones on poles (the
      `electrify` advisory counts them); a mall of assemblers making gears, inserters, belts and
-     small poles into chests, so bodies stop hand-crafting (the `mall` advisory). Keep one of these
-     in every review while it is open.
+     small poles into chests, so bodies stop hand-crafting (the `mall` advisory). **This has a
+     reserved slot:** while `electrify` or `mall` is open and no critical check is, one of your
+     (at most 3) improvements is one of these, whatever ranks above it. Session 29 had three reviews
+     and none of them got here.
    - **Manual work that a refactor removes.** The rule of the game: anything a body carries or tops
      up is the next thing to automate. Typical refactors: burner drills dropping into chests →
      electric drills dropping onto a belt to the furnaces; hand-fed furnaces → a belt and inserters;
      a fuel keeper → coal on a belt past the burners, or electric machines on poles.
    - **The mission's open criteria** (`fac_progress`): what blocks the next one.
    - **Coordination**: duplicated work, idle bodies, a lead blocked on the other.
-6. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an
+6. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements (one of them the
+   reserved starter-replacement slot while it applies), each with an
    owner (lead-a or lead-b) and written as something a lead can turn into jobs, with positions
    when you know them. The leads get them as messages; a summary appears in game chat.
 

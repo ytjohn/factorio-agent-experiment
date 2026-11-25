@@ -24,8 +24,11 @@ unattended at its target rate?", measured, not reported:
                  area had repair work in REVIEW_AFTER sessions without one unattended checkpoint since the
                  last decision: the owner chooses again, saying why. A repair chosen at a review gets one
                  session; if the review comes back with no unattended checkpoint since, repair is closed and
-                 the choice is replace. No review while mode is replace (the old area is kept running
-                 while its replacement is built).
+                 the choice is replace. No review while mode is replace and a replacement area is defined
+                 (the old area is kept running while it is built, however long that takes). A replace with
+                 no replacement defined is flagged (REPLACEMENT NOT DEFINED) from the first checkpoint, and
+                 after the session it was chosen in the review comes back: define the replacement, or
+                 choose repair if it is open. A replace made while repair was closed keeps it closed.
 
 Replacement: define a new area with stage commissioning and replaces=<old>, built beside the old one
 (which keeps running). When the new one runs unattended at a checkpoint, switch over: the old one is
@@ -63,9 +66,22 @@ def load(state_dir: Path) -> dict:
     if not p.exists():
         return {"areas": {}}
     try:
-        return json.loads(p.read_text())
+        data = json.loads(p.read_text())
     except json.JSONDecodeError:
         return {"areas": {}}
+    _link_replacements(data)
+    return data
+
+
+def _link_replacements(data: dict) -> None:
+    """replaced_by on each old area: the live (not retired) area that replaces it, if any."""
+    areas = data.get("areas") or {}
+    for a in areas.values():
+        a.pop("replaced_by", None)
+    for n, a in areas.items():
+        old = areas.get(a.get("replaces") or "")
+        if old is not None and a.get("stage") != "retired":
+            old["replaced_by"] = n
 
 
 _SAVE_LOCK = threading.Lock()
@@ -94,14 +110,20 @@ def area_at(data: dict, x: float, y: float, stages=("active", "commissioning")) 
 def define(state_dir: Path, by: str, name: str, title: str | None, products: dict | None, boxes: list | None,
            owner: str | None, inputs: list | None, outputs: list | None, stage: str | None,
            replaces: str | None) -> dict:
-    if not name or not name.replace("-", "").replace("_", "").isalnum():
-        raise ValueError("name: letters, digits and dashes, e.g. green-science-2")
     data = load(state_dir)
-    a = data["areas"].get(name)
+    a = data["areas"].get(name) if name else None
     new = a is None
+    missing = []
+    if not name or not name.replace("-", "").replace("_", "").isalnum():
+        missing.append("name (letters, digits and dashes, e.g. green-science-2)")
+    if new and not products:
+        missing.append("products ({item: target per min})")
+    if new and not boxes:
+        missing.append("boxes ([[x1,y1,x2,y2], ...])")
+    if missing:
+        raise ValueError(("a new area needs " if new else "") + "; ".join(missing)
+                         + (". All of them in one call" if len(missing) > 1 else ""))
     if new:
-        if not (products and boxes):
-            raise ValueError("a new area needs products ({item: target per min}) and boxes ([[x1,y1,x2,y2], ...])")
         a = {"name": name, "title": title or name, "stage": stage or "active", "mode": "repair",
              "owner": owner or by, "products": {}, "boxes": [], "inputs": [], "outputs": [], "history": [],
              "decisions": [], "created": round(time.time()), "created_by": by}
@@ -145,20 +167,29 @@ def decide(state_dir: Path, by: str, name: str, choice: str, why: str) -> dict:
     a = data["areas"].get(name)
     if not a:
         raise ValueError(f"no area {name!r}")
-    at_review = review_due(a, session_start(state_dir))
-    if choice == "repair" and at_review and repair_closed(a):
+    session = session_start(state_dir)
+    at_review = review_due(a, session)
+    if choice == "replace" and a.get("mode") == "replace" and not a.get("replaced_by"):
+        raise ValueError(
+            f"{name} is already replace, and no area replaces it yet. The next step is the replacement itself: "
+            f"fac_area define a new area (stage commissioning, replaces={name}, its boxes beside this one, its "
+            "products), then build it fully automated while this one keeps running.")
+    if choice == "repair" and repair_closed(a):
         raise ValueError(
             f"repair is closed for {name}: it was chosen at the last review and the area still hasn't run "
             "unattended. Choose replace: build a parallel, fully automated section beside it (fac_area define "
             f"stage commissioning, replaces={name}) while the old one keeps running, and switch when the new "
             "one runs unattended.")
+    closed = choice == "replace" and repair_closed(a)
     a["mode"] = choice
     a.setdefault("decisions", []).append({"t": round(time.time()), "by": by, "choice": choice, "why": why[:400],
-                                          "at_review": at_review})
+                                          "at_review": at_review, "session": session, "repair_closed": closed})
     save(state_dir, data)
     return {"area": name, "mode": choice, "next": (
-        "replace: define the new area beside this one (fac_area define, stage commissioning, replaces=" + name +
-        "), build it while this one keeps running, and switch when it runs unattended at a checkpoint"
+        "replace: now define the new area beside this one (fac_area define, stage commissioning, replaces=" + name +
+        ", boxes, products), build it while this one keeps running, and switch when it runs unattended at a "
+        "checkpoint. Until it is defined this area is flagged REPLACEMENT NOT DEFINED, and next session the "
+        "review comes back"
         if choice == "replace" else
         "repair: success is this area running unattended at its target at a checkpoint; " + (
             "chosen at a review, so the review comes back next session unless it runs unattended in this one"
@@ -413,17 +444,50 @@ def review_threshold(a: dict) -> int:
     return 1 if _review_repair_on_trial(a) else REVIEW_AFTER
 
 
+def _unattended_since(a: dict, t: float) -> bool:
+    return any(h.get("status") == "unattended" and h.get("t", 0) >= t for h in a.get("history") or [])
+
+
 def repair_closed(a: dict) -> bool:
     """A repair chosen at a review had its session, never ran unattended, and the review is back: the next
     choice is replace (the user, after session 28: green was answered 'repair' at two reviews in a row and
-    still needed hands)."""
-    return _review_repair_on_trial(a)
+    still needed hands). A replace chosen while repair was closed keeps it closed until the area runs
+    unattended (session 29: otherwise an unbuilt replace reopens repair)."""
+    if _review_repair_on_trial(a):
+        return True
+    last = (a.get("decisions") or [None])[-1]
+    return bool(last and last.get("choice") == "replace" and last.get("repair_closed")
+                and not _unattended_since(a, last["t"]))
+
+
+def replacement_missing(a: dict) -> bool:
+    """Mode replace with no live area replacing it, and a checkpoint since the decision (session 29: green was
+    set to replace at the session's start, nothing was defined, and the old area was hand-fed all session)."""
+    last = (a.get("decisions") or [None])[-1]
+    if a.get("stage", "active") != "active" or a.get("mode") != "replace" or a.get("replaced_by"):
+        return False
+    t = last["t"] if last and last.get("choice") == "replace" else 0
+    return any(h.get("t", 0) > t for h in a.get("history") or [])
+
+
+def _replace_stale(a: dict, current_session: float | None) -> bool:
+    """replacement_missing for longer than the session the replace was chosen in."""
+    if not replacement_missing(a) or current_session is None:
+        return False
+    last = (a.get("decisions") or [None])[-1]
+    if not last or last.get("choice") != "replace":
+        return True
+    s = last.get("session")
+    return (s != current_session) if s else last["t"] < current_session
 
 
 def review_due(a: dict, current_session: float | None = None) -> bool:
-    """Not for an area being replaced (mode replace): repairs there keep it running while the new section is
-    built, however many sessions that takes (the user: a new area takes time to build)."""
-    return a.get("stage", "active") == "active" and a.get("mode") != "replace" \
+    """Not for an area being replaced (mode replace, a replacement defined): repairs there keep it running
+    while the new section is built, however many sessions that takes (the user: a new area takes time to
+    build). A replace with nothing defined for a whole session is reviewed again."""
+    if a.get("stage", "active") == "active" and a.get("mode") == "replace":
+        return _replace_stale(a, current_session) and (a.get("history") or [{}])[-1].get("status") != "unattended"
+    return a.get("stage", "active") == "active" \
         and sessions_without_unattended(a, current_session) >= review_threshold(a) \
         and (a.get("history") or [{}])[-1].get("status") != "unattended"
 
@@ -438,8 +502,30 @@ REPLACE_TEXT = ("REDESIGN REVIEW DUE, REPAIR CLOSED: repair was chosen at the la
                 "it (fac_area define stage commissioning, replaces={name}) and switch when it runs unattended.")
 
 
+MISSING_TEXT = ("REPLACEMENT NOT DEFINED: replace was chosen but no area replaces {name} yet, so hand jobs here are "
+                "just keeping the old area alive. Define it now (fac_area define, stage commissioning, "
+                "replaces={name}, boxes beside this one, products) and build that, fully automated.")
+
+STALE_TEXT = ("REDESIGN REVIEW DUE, REPLACE NOT STARTED: replace was chosen a session ago and no area replaces {name}. "
+              "Define the replacement now (fac_area define, stage commissioning, replaces={name}){alt}.")
+
+
 def review_text(a: dict) -> str:
+    if a.get("mode") == "replace":
+        alt = "" if repair_closed(a) else ", or choose repair (fac_area decide) and name what will make it run with no hands"
+        return STALE_TEXT.format(name=a["name"], alt=alt)
     return (REPLACE_TEXT if repair_closed(a) else REVIEW_TEXT).format(name=a["name"])
+
+
+def _flag(a: dict, session: float | None) -> str:
+    """The short tail for the right-now line."""
+    if review_due(a, session):
+        if a.get("mode") == "replace":
+            return " REDESIGN REVIEW DUE (replace not started: define the replacement)"
+        return " REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")
+    if replacement_missing(a):
+        return " REPLACEMENT NOT DEFINED"
+    return ""
 
 
 STATUS_WORDS = {"unattended": "working unattended", "assisted": "working with assistance",
@@ -464,6 +550,8 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
             parts.append(f"Sessions of repair work without running unattended: {n}.")
         if review_due(a, session):
             parts.append(review_text(a))
+        elif replacement_missing(a):
+            parts.append(MISSING_TEXT.format(name=a["name"]))
         return " ".join(parts)
     r = current if current and current.get("rates") is not None else last
     rates = r.get("rates") or {}
@@ -498,6 +586,10 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
         parts.append(f"READY TO SWITCH OVER from {a.get('replaces')}: fac_area switch.")
     elif review_due(a, session):
         parts.append(review_text(a))
+    elif replacement_missing(a):
+        parts.append(MISSING_TEXT.format(name=a["name"]))
+    if a.get("replaced_by"):
+        parts.append(f"Being replaced by {a['replaced_by']}.")
     dec = (a.get("decisions") or [])[-1:]
     if dec:
         parts.append(f"Last decision: {dec[0]['choice']} ({dec[0]['by']}"
@@ -512,14 +604,14 @@ def short(a: dict, session: float | None = None) -> str:
     if a.get("stage") == "retired":
         return f"{a['name']}: retired"
     if not hs:
-        return f"{a['name']}: not measured yet" + ((" REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")) if review_due(a, session) else "")
+        return f"{a['name']}: not measured yet" + _flag(a, session)
     h = hs[-1]
     rates = h.get("rates") or {}
     out = ", ".join(f"{rates.get(i, 0):g}/{t:g}" for i, t in a["products"].items())
     s = STATUS_WORDS.get(h.get("status"), h.get("status"))
     if h.get("status") == "commissioning":
         s += f" ({STATUS_WORDS.get(h.get('running'), h.get('running'))})"
-    tail = (" REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")) if review_due(a, session) else ""
+    tail = _flag(a, session)
     if a.get("stage") == "commissioning" and h.get("running") == "unattended":
         tail = " READY TO SWITCH"
     return f"{a['name']}: {s}, {out}/min, mode {a.get('mode', 'repair')}{tail}"

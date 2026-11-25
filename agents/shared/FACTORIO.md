@@ -223,9 +223,12 @@ restocks is still a hand); a repair chosen at a review gets one session to run u
 review comes back after that, **repair is closed**: the assessment says REPAIR CLOSED, `fac_area decide`
 refuses repair, and the area is replaced by a parallel section. Repair closes only for an area that never ran
 unattended after that repair: one that did and later broke down gets the normal two sessions, and
-repair is open again. While an area's mode is replace, no review comes: repair it as needed to keep
-it running while the new section is built, however long that takes. Replace is right when the layout is the problem: belts that go nowhere,
-machines boxed in, feeds by hand. To replace:
+repair is open again. While an area's mode is replace and its replacement is defined, no review comes:
+repair it as needed to keep it running while the new section is built, however long that takes. Choosing
+replace means defining the new area **in the same session** (step 1 below): until you do, the assessment says
+REPLACEMENT NOT DEFINED, and next session the review comes back. A replace chosen while repair was closed
+keeps repair closed until the area runs unattended. Replace is right when the layout is the problem: belts
+that go nowhere, machines boxed in, feeds by hand. To replace:
 1. `fac_area define{name: "<area>-2", stage: "commissioning", replaces: "<area>", boxes, products}`
    on clear ground beside the old area (`fac_templates` first: `science-assemblers` is a red and
    green block with input and output points named).

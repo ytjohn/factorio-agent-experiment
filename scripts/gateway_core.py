@@ -1653,7 +1653,8 @@ def _place_bp(g, c, a):
     "stage, replaces). decide: the owner chooses repair or replace, with why (due at a REDESIGN REVIEW; the owner's "
     "call, not the reviewer's). A repair's why must name what will make the area run with NO hands that the last "
     "repairs didn't (a chest a body restocks is still a hand); a repair chosen at a review gets one session. Replace = a "
-    "parallel section: define a new area beside the old (stage commissioning, replaces=<old>), build and test it while "
+    "parallel section: define a new area beside the old (stage commissioning, replaces=<old>) in the same session you "
+    "choose replace (until then the old one reads REPLACEMENT NOT DEFINED), build and test it while "
     "the old keeps running, then switch: once the new one runs unattended at a checkpoint, the old is retired and "
     "may be picked up.",
     {"action": {"type": "string", "enum": ["list", "show", "define", "decide", "switch"]},
@@ -1678,7 +1679,7 @@ def _area(g, c, a):
             if not ar:
                 raise ValueError(f"no area {name!r}; fac_area list")
             cur = AR.measure(g.d, g.dir, names=[name]).get(name)
-            return {"assessment": AR.assess(ar, cur), "record": {k: v for k, v in ar.items() if k not in ("snapshot", "history")},
+            return {"assessment": AR.assess(ar, cur, AR.session_start(g.dir)), "record": {k: v for k, v in ar.items() if k not in ("snapshot", "history")},
                     "history": [{k: h.get(k) for k in ("t", "status", "rates", "hands", "repairs_this_session")}
                                 for h in (ar.get("history") or [])[-8:]]}
         if act == "define":

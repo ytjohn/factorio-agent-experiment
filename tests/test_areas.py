@@ -135,10 +135,86 @@ def test_review_repair_that_worked_reopens_repair():
 
 def test_no_review_while_being_replaced():
     """Mode replace: repairs keep the old area running while the new one is built, with no review."""
-    a = {"name": "g", "stage": "active", "mode": "replace",
-         "decisions": [{"t": 50, "choice": "replace", "at_review": True}],
+    a = {"name": "g", "stage": "active", "mode": "replace", "replaced_by": "g2", "products": T,
+         "decisions": [{"t": 50, "by": "lead-b", "why": "parallel section", "choice": "replace", "at_review": True, "session": 1}],
          "history": [{"t": 100 + i, "session": i, "status": "assisted", "repairs_this_session": 4} for i in range(1, 6)]}
-    assert AR.sessions_without_unattended(a) == 5 and not AR.review_due(a)
+    assert AR.sessions_without_unattended(a) == 5 and not AR.review_due(a, 9)
+    assert not AR.replacement_missing(a) and "REPLACEMENT NOT DEFINED" not in AR.assess(a, session=9)
+
+
+def test_replace_without_a_replacement():
+    """Session 29: replace chosen, nothing defined, old area hand-fed all session with no review."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "session.json").write_text('{"started": 1000}')
+        AR.define(d, "op", "g", "Green", T, [[0, 0, 10, 10]], "lead-b", [], [], "active", None)
+        AR.decide(d, "lead-b", "g", "replace", "build green-science-2 beside the old row, fully automated")
+        data = AR.load(d)
+        a = data["areas"]["g"]
+        dec_t = a["decisions"][-1]["t"]
+        assert a["decisions"][-1]["session"] == 1000
+        assert not AR.replacement_missing(a)                 # no checkpoint since the decision yet
+        a["history"].append({"t": dec_t + 60, "session": 1000, "status": "regressed", "repairs_this_session": 2,
+                             "hands": {"deposit": 9}})
+        AR.save(d, data)
+        a = AR.load(d)["areas"]["g"]
+        assert AR.replacement_missing(a) and not AR.review_due(a, 1000)
+        assert "REPLACEMENT NOT DEFINED" in AR.assess(a, session=1000)
+        assert AR.short(a, 1000).endswith("REPLACEMENT NOT DEFINED")
+        # the next session: the review comes back; replace again is refused (define it), repair is open
+        assert AR.review_due(a, 2000) and "REPLACE NOT STARTED" in AR.assess(a, session=2000)
+        (d / "session.json").write_text('{"started": 2000}')
+        try:
+            AR.decide(d, "lead-b", "g", "replace", "still going to replace it next session")
+            raise AssertionError("replace again with nothing defined should be refused")
+        except ValueError as e:
+            assert "fac_area define" in str(e)
+        # defining the replacement ends it: no flag, no review
+        AR.define(d, "lead-b", "g2", "Green 2", T, [[20, 0, 30, 10]], "lead-b", [], [], None, "g")
+        a = AR.load(d)["areas"]["g"]
+        assert a["replaced_by"] == "g2" and not AR.replacement_missing(a) and not AR.review_due(a, 2000)
+        assert "Being replaced by g2" in AR.assess(a, session=2000)
+        # a retired replacement no longer counts
+        data = AR.load(d)
+        data["areas"]["g2"]["stage"] = "retired"
+        AR.save(d, data)
+        assert AR.load(d)["areas"]["g"].get("replaced_by") is None
+
+
+def test_replace_while_repair_closed_keeps_it_closed():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "session.json").write_text('{"started": 1000}')
+        AR.define(d, "op", "g", "Green", T, [[0, 0, 10, 10]], "lead-b", [], [], "active", None)
+        data = AR.load(d)
+        a = data["areas"]["g"]
+        a["decisions"] = [{"t": 10, "by": "lead-b", "choice": "repair", "why": "x" * 20, "at_review": True}]
+        a["history"] = [{"t": 20, "session": 500, "status": "assisted", "repairs_this_session": 3}]
+        AR.save(d, data)
+        assert AR.repair_closed(AR.load(d)["areas"]["g"])
+        AR.decide(d, "lead-b", "g", "replace", "repair is closed; building the parallel section")
+        a = AR.load(d)["areas"]["g"]
+        assert a["decisions"][-1]["repair_closed"] and AR.repair_closed(a)
+        try:
+            AR.decide(d, "lead-b", "g", "repair", "changed my mind, one more patch will do it")
+            raise AssertionError("repair should stay closed after a replace made while it was closed")
+        except ValueError:
+            pass
+        # the stale review offers only the definition
+        a["history"].append({"t": a["decisions"][-1]["t"] + 60, "session": 1000, "status": "regressed"})
+        assert AR.review_due(a, 2000) and "or choose repair" not in AR.review_text(a)
+        # once it runs unattended, repair is open again
+        a["history"].append({"t": a["decisions"][-1]["t"] + 120, "session": 1000, "status": "unattended"})
+        assert not AR.repair_closed(a)
+
+
+def test_define_lists_every_missing_field():
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            AR.define(Path(d), "lead-a", "", None, None, None, None, None, None, "commissioning", None)
+            raise AssertionError("should refuse")
+        except ValueError as e:
+            assert "name" in str(e) and "products" in str(e) and "boxes" in str(e)
 
 
 def test_job_counts():
