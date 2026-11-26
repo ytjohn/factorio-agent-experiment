@@ -57,7 +57,7 @@ def footprint(plan: dict) -> list | None:
     tpl, tl = plan.get("template"), plan.get("top_left")
     if not tpl or not tl or not _block_template(tpl):
         return None
-    x0, y0, x1, y1 = BK.bounds(BK.block_at(tl["x"] + 0.5, tl["y"] + 0.5))
+    x0, y0, x1, y1 = BK.bounds(TP.plan_block(plan))
     return [x0 + BK.STREET, y0 + BK.STREET, x1 - BK.STREET, y1 - BK.STREET]
 
 

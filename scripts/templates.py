@@ -264,6 +264,20 @@ def _clear(d: Driver, agent: str, obstacles: list) -> dict:
     return {"cleared": cleared, "failed": failed}
 
 
+def plan_block(plan: dict) -> str | None:
+    """The city block a block template's plan was placed in (older plans: from the middle of its footprint)."""
+    if plan.get("block"):
+        return plan["block"]
+    tl = plan.get("top_left")
+    if not tl:
+        return None
+    try:
+        w, h = plan.get("size") or load(plan["template"])["size"]
+    except Exception:
+        w, h = 50, 50
+    return BK.block_at(tl["x"] + w / 2, tl["y"] + h / 2)
+
+
 def place_template(d: Driver, agent: str, name: str, at: dict | None = None, clear: bool = True,
                    block: str | None = None) -> dict:
     pw = plan_world(d, name, at, block)
@@ -303,8 +317,11 @@ def place_template(d: Driver, agent: str, name: str, at: dict | None = None, cle
     items = [{"name": g["name"], "pos": g["position"], "direction": g.get("direction"), "role": g["name"], "fuel": 0,
               **drawn.get((round(g["position"]["x"] * 2), round(g["position"]["y"] * 2)), {})}
              for g in r.get("entities") or []]
-    plan = _record(d, f"template-{name}", items, {"template": name, "top_left": {"x": left, "y": top}})
     ox, oy = pw["corner"] if pw["corner"] else (left, top)     # block templates: ports from the block's corner
+    meta = {"template": name, "top_left": {"x": left, "y": top}, "size": [w, h]}
+    if pw["corner"]:
+        meta["block"] = BK.block_at(ox + 25, oy + 25)        # top_left can sit on the street of the block before
+    plan = _record(d, f"template-{name}", items, meta)
     return {**plan, "template": name, "top_left": {"x": left, "y": top}, "size": [w, h],
             **({"block": BK.block_at(ox + 25, oy + 25)} if pw["corner"] else {}),
             **({"cleared_first": cleared} if cleared else {}),

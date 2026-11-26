@@ -97,11 +97,9 @@ def block_of(s: dict, template: str) -> str | None:
 
 def _plan_for(template: str, block: str) -> dict | None:
     """The newest plan placed from this template in this block."""
-    x0, y0, x1, y1 = BK.bounds(block)
     found = None
     for p in PL._load().values():
-        tl = p.get("top_left") or {}
-        if p.get("template") == template and x0 <= tl.get("x", -1e9) < x1 and y0 <= tl.get("y", -1e9) < y1:
+        if p.get("template") == template and TP.plan_block(p) == block:
             if not found or p.get("created_tick", 0) >= found.get("created_tick", 0):
                 found = p
     return found

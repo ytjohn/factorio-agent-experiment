@@ -59,6 +59,15 @@ def test_rebuild_and_operator_are_exempt():
         (TMP / "rebuilds.json").unlink()
 
 
+
+def test_footprint_is_the_block_placed_in():
+    """sa-2: p1-smelting-iron-a in NN34 has top_left (-101,-51), on the street of NN23: the guard and the playbook
+    must still see NN34 (the plan's middle, or its recorded block)."""
+    plan = {"template": "p1-smelting-iron-a", "top_left": {"x": -101, "y": -51}}
+    assert TG.footprint(plan) == [-98, -48, -52, -2]
+    assert TG.footprint({**plan, "block": "NN34"}) == [-98, -48, -52, -2]
+
+
 if __name__ == "__main__":
     for n, fn in list(globals().items()):
         if n.startswith("test_"):
