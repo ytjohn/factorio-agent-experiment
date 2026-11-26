@@ -342,10 +342,17 @@ def capture_blueprint(d: Driver, agent: str, area: list) -> dict:
                  "create_blueprint")
 
 
+POLE_REACH = {"small-electric-pole": 7.5, "medium-electric-pole": 9.0, "big-electric-pole": 30.0, "substation": 18.0}
+
+
 def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "small-electric-pole",
-                    spacing: float = 7.0) -> dict:
-    """Small electric poles from start to end, at most `spacing` apart (wire reach 7.5), each on a
-    free tile centre near the straight line. Placed in order so every pole connects to the last."""
+                    spacing: float | None = None) -> dict:
+    """Poles of one kind from start to end, each within wire reach of the last (small 7.5, medium 9, big 30),
+    on a free spot near the straight line. Placed in order so every pole connects to the last."""
+    if pole not in POLE_REACH:
+        raise A.ActionError(f"pole: one of {', '.join(POLE_REACH)}")
+    reach = POLE_REACH[pole] - 0.1
+    spacing = spacing or POLE_REACH[pole] - 0.5
     dist = math.hypot(end["x"] - start["x"], end["y"] - start["y"])
     n = max(1, math.ceil(dist / spacing))
     B._need(d, agent, {pole: 1})   # reused poles need none; each placement checks its own
@@ -357,15 +364,15 @@ def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "
         # find_non_colliding_position result to a tile centre could land on a drill (E14).
         # A pole already near this point (e.g. from an earlier, interrupted run) is reused.
         existing = d.lua(f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(pole)},force='player',"
-                         f"position={{({ideal['x']}),({ideal['y']})}},radius=2}}[1] "
+                         f"position={{({ideal['x']}),({ideal['y']})}},radius={3 if reach > 10 else 2}}}[1] "
                          f"rcon.print(helpers.table_to_json(e and {{x=e.position.x,y=e.position.y}} or {{}}))")
-        if existing and (prev is None or math.hypot(existing["x"] - prev["x"], existing["y"] - prev["y"]) <= 7.4):
+        if existing and (prev is None or math.hypot(existing["x"] - prev["x"], existing["y"] - prev["y"]) <= reach):
             placed.append({**existing, "reused": True})
             prev = existing
             continue
         spot = None
-        for c in find_spots(d, pole, ideal, count=8, radius=2).get("spots") or []:
-            if prev is None or math.hypot(c["x"] - prev["x"], c["y"] - prev["y"]) <= 7.4:
+        for c in find_spots(d, pole, ideal, count=8, radius=3 if reach > 10 else 2).get("spots") or []:
+            if prev is None or math.hypot(c["x"] - prev["x"], c["y"] - prev["y"]) <= reach:
                 spot = c
                 break
         if not spot:

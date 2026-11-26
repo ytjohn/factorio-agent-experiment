@@ -22,6 +22,7 @@ Fuel source, per boiler and burner furnace (the best one any feeder gives it):
 """
 
 import json
+from pathlib import Path
 
 from driver import Driver
 
@@ -352,11 +353,24 @@ def _state(missions: list) -> dict:
     return {m["id"]: m["state"] for m in missions}
 
 
-def check(d: Driver, missions: list) -> list:
-    """Open and passing checks for the current stage; open ones first, in CHECKS order."""
+# The playbook ladder (docs/missions-playbook.toml) has no M0/M1: its first mission stands for both
+# (sa-2 session 3: no critical check ran, so 'every boiler fed by belt' couldn't be seen).
+STAGE_ALIASES = {"M0": "P1a", "M1": "P1a"}
+
+
+def check(d: Driver, missions: list, state_dir=None) -> list:
+    """Open and passing checks for the current stage; open ones first, in CHECKS order. With state_dir: the power
+    checks wait until the world's first steam block has run once (state_dir/power.json, written by the gateway):
+    before that the block is being built, not failing."""
     st = _state(missions)
-    live = [c for c in CHECKS if st.get(c["after"]) in ("active", "done")
-            and not (c.get("until") and st.get(c["until"]) == "done")]
+
+    def stage(k):
+        return st.get(k) if k in st else st.get(STAGE_ALIASES.get(k, k))
+    powered = state_dir is None or (Path(state_dir) / "power.json").exists()
+    live = [c for c in CHECKS if stage(c["after"]) in ("active", "done")
+            and not (c.get("until") and stage(c["until"]) == "done")
+            and (powered or not c["id"].startswith("power_"))
+            and not (c["id"] == "mall" and "P1a" in st)]    # the playbook builds its mall as a step, in order
     if not live:
         return []
     f = d.lua(FUEL_LUA) or {}

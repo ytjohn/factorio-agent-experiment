@@ -1013,7 +1013,7 @@ class Gateway:
     def _critical(self, missions: list) -> dict:
         """Power and fuel the whole factory stops without (scripts/critical.py), open ones first."""
         try:
-            rows = CR.check(self.d, missions)
+            rows = CR.check(self.d, missions, self.dir)
         except Exception as exc:
             return {"error": str(exc)[:160]}
         crit = [r for r in rows if r.get("level", "critical") == "critical"]
@@ -2410,7 +2410,9 @@ def _scoop(g, c, a):
 _TOOLS[-1].min_mod = (1, 0, 0)
 
 
-@_job("place_pole_line", "Lay small electric poles from start to end (each within wire reach of the last).",
-      {"start": POS, "end": POS}, ["start", "end"])
+@_job("place_pole_line", "Lay electric poles from start to end, each within wire reach of the last. pole: "
+      "small-electric-pole (default, 7.5 reach), medium-electric-pole (9) or big-electric-pole (30: long lines "
+      "between blocks).",
+      {"start": POS, "end": POS, "pole": {"type": "string", "enum": list(BL.POLE_REACH)}}, ["start", "end"])
 def _poles(g, c, a):
-    return lambda: BL.place_pole_line(g.d, a["body"], a["start"], a["end"])
+    return lambda: BL.place_pole_line(g.d, a["body"], a["start"], a["end"], a.get("pole") or "small-electric-pole")
