@@ -29,6 +29,7 @@ import critical as CR
 import belt_trace as BT
 import areas as AR
 import playbook as PB
+import template_guard as TG
 import blocks as BK
 import workshop as WS
 import world as W
@@ -544,6 +545,9 @@ class Gateway:
             job = Job(id="j" + uuid.uuid4().hex[:8], body=body, tool=t.name,
                       args={k: v for k, v in args.items() if k not in ("body", "note")}, controller=controller)
             block_warn = self._block_check(controller, t.name, args)   # refuses when enforce is 'refuse'
+            why = TG.check(self.dir, controller, t.name, args)          # built block templates stay as drawn
+            if why:
+                raise ToolError("refused", why + " Nothing done.")
             work = t.fn(self, controller, args)           # validate args before the thread starts
             self.jobs[job.id] = job
             self.running[body] = job
@@ -1291,7 +1295,16 @@ def _stocks(g, c, a):
 @_t("plan_status", "read", "A plan's progress: missing entities, furnace states, hopper/collector contents.",
     {"plan_id": {"type": "string"}}, ["plan_id"])
 def _plan_status(g, c, a):
-    return PL.plan_status(g.d, a["plan_id"])
+    st = PL.plan_status(g.d, a["plan_id"])
+    plan = PL._load().get(st["plan_id"]) or {}
+    if TG.footprint(plan):
+        f = TG.foreign(g.d, plan)
+        st["foreign"] = f[:20]
+        if f:
+            st["foreign_note"] = (f"{len(f)} things inside the block that its template doesn't have (poles aside): "
+                                  "each changes what the template does (a join, a filter, a chest). Pick them up; "
+                                  "feed the block at its ports instead.")
+    return st
 
 
 @_t("find_site", "read", "Nearest origin where a layout fits on clear ground off ore.",

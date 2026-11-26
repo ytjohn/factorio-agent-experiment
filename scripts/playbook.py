@@ -17,6 +17,7 @@ from pathlib import Path
 import blocks as BK
 import plans as PL
 import templates as TP
+import template_guard as TG
 
 DIR = TP.LIB / "playbook"
 BOOK = DIR / "playbook.toml"
@@ -107,7 +108,7 @@ def step_state(d, s: dict, st: dict) -> dict:
         return {**row, "state": "not started"}
     ps = PL.plan_status(d, plan["id"])
     missing = sum((ps.get("missing") or {}).values())
-    foreign = len(ps.get("foreign") or [])
+    foreign = len(TG.foreign(d, plan))
     run = _running(d, block)
     row.update({"plan_id": plan["id"], "built": ps.get("built"), "missing": missing, "foreign": foreign,
                 "machines": run.get("machines", 0), "working": run.get("working", 0)})
