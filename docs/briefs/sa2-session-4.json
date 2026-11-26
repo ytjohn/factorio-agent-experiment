@@ -1,0 +1,14 @@
+[
+ {
+  "to": "lead-a",
+  "text": "SESSION 4 (operator). p1-smelting-iron-a in NN34 is built but 7 of its 8 input ports get nothing: your feed reaches the block's south rows, and its other ore and coal ports have no underground entrance. NEW: fac_check_ports p1-smelting-iron-a lists each port (fed, unfed, wrong_item) with the exact fix, e.g. 'fac_place_underground entrance=(-47.5,-41.5) exit=(-52.5,-41.5)' (the exit is the block's own; only the entrance is placed). YOUR GOAL: all 8 ports fed, each with only its own item (iron ore on iron-ore-in*, coal on coal-in*, either lane; never both on one belt: a splitter doesn't sort). Work top port first. Iron patch about (42,-13), coal about (-18,-39). Belt jobs ending at a port now report that port's check (ports_here). Poles: big to cross distance, medium among drills and machines (a big pole powers only a 4x4 square). Chain each body's work, e.g. fac_place_underground {entrance, exit} then: [{\"tool\": \"place_belt\", \"args\": {\"waypoints\": [...]}}]. Success: fac_check_ports shows 8/8 fed and fac_playbook status shows p1-smelting-iron-a running."
+ },
+ {
+  "to": "lead-b",
+  "text": "SESSION 4 (operator). Power and the boiler coal belt are done: well done. p1-smelting-copper in NN14 is your step: it lacks 3 parts (fac_plan_status) and its ports are wrong. NEW: fac_check_ports p1-smelting-copper. Its coal-in port (-197.5,-40.5) carries copper ore too: ore and coal were joined onto one belt (it names the joins, first at (-207.5,-40.5)), and its 4 copper-ore-in ports have no underground entrance. YOUR GOAL: 1) place the 3 missing parts; 2) separate the feeds: one belt of copper ore to the copper-ore-in ports, one of coal to the coal-in ports, either lane, never both on one belt (a splitter doesn't sort); fac_pickup_area the mixed part; 3) the check gives the underground entrance for each unfed port. Poles: big to cross distance, medium among drills and machines. Chain each body's work (then: [...]). Success: fac_check_ports shows 8/8 fed and fac_playbook status shows p1-smelting-copper running."
+ },
+ {
+  "to": "reviewer",
+  "text": "SESSION 4 (operator). Goals: lead-a feeds all 8 input ports of p1-smelting-iron-a (NN34; 1/8 fed now); lead-b finishes p1-smelting-copper (NN14; 3 parts) and separates its ore and coal feeds (its coal port carries copper ore) and feeds all 8 ports. NEW: fac_check_ports <template> (and playbook_ports in your checkpoint) names each port's state and the fix: quote its tile and fix in your improvements. Ports take only their listed item, either lane. Poles: big poles only power a 4x4 square, so drills and machines need medium poles. Count chains (then) in job results; suggest one by name when a body sits idle."
+ }
+]
