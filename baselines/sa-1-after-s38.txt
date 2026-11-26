@@ -1,0 +1,4 @@
+sa-1 after session 38 (harness tag harness-sa1-s38), before the switch to the Nilaus playbook on a fresh map
+source: game.server_save while running (data/saves/sa-1-after-s38.zip, removed after copying); world state in state/sa-1 (kept)
+source mtime: 2026-11-26T11:10:41-05:00
+sha256: 15a03a953193ff7ec1d30dc27fd5a704eb6eaadbb0cfce21a079dee749625f07
