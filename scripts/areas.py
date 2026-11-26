@@ -209,6 +209,10 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
     if stage:
         if stage not in STAGES:
             raise ValueError(f"stage: one of {', '.join(STAGES)}")
+        # commissioning is a replacement under test; anything else is judged as built (session 34: a new circuit
+        # block defined as commissioning was never measured against running unattended, so no review could come)
+        if stage == "commissioning" and not (replaces or a.get("replaces")):
+            stage = "active"
         a["stage"] = stage
     if replaces:
         if replaces not in data["areas"] or replaces == name:

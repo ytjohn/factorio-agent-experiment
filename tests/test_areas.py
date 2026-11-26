@@ -308,6 +308,16 @@ def test_workshop_and_mall_kinds():
         assert "2 inserters put its output onto a belt or out of the area" in AR.assess(m)
 
 
+def test_commissioning_only_for_replacements():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        r = AR.define(d, "lead-a", "circuits", "C", T, [[0, 0, 10, 10]], "lead-a", [], [], "commissioning", None)
+        assert r["stage"] == "active"
+        AR.define(d, "op", "old", "Old", T, [[20, 0, 30, 10]], "lead-b", [], [], "active", None)
+        r = AR.define(d, "lead-b", "new", "New", T, [[40, 0, 50, 10]], "lead-b", [], [], "commissioning", "old")
+        assert r["stage"] == "commissioning"
+
+
 def test_job_counts():
     jobs = [{"t": 10, "tool": "deposit", "state": "done", "args": {"position": {"x": 5, "y": 5}}},
             {"t": 10, "tool": "deposit", "state": "failed", "args": {"position": {"x": 5, "y": 5}}},

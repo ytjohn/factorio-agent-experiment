@@ -133,17 +133,27 @@ local f=game.forces.player local s=game.surfaces[1]
 local labs=s.count_entities_filtered{force='player', type='lab'}
 local cur=f.current_research
 local out={labs=labs, current=cur and cur.name or nil, next={}}
-if cur or labs==0 then rcon.print(helpers.table_to_json(out)) return end
+if labs==0 then rcon.print(helpers.table_to_json(out)) return end
 local path={} local q={'rocket-silo'}
 while #q>0 do local n=table.remove(q) if not path[n] and f.technologies[n] then path[n]=true
   for p in pairs(f.technologies[n].prerequisites) do q[#q+1]=p end end end
+out.on_path = cur and path[cur.name] or false
 local st=f.get_item_production_statistics(s) local have={}
 for _,l in pairs(s.find_entities_filtered{force='player', type='lab'}) do
   for _,it in pairs(l.get_inventory(defines.inventory.lab_input).get_contents()) do have[it.name]=true end end
-local cand={}
+local cand={} out.triggers={}
 for n,t in pairs(f.technologies) do
   if path[n] and t.enabled and not t.researched then
     local ready=true for p,pt in pairs(t.prerequisites) do if not pt.researched then ready=false end end
+    local tr=t.prototype.research_trigger
+    if ready and tr then
+      local what=tr.type
+      if tr.type=='mine-entity' then what='mine '..(tr.entity and (tr.entity.name or tr.entity) or (tr.entities and table.concat(tr.entities, ',')) or '?')
+      elseif tr.type=='craft-item' then what='craft '..tostring(tr.item and (tr.item.name or tr.item) or '?')
+      elseif tr.type=='build-entity' then what='build '..tostring(tr.entity and (tr.entity.name or tr.entity) or '?') end
+      out.triggers[#out.triggers+1]={name=n, trigger=what}
+      ready=false
+    end
     local packs=true local names={}
     for _,i in pairs(t.research_unit_ingredients) do names[#names+1]=i.name
       if not have[i.name] and st.get_input_count(i.name)==0 then packs=false end end
@@ -262,11 +272,13 @@ rcon.print(helpers.table_to_json(o))
 """
 
 CHECKS = [
+    # Session 34: the labs ran physical-projectile-damage-2; military research does nothing for the rocket.
     {"id": "research_queued", "after": "M0",
-     "what": "the labs have research to do (something is being researched)",
+     "what": "the labs research something on the rocket path",
      "fix": "Queue research with fac_research: the labs stop the moment the queue is empty, and every pack made "
             "meanwhile only piles up. Queue the next techs on the path to the rocket silo (listed in measured); "
-            "queue two or three so it doesn't run dry again."},
+            "queue two or three so it doesn't run dry again. Packs spent on anything else (military, damage "
+            "upgrades) don't bring the rocket closer."},
     {"id": "power_fuel", "after": "M0",
      "what": "every boiler's fuel arrives by belt, drill or an automatically filled chest",
      "fix": "Run coal to the boiler row: coal drills -> belt along the boilers -> an inserter into each boiler "
@@ -374,10 +386,20 @@ def check(d: Driver, missions: list) -> list:
                 continue
             nxt = ", ".join(f"{t['name']} ({'+'.join(p.replace('-science-pack', '') for p in t['packs'])})"
                             for t in r.get("next") or [])
-            row.update(ok=bool(r.get("current")),
-                       measured=f"researching {r['current']}" if r.get("current") else
-                       f"NOTHING is being researched: {r['labs']} labs idle"
-                       + (f"; next on the rocket path: {nxt}" if nxt else ""))
+            cur = r.get("current")
+            trig = "; ".join(f"{t['name']} is unlocked by doing, not in the labs: {t['trigger']}"
+                             + (" (a powered pumpjack on a crude-oil well)" if "crude-oil" in t["trigger"] else "")
+                             for t in r.get("triggers") or [])
+            if cur and r.get("on_path"):
+                row.update(ok=True, measured=f"researching {cur} (on the rocket path)" + (f". Also: {trig}" if trig else ""))
+            elif cur and not r.get("next") and trig:
+                # nothing on the path can be researched in the labs yet: the gate is a trigger
+                row.update(ok=True, measured=f"researching {cur}; nothing on the rocket path can be researched in the "
+                                             f"labs until: {trig}")
+            else:
+                row.update(ok=False, measured=(f"researching {cur}, which is NOT on the rocket path" if cur else
+                                               f"NOTHING is being researched: {r['labs']} labs idle")
+                           + (f"; next on the rocket path: {nxt}" if nxt else "") + (f"; {trig}" if trig else ""))
         elif c["id"] == "ore_supply":
             o = d.lua(ORE_LUA.replace("ORES", json.dumps(SCIENCE_ORES))) or {}
             none = [n for n in SCIENCE_ORES if not (o.get(n) or {}).get("n")]
