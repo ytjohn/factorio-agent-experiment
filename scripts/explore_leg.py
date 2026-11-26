@@ -92,6 +92,31 @@ def _dist(a: dict, b: dict) -> float:
     return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
 
 
+RESCUE_MAX = 8.0        # tiles a boxed-in body is moved to open ground
+
+
+def _rescue(d: Driver, agent: str, p: dict) -> dict | None:
+    """A body with no path even 5 tiles away is boxed in (sa-2: drills and poles placed around it). Move it to the
+    nearest open spot that has a path out, at most RESCUE_MAX tiles. Returns {from, to} or None."""
+    probed = False
+    for r in (5.0, 7.0):
+        for k in range(8):
+            a = k * math.pi / 4
+            spot = d.lua(BACKOFF_LUA.format(x=p["x"] + r * math.cos(a), y=p["y"] + r * math.sin(a)))
+            if not spot:
+                continue
+            if not probed:
+                probed = True
+                probe = _walk_once(d, agent, spot, 4.0)
+                if probe["status"] != "failed" or probe.get("reason") != "no_path":
+                    return None             # it can move: the goal is what's unreachable
+            if _dist(spot, p) <= RESCUE_MAX:
+                d.call(agent, "teleport", spot)
+                d.log("rescue", agent=agent, at=p, to=spot)
+                return {"from": {"x": round(p["x"], 1), "y": round(p["y"], 1)}, "to": spot}
+    return None
+
+
 def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
     """Walk to goal, recovering from getting caught on terrain.
 
@@ -102,8 +127,13 @@ def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
     t0 = time.time()
     unsticks = 0
     total_ticks = 0
+    rescued = None
     while True:
         res = _walk_once(d, agent, goal, max(5.0, timeout_s - (time.time() - t0)))
+        if res["status"] == "failed" and res.get("reason") == "no_path" and not rescued and res.get("pos"):
+            rescued = _rescue(d, agent, res["pos"])
+            if rescued:
+                continue
         total_ticks += res.get("ticks") or 0
         if res["status"] == "stalled" and res["pos"] and _dist(res["pos"], goal) <= ARRIVE_TOLERANCE:
             res = {**res, "status": "completed", "close_enough": round(_dist(res["pos"], goal), 2)}
@@ -138,6 +168,8 @@ def walk(d: Driver, agent: str, goal: dict, timeout_s: float) -> dict:
                 _walk_once(d, agent, detour, 10.0)
         d.log("unstick", agent=agent, at=p, attempt=unsticks, moved_to=moved_to, detour=detour or None)
     res["ticks"] = total_ticks
+    if rescued:
+        res["boxed_in_moved"] = rescued
     if unsticks:
         res["unsticks"] = unsticks
     return res

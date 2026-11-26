@@ -306,14 +306,14 @@ def place_template(d: Driver, agent: str, name: str, at: dict | None = None, cle
     r = A._ok(d.call(agent, "build_blueprint", encode(pw["bp"]), pos, 0, False), "build_blueprint")
     # the template's own settings per tile (filters, recipe), so the guard and plan_status know what "as drawn" is
     drawn = {}
-    for e, w in zip(pw["bp"]["entities"], pw["world"]):
+    for e, wp in zip(pw["bp"]["entities"], pw["world"]):
         extra = {}
         if e.get("filters"):
             extra["filters"] = sorted(f["name"] for f in e["filters"] if f.get("name"))
         if e.get("recipe"):
             extra["recipe"] = e["recipe"]
         if extra:
-            drawn[(round(w["x"] * 2), round(w["y"] * 2))] = extra
+            drawn[(round(wp["x"] * 2), round(wp["y"] * 2))] = extra
     items = [{"name": g["name"], "pos": g["position"], "direction": g.get("direction"), "role": g["name"], "fuel": 0,
               **drawn.get((round(g["position"]["x"] * 2), round(g["position"]["y"] * 2)), {})}
              for g in r.get("entities") or []]

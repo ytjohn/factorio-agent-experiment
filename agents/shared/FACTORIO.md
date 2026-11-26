@@ -44,7 +44,16 @@ right and its input is wrong.
 
 - `fac_*` tools go to the gateway. Reads and instant tools answer at once. Job tools return a job id;
   the result arrives later as a `[factorio] job …` message.
-- One job per body at a time. Start jobs on all your idle bodies, then call `fac_wait`. `fac_wait`
+- **Chain a body's work: `then`.** Every job takes `then: [{tool, args}, ...]`, more jobs for the same body
+  to run in order without waiting for you, e.g. `fac_goto` ... `then: [{"tool": "build_plan", "args":
+  {"plan_id": "..."}}, {"tool": "place_belt", "args": {...}}]`. You are woken once: when the chain is done
+  (every step listed) or when a step fails (the rest doesn't run; the result says which). Give each body a
+  chain long enough to last until your next turn.
+- **Building takes from the kit by itself.** A build job (`fac_build_plan`, `fac_place_belt`,
+  `fac_place_pipe`, `fac_place`, ...) short of items walks to the kit depot, takes what it needs and carries
+  on; `fac_build_plan` keeps fetching and building until the plan is done or the kit is out. No separate
+  fetch jobs for kit materials.
+- One job (or chain) per body at a time. Start work on all your idle bodies, then call `fac_wait`. `fac_wait`
   ends your turn; you are woken by job results, messages, lease offers, finished research and mission
   changes. Don't poll with reads while waiting.
 - Job tools take an optional `note`: a short plain sentence the body says in game chat.
@@ -66,6 +75,9 @@ Picking up a working production machine is noted to the other lead and the revie
 
 ## Building outside the templates
 
+- **Patches** come from what the force has charted: bodies walking, and **radars** (one is in the kit:
+  powered, it charts a wide area around it). `fac_world_summary` lists every known patch; new ones are
+  announced. A body sent exploring (`fac_explore`) finds patches beyond the charted area.
 - `fac_find_spot` gives free spots for any entity (`on_resource` for drills; offshore pumps need a
   water edge and direction). `fac_place` / `fac_place_many` place from a body's inventory.
 - `fac_place_belt` lays a belt through axis-aligned waypoints, flowing from the first to the last

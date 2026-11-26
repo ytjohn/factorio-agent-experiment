@@ -38,6 +38,9 @@ from driver import ROOT, Driver, JobCancelled
 LEASE_TTL_S = 600
 POLL_S = 20
 SUMMARY_S = 300
+KIT_ROUNDS = 6           # build_plan: fetch-from-the-kit-and-build rounds in one job
+CHAIN_MAX = 8            # jobs a lead can queue on a body after the first ("then")
+WORLD_SCAN_S = 300       # charted chunks (bodies, radars, players) scanned for resource patches this often
 IDLE_WAKE_S = 180        # a held body idle this long wakes its lead (once per idle stretch); pool bodies wake all leads
 CRITICAL_S = 120         # critical checks re-measured this often; a change wakes every controller
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
@@ -88,11 +91,21 @@ class Job:
     started: float = field(default_factory=time.time)
     ended: float | None = None
     thread: threading.Thread | None = None
+    chain: list = field(default_factory=list)       # jobs still to run on this body after this one ("then")
+    chain_done: list = field(default_factory=list)  # earlier steps of this chain: short views
 
     def view(self) -> dict:
         return {"id": self.id, "body": self.body, "tool": self.tool, "args": self.args, "state": self.state,
                 "controller": self.controller, "secs": round((self.ended or time.time()) - self.started),
                 **({"result": self.result} if self.result is not None else {})}
+
+
+def _step_view(view: dict) -> dict:
+    """A finished chain step, short: tool, state, secs and the result's key lines."""
+    r = view.get("result") or {}
+    keep = {k: r[k] for k in ("built_now", "still_missing", "placed", "arrived", "kit_fetched", "collected", "error")
+            if k in r}
+    return {"id": view["id"], "tool": view["tool"], "state": view["state"], "secs": view["secs"], **keep}
 
 
 def _shrink(obj, limit: int = MAX_RESULT_CHARS):
@@ -130,6 +143,7 @@ class Gateway:
         self.idle_told: set = set()                # bodies whose current idle stretch was already announced
         self.critical_cache: dict = {}             # last critical check: {"t", "open": [...], "ok": [...]}
         self._last_critical = 0.0
+        self._last_world_scan = 0.0
         self._cache: dict = {}                     # small read caches for right_now: key -> (t, value)
         self.offers: dict[str, dict] = {}
         self.world_cfg = self._load_json("world.json.meta", {})
@@ -492,6 +506,12 @@ class Gateway:
                 req = ["body", *req]
             if t.kind == "job":
                 props["note"] = {"type": "string", "description": "Optional short line the body says in game chat"}
+                props["then"] = {"type": "array", "description": (
+                    "Optional: more jobs for this body to run after this one, in order, without waiting for "
+                    "you: [{\"tool\": \"build_plan\", \"args\": {\"plan_id\": \"...\"}}, ...]. You are woken "
+                    "once, when the chain finishes or a step fails (the rest then doesn't run)."),
+                    "items": {"type": "object", "properties": {"tool": {"type": "string"}, "args": {"type": "object"}},
+                              "required": ["tool"]}}
             out.append({"name": t.name, "kind": t.kind, "description": t.description,
                         "input_schema": {"type": "object", "properties": props, "required": req,
                                          "additionalProperties": False}})
@@ -537,14 +557,71 @@ class Gateway:
         return res
 
     # ------------------------------------------------------------------ jobs
-    def start_job(self, controller: str, t: Tool, args: dict) -> dict:
+    def _kit_boxes(self) -> list:
+        """[x0, y0, x1, y1] of the kit depot blocks (blocks kind 'kit')."""
+        try:
+            return [BK.bounds(b) for b, k in BK.load(self.dir)["kinds"].items() if k == "kit"]
+        except Exception:
+            return []
+
+    def _chain_steps(self, controller: str, body: str, then) -> list:
+        """Validate a 'then' list: [{tool, args}] of job tools for the same body. Raises ToolError."""
+        if then in (None, []):
+            return []
+        if not isinstance(then, list):
+            raise ToolError("bad_args", "then: a list of {tool, args} jobs to run on this body after this one")
+        if len(then) > CHAIN_MAX:
+            raise ToolError("bad_args", f"then: at most {CHAIN_MAX} jobs")
+        steps = []
+        for i, st in enumerate(then):
+            if not isinstance(st, dict) or not st.get("tool"):
+                raise ToolError("bad_args", f"then[{i}]: {{tool, args}}")
+            name = str(st["tool"]).removeprefix("fac_")
+            t = self.tools.get(name)
+            if not t or t.kind != "job":
+                raise ToolError("bad_args", f"then[{i}]: {name} is not a job tool")
+            a = dict(st.get("args") or {})
+            a.pop("then", None)
+            if a.get("body", body) != body:
+                raise ToolError("bad_args", f"then[{i}]: a chain runs on one body ({body})")
+            missing = [k for k in t.required if a.get(k) is None]
+            if missing:
+                raise ToolError("bad_args", f"then[{i}] ({name}): missing fields {missing}")
+            steps.append({"tool": name, "args": a})
+        return steps
+
+    def _continue_chain(self, job: "Job", view: dict) -> bool:
+        """After a step finished: start the next one (no wake). False if the chain ends or can't go on."""
+        if job.state != "done" or not job.chain:
+            return False
+        nxt, rest = job.chain[0], job.chain[1:]
+        t = self.tools[nxt["tool"]]
+        try:
+            self.require_lease(job.controller, job.body)
+            self.start_job(job.controller, t, {**nxt["args"], "body": job.body},
+                           chain=rest, chain_done=job.chain_done + [_step_view(view)])
+            return True
+        except ToolError as exc:
+            # the next step couldn't start: wake the lead with why, as a failed step
+            self.emit(job.controller, "wake", "job", job={
+                **view, "chain": {"done": job.chain_done + [_step_view(view)],
+                                  "stopped_at": {"tool": nxt["tool"], "args": nxt["args"],
+                                                 "error": f"{exc.code}: {exc}"[:300]},
+                                  "not_run": rest}})
+            return True
+
+    def start_job(self, controller: str, t: Tool, args: dict, chain: list | None = None,
+                  chain_done: list | None = None) -> dict:
         body = args["body"]
+        then = args.pop("then", None)
+        steps = self._chain_steps(controller, body, then) if chain is None else chain
         with self.lock:
             if body in self.running:
                 j = self.running[body]
                 raise ToolError("busy", f"{body} is running {j.tool} ({j.id}); cancel_job it or wait")
             job = Job(id="j" + uuid.uuid4().hex[:8], body=body, tool=t.name,
-                      args={k: v for k, v in args.items() if k not in ("body", "note")}, controller=controller)
+                      args={k: v for k, v in args.items() if k not in ("body", "note")}, controller=controller,
+                      chain=steps, chain_done=list(chain_done or []))
             block_warn = self._block_check(controller, t.name, args)   # refuses when enforce is 'refuse'
             why = TG.check(self.dir, controller, t.name, args)          # built block templates stay as drawn
             if why:
@@ -563,7 +640,18 @@ class Gateway:
 
         def run():
             try:
-                res = work()
+                try:
+                    res = work()
+                except B.MissingItems as exc:
+                    # building from the kit: fetch the shortfall from the depot and try once more
+                    boxes = self._kit_boxes() if job.tool in BUILD_JOBS else []
+                    if not boxes:
+                        raise
+                    got = B.kit_fetch(self.d, body, exc.short, boxes)
+                    if not got["took"]:
+                        raise A.ActionError(f"{exc} The kit depot has none of it left.")
+                    res = work()
+                    res = {**(res if isinstance(res, dict) else {"result": res}), "kit_fetched": got["took"]}
                 res = res if isinstance(res, dict) else {"result": res}
                 if job.tool in BUILD_JOBS:
                     res = {**res, "connections": self._connections_after(job)}
@@ -586,7 +674,12 @@ class Gateway:
                 self.idle_told.discard(body)
             self._append_log("jobs.jsonl", job.view())
             view = job.view()
-            self.emit(job.controller, "wake", "job", job=view)
+            if not self._continue_chain(job, view):
+                if job.chain_done or job.chain:
+                    view = {**view, "chain": {"done": job.chain_done,
+                                              **({"stopped_at_this_job": True, "not_run": job.chain}
+                                                 if job.chain else {"all_done": True})}}
+                self.emit(job.controller, "wake", "job", job=view)
             others = self.controllers() - {job.controller}
             if others:
                 self.emit(sorted(others), "ambient", "job", job={k: view[k] for k in ("id", "body", "tool", "state", "controller", "secs")})
@@ -728,8 +821,24 @@ class Gateway:
         if time.time() - self._last_critical >= CRITICAL_S:
             self.refresh_critical(missions)
         self.check_idle()
+        if time.time() - self._last_world_scan >= WORLD_SCAN_S:
+            self._last_world_scan = time.time()
+            self.scan_world()
         if time.time() - self._last_checkpoint >= CHECKPOINT_S:
             self.checkpoint()
+
+    def scan_world(self) -> None:
+        """Resource patches in every chunk the force has charted (bodies walking, radars, players): new ones are
+        told to the leads (sa-2: fac_gather knew no patch on a fresh map until a body explored)."""
+        sw = self.shared_world
+        with sw.lock:
+            upd = sw.world.update(self.d)
+            sw.world.save()
+        found = [{"id": p["id"], "name": p["name"], "center": p["center"], "tiles": p.get("tiles")}
+                 for p in upd.get("discoveries") or []]
+        if found:
+            self.emit(sorted(self.controllers() - {"operator"} - VIEWERS), "ambient", "patches_found",
+                      patches=found[:12], how="fac_world_summary lists every known patch")
 
     # ------------------------------------------------------------------ idle bodies and critical state
     def check_idle(self) -> None:
@@ -1543,7 +1652,24 @@ def _build_drill(g, c, a):
 @_job("build_plan", "Fill a plan's ghosts from this body's inventory, nearest first.", {"plan_id": {"type": "string"}},
       ["plan_id"])
 def _build_plan(g, c, a):
-    return lambda: PL.build_plan(g.d, a["body"], a["plan_id"])
+    def run():
+        res = PL.build_plan(g.d, a["body"], a["plan_id"])
+        boxes = g._kit_boxes()
+        built, fetched = res["built_now"], {}
+        for _ in range(KIT_ROUNDS):          # building from the kit: fetch what's missing, build, until done
+            if not boxes or not res.get("still_missing"):
+                break
+            got = B.kit_fetch(g.d, a["body"], res["still_missing"], boxes)
+            if not got["took"]:
+                break
+            for k, v in got["took"].items():
+                fetched[k] = fetched.get(k, 0) + v
+            res = PL.build_plan(g.d, a["body"], a["plan_id"])
+            built += res["built_now"]
+            if not res["built_now"]:
+                break
+        return {**res, "built_now": built, **({"kit_fetched": fetched} if fetched else {})}
+    return run
 
 
 @_job("load_plan", "Fuel a plan's burner inserters and stock its hoppers.",

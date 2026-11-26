@@ -133,11 +133,76 @@ def _patch(world: World, resource: str, patch_id: int | None, near: dict) -> dic
     return min(cands, key=lambda p: A.dist(p["center"], near))
 
 
+class MissingItems(A.ActionError):
+    """A job needs items the body doesn't carry. The gateway fetches them from the kit depot and retries."""
+
+    def __init__(self, short: dict, inv: dict):
+        super().__init__(f"missing items: {short} (have {inv})")
+        self.short = short
+
+
 def _need(d: Driver, agent: str, items: dict) -> None:
     inv = A.inventory(d, agent)
     short = {k: v - inv.get(k, 0) for k, v in items.items() if inv.get(k, 0) < v}
     if short:
-        raise A.ActionError(f"missing items: {short} (have {inv})")
+        raise MissingItems(short, inv)
+
+
+KIT_LUA = """
+local s=game.surfaces[1] local boxes=helpers.json_to_table([==[{boxes}]==]) local want=helpers.json_to_table([==[{items}]==])
+local out={{chests={{}}, stack={{}}}}
+for n,_ in pairs(want) do local p=prototypes.item[n] out.stack[n]=p and p.stack_size or 50 end
+for _,b in pairs(boxes) do
+  for _,c in pairs(s.find_entities_filtered{{area={{{{b[1],b[2]}},{{b[3],b[4]}}}},type='container',force='player'}}) do
+    local inv=c.get_inventory(defines.inventory.chest) local has={{}} local any=false
+    for n,_ in pairs(want) do local k=inv.get_item_count(n) if k>0 then has[n]=k any=true end end
+    if any then out.chests[#out.chests+1]={{name=c.name, position=c.position, has=has}} end
+  end
+end
+rcon.print(helpers.table_to_json(out))
+"""
+MAIN_SLOTS = 80       # a character's main inventory
+
+
+def kit_fetch(d: Driver, agent: str, items: dict, boxes: list, slots: int = MAIN_SLOTS) -> dict:
+    """Walk to the kit depot (boxes: [x0,y0,x1,y1] of kit blocks) and take `items` ({name: count}), as much as fits
+    in the body's free slots. Returns what it took and what the kit doesn't have."""
+    items = {k: int(v) for k, v in items.items() if int(v) > 0}
+    if not items or not boxes:
+        return {"took": {}, "kit_lacks": items}
+    k = d.lua(KIT_LUA.format(boxes=json.dumps(boxes), items=json.dumps(items))) or {}
+    stack = k.get("stack") or {}
+    inv = A.inventory(d, agent)
+    used = 0
+    for n, c in inv.items():
+        p = stack.get(n)
+        used += math.ceil(c / (p or 50))
+    free = max(0, slots - used - 1)
+    took, lacks, errors = {}, {}, []
+    for n, want in items.items():
+        got = 0
+        for ch in k.get("chests") or []:
+            have = (ch.get("has") or {}).get(n, 0)
+            if got >= want or have <= 0:
+                continue
+            fit = free * stack.get(n, 50)
+            take = min(want - got, have, fit)
+            if take <= 0:
+                break
+            try:
+                _near(d, agent, ch["position"])
+                A.take(d, agent, ch["name"], ch["position"], "chest", n, take)
+            except A.ActionError as exc:
+                errors.append(f"{n} from {ch['position']}: {str(exc)[:120]}")
+                continue
+            ch["has"][n] = have - take
+            got += take
+            free -= math.ceil(take / stack.get(n, 50))
+        if got:
+            took[n] = got
+        if got < want:
+            lacks[n] = want - got
+    return {"took": took, **({"not_taken": lacks} if lacks else {}), **({"errors": errors[:4]} if errors else {})}
 
 
 REACH_OK = 8.0   # character reach is 10 tiles; keep a margin
@@ -372,7 +437,9 @@ def goto(d: Driver, agent: str, x: float, y: float) -> dict:
     if res["status"] != "completed":
         raise A.ActionError(f"goto failed: {res}")
     return {"arrived": res["pos"], "distance": round(A.dist(start, res["pos"]), 1),
-            **({"unsticks": res["unsticks"]} if res.get("unsticks") else {}), "inventory": A.inventory(d, agent)}
+            **({"unsticks": res["unsticks"]} if res.get("unsticks") else {}),
+            **({"boxed_in_moved": res["boxed_in_moved"]} if res.get("boxed_in_moved") else {}),
+            "inventory": A.inventory(d, agent)}
 
 
 TECH_LUA = """
