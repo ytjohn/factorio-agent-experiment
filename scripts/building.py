@@ -398,13 +398,23 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
         it.name = entity
     dirs_lua = ("local o={} for _,it in pairs(helpers.json_to_table([==[" + json.dumps(
         [{"pos": it.pos} for it in items]) + "]==])) do "
-        f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},position=it.pos,radius=0.3}}[1] "
-        "o[#o+1]=e and e.direction or -1 end rcon.print(helpers.table_to_json(o))")
-    have = d.lua(dirs_lua) or []
+        "local e=game.surfaces[1].find_entities_filtered{type={'transport-belt','underground-belt','splitter'},position=it.pos,radius=0.3}[1] "
+        "o[#o+1]=e and {e.type, e.direction} or {'', -1} end rcon.print(helpers.table_to_json(o))")
+    raw = d.lua(dirs_lua) or []
+    # An underground end or splitter already on the route is part of the line (session 36: a belt laid from an
+    # underground exit replaced the exit with a plain belt, and the coal line stopped there). Same direction: kept.
+    # Another direction: refused, it can't be turned like a belt.
+    odd = [(it, r) for it, r in zip(items, raw) if r and r[0] in ("underground-belt", "splitter") and r[1] != it.direction]
+    if odd:
+        raise A.ActionError(
+            f"{len(odd)} tiles on this route hold an underground-belt or splitter facing another way, e.g. "
+            + ", ".join(f"({it.pos['x']},{it.pos['y']}) {r[0]}" for it, r in odd[:6])
+            + ". Nothing placed. Start or end the belt next to it, or move it first.")
+    have = [(-2 if r[0] in ("underground-belt", "splitter") else r[1]) if r else -1 for r in raw]
     # An existing belt facing the wrong way must be rotated: placing the same belt over it
     # (fast replace) keeps its old direction (session 9: corners and starts stayed wrong).
     turn = [it for it, h in zip(items, have) if h is not None and h >= 0 and h != it.direction]
-    todo = [it for it, h in zip(items, have) if h is None or h < 0]
+    todo = [it for it, h in zip(items, have) if h is None or h == -1]
     if turn and not turn_existing:
         carry_lua = ("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([it.pos for it in turn[:8]])
                      + "]==])) do local c={} for _,e in pairs(game.surfaces[1].find_entities_filtered"
@@ -465,7 +475,7 @@ def place_belt(d: Driver, agent: str, waypoints: list, entity: str = "transport-
             if now == it.direction:
                 turned += 1
                 break
-    final = d.lua(dirs_lua) or []
+    final = [r[1] if r else -1 for r in (d.lua(dirs_lua) or [])]
     wrong = [{"x": it.pos["x"], "y": it.pos["y"], "wants": it.direction, "is": f}
              for it, f in zip(items, final) if f != it.direction]
     out = {"placed": len(todo), "turned": turned, "kept": len(items) - len(todo) - len(turn), "tiles": len(items),

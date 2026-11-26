@@ -640,3 +640,21 @@ harness_issues = [
   "User interventions: prepared the NO53 coal field (7 electric drills, boiler, 2 engines) and five chat messages about it.",
   "The reviewer flagged the NO53 boiler as hand-fed while it was being built; it reads 4/4 by belt now.",
 ]
+
+[[session]]
+name = "Session 36"
+from = "2026-11-26T00:08"
+to = "2026-11-26T00:53"
+summary = "COAL BELT LAID, ONE TILE SHORT. Brief: lead-b places NN83's 5 missing parts; lead-a lays a coal belt from the operator's NO53 field north. lead-a laid it along street x=49.5 from the NO53 drills (29.5,417.5) to (49.5,-57.5), side-loading onto the existing westbound boiler coal belt at y=-58.5: about 490 belts with underground crossings at the cliffs (344.5->341.5) and two east-west lines (17.5->15.5, -50.5->-52.5). Coal stops at y=344.5: the belt laid next from (49.5,341.5) replaced the underground exit with a plain belt (a place_belt bug), so the NO53 drills sit waiting for space. lead-b called fac_plan_status with plan_id 'nn83', got 'no plan nn83', and worked its carried-over commitment instead: an underground pair under a pole on lane B, 8 unloaders onto a new y=-51.5 green belt joined to the lab column, then hand-fed gear assemblers. NN83's plan now misses 3 belts, 3 fast-inserters and 2 undergrounds, where lead-b put a long inserter, a plain inserter and the underground pair. Science near 0/min all session (green 0.3/min at the last checkpoint), labs missing packs; lead-a also worked on the NN81 copper feed."
+harness = "Commit 6df5173 (session 36 brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.51, lead-b $0.41, reviewer $0.52."
+judgement = [
+  "lead-a followed the brief and did the long job in one session: route picked, cliffs crossed with undergrounds, terminus asked of lead-b (the boiler row) and joined onto the boiler coal line.",
+  "The coal belt doesn't deliver because of the tool, not the lead: place_belt matched only transport-belt tiles, so it took an underground exit for empty ground and the game fast-replaced it.",
+  "lead-b's brief failed on a lookup: the brief named 'the NN83 plan' without its id, and the error didn't list the plans. It fell back to the reviewer's opening suggestions (sent before the brief arrived) and its own notes.",
+  "The reviewer's first review went out at 00:08, before the brief at 00:09, and set lead-b on a different NN83 repair.",
+  "No block refusals. Turns: lead-a 135 / 223 calls, lead-b 134 / 182, reviewer 8 reviews.",
+]
+harness_issues = [
+  "Fixed after the session: place_belt keeps an underground-belt or splitter facing the route's way and refuses one facing another way (it replaced them before); fac_plan_status takes a block name (NN83) as well as a plan id, lists recent plans when it finds none, and gives each missing entity's tile, direction (as fac_place takes it) and whether a ghost still marks it.",
+  "Still open: the underground exit at (49.5,341.5) is a plain belt, so the NO53 coal stops there.",
+]
