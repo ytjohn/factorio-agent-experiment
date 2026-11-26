@@ -52,6 +52,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 32 | `390d9c2` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 521 | $1.78 | 6 / 1 |
 | Session 33 | `f668e48` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 543 | $1.81 | 5 / 2 |
 | Session 34 | `1810f49` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 435 | $1.80 | 6 / 1 |
+| Session 35 | `c4e0987` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 426 | $1.68 | 5 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -989,6 +990,33 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 **Harness issues:**
 
 - research_queued accepts any research; it should want the rocket path.
+
+## Session 35
+
+2026-11-25 21:08 to 21:54. OIL-PROCESSING UNLOCKED. Brief: a pumpjack on the NN87 wells (a trigger tech), belt-feed the NN81 circuit block. lead-b ran a pole line to NN87 and placed pumpjacks (oil-field area on NN87); oil-processing researched and the queue is on the rocket path (plastics, flammables, sulfur-processing). lead-a built NN81's iron feed from the bus column (splitter at x=143.5, filtered feeders into both circuit assemblers, an underground crossing the outflow), circuits 14/min draining west on their own; mall set to replace (mall-2 on NN91, nothing built). Best checkpoint: red 38/min, green 17/min, circuits 22.8/min, iron 109/min. The user prepared the NO53 coal field (7 electric drills, boiler, 2 steam engines, coal-fed) for the long belt north. NN83 still misses 3 fast inserters and 2 undergrounds (its internal unloaders): lead-b drained the component assemblers by hand instead of placing them.
+
+**Setup:** Commit c4e0987 (research on the rocket path, trigger techs named, commissioning only for replacements), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.44, lead-b $0.76, reviewer $0.48.
+
+**Harness:** commit `c4e0987934`; 82 lead tools (50195 chars, `fae6004504d1`); prompts lead-a `a01943f`, lead-b `072e8da`, reviewer `0777f83`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 146 | $0.44 | 76k | 228 | 18 | refused 18 | 22 |
+| lead-b | otari/or-glm-flash | high | 271 | $0.76 | 83k | 385 | 51 | refused 50 bad_args 1 | 33 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 9 | $0.48 | 62k | 17 | 0 |  | 0 |
+
+**Model judgement:**
+
+- The trigger tech in the brief worked: lead-b unlocked oil-processing early in the session, and the research queue moved onto the rocket path.
+- lead-b hand-drained NN83's component assemblers in a loop rather than checking fac_plan_status, which shows the 5 missing ghosts that are the unloaders.
+- The circuits and mall areas, now active, were judged: the mall went through review to replace.
+- 3 block refusals; lead-b's other 50 refusals were mostly busy bodies.
+- Turn sizes: lead-a 145 turns / 228 calls (median 158, one turn of 26k), lead-b 271 / 385 (median 304, largest 11k).
+
+**Harness issues:**
+
+- User interventions: prepared the NO53 coal field (7 electric drills, boiler, 2 engines) and five chat messages about it.
+- The reviewer flagged the NO53 boiler as hand-fed while it was being built; it reads 4/4 by belt now.
 
 ## Unlabelled transcripts
 
