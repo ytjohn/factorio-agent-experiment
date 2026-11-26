@@ -56,6 +56,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 36 | `6df5173` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 277 | $1.45 | 5 / 2 |
 | Session 37 | `9412bac` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 388 | $1.64 | 6 / 1 |
 | Session 38 | `ca3dea3`+2 / `fae6004` | m5cave:flashnext-oq6e, or-glm-flash | claude-sonnet-5-5 | 337 | $1.26 | 4 / 2 |
+| sa-2 session 1 | `7f3fded` / `1ab346f` | m5cave:flashnext-oq6e, or-glm-flash | claude-sonnet-5-5 | 403 | $0.89 | 4 / 5 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -1101,6 +1102,35 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 - fac_plan_status reports no foreign entities inside a template's footprint (the extra belt join that broke NN83's pack lanes).
 - Commissioning areas have no deadline and no limit per product.
 
+## sa-2 session 1
+
+2026-11-26 12:53 to 13:38. FIRST PLAYBOOK SESSION, fresh world sa-2 (seed 1331634487, anchor NN23, kit in NN42, steam block NM48). Both leads took their brief step and built from the kit. lead-a (GLM Flash, 3 bodies with agent_5 from the pool) built p1-smelting-iron-a in NN34 to 1157/1158 parts (one medium pole missing at (-97.5,-47.5)), nothing foreign; its ore/coal feeds from the east were started (belt routes along y=-10.5/-8.5 blocked or short of items) and 6 iron drills placed, unpowered. lead-b (local Qwen Flash-Next) placed the steam block to 89/332 (10 boilers, 20 engines), an offshore pump and 33 pipe pieces, 11 coal drills on the NE patch and 4 big poles; the boilers report no_input_fluid (the water run doesn't reach the water port) and no engine ever ran. It hand-fed boilers with coal and wood early on (pressed by the 'Power: OUT' line and the reviewer). Nothing runs at the end; P1a 0/4.
+
+**Setup:** Commit 7f3fded at start; mid-session gateway restart with d54be3b (plan block fix); operator note to the reviewer at ~13:12. Cost lead-a $0.41, lead-b $0 (local), reviewer $0.48.
+
+**Harness:** commit `7f3fdeda4e`; 84 lead tools (52319 chars, `1ab346f22d1d`); prompts lead-a `5c8f00f`, lead-b `59e183b`, reviewer `a4bef53`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 198 | $0.41 | 80k | 250 | 47 | refused 39 bad_args 8 | 29 |
+| lead-b | otari/m5cave:flashnext-oq6e | high | 194 | $0.00 | 85k | 256 | 12 | refused 8 bad_args 4 | 26 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 11 | $0.48 | 39k | 14 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Building to plan from a generated brief and a kit works: 1157 parts of a 160-furnace block in one session with nothing foreign, the first time a lead built a whole template without improvising inside it.
+- Bodies were busy 23-57% of the session: every fetch/build/retry costs a lead turn (20-60 s), and fast failures (missing items, blocked belt tiles) idle a body after one second.
+- The reviewer and the right-now line treated a steam block under construction as 'power out' and asked for hand-fuelling of boilers without water.
+- The outside feeds are the hard part, as expected: long belts across the base's east side, routes blocked by the leads' own pieces, undergrounds over 5 tiles, pipes into tiles that already hold pipe.
+
+**Harness issues:**
+
+- Fixed mid-session (d54be3b): a block template's top_left can sit on the previous block's street, so the guard and fac_playbook status took NN23 for NN34.
+- Fixed after (0f1c6e4): 'Power: not on yet' until a steam engine has run once; reviewer rule: a block being built is progress.
+- Fixed after (197e6e7): fac_collect didn't know steel chests, so every collect from the kit failed.
+- fac_gather has no patches on a fresh world (state/<world>/world.json fills only as bodies chart).
+- Proposed: build jobs fetch missing items from the kit depot themselves; a then:[...] job chain per body.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -1116,6 +1146,6 @@ Tests and smoke runs outside any session window.
 | 2026-11-24 20:10 | reviewer | anthropic/claude-sonnet-5-5 | 1 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T01-10-53-435Z_01a21041-6efb-73ec-bbe4-87eaedfae773.jsonl` |
 | 2026-11-24 21:35 | lead-a | otari/or-glm-flash | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T02-35-46-418Z_01a2108f-2572-7f7a-8a43-f36328fd0147.jsonl` |
 | 2026-11-24 21:35 | reviewer | anthropic/claude-sonnet-5-5 | 4 | $0.12 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T02-35-50-384Z_01a2108f-34f0-766d-af75-36c560f56d43.jsonl` |
-| 2026-11-26 12:53 | lead-a | otari/or-glm-flash | 198 | $0.41 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T17-53-10-287Z_01a218fd-688f-74a2-be7d-2f22590431b8.jsonl` |
-| 2026-11-26 12:53 | lead-b | otari/m5cave:flashnext-oq6e | 194 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T17-53-12-324Z_01a218fd-7084-7287-a94c-9f9eb06743c1.jsonl` |
-| 2026-11-26 12:53 | reviewer | anthropic/claude-sonnet-5-5 | 11 | $0.48 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T17-53-14-256Z_01a218fd-7810-7917-a28e-e589b0ada96d.jsonl` |
+| 2026-11-26 14:21 | lead-a | otari/or-glm-flash | 68 | $0.25 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T19-21-01-523Z_01a2194d-d753-7112-905f-5a78af37eaec.jsonl` |
+| 2026-11-26 14:21 | lead-b | otari/m5cave:flashnext-oq6e | 110 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T19-21-03-571Z_01a2194d-df53-7b3b-bc29-0cb2c3356745.jsonl` |
+| 2026-11-26 14:21 | reviewer | anthropic/claude-sonnet-5-5 | 8 | $0.40 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T19-21-05-689Z_01a2194d-e799-7ac5-b417-56fcd0301a5d.jsonl` |

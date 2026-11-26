@@ -713,3 +713,20 @@ harness_issues = [
   "fac_gather has no patches on a fresh world (state/<world>/world.json fills only as bodies chart).",
   "Proposed: build jobs fetch missing items from the kit depot themselves; a then:[...] job chain per body.",
 ]
+
+[[session]]
+name = "sa-2 session 2"
+from = "2026-11-26T14:21"
+to = "2026-11-26T15:06"
+summary = "FIRST POWER. lead-b finished the steam block in one fac_build_plan job (240 parts in 166 s, missing parts fetched from the kit by the job) and replaced the broken water run (29 single pickups, then fac_place_pipe from the pump to the water port): nilaus-steam-power RUNNING, 30 boilers and 60 engines working, P1a's steam criterion met. Fuel is still by hand (keep_fueled duties from both leads; 12 of 13 coal drills unpowered, a pole gap near (-7.5,-346.5)). lead-a placed NN34's last pole (p1-smelting-iron-a 1158/1158, nothing foreign) but the block isn't powered and gets no ore: 'built, not running'. 1 of 14 playbook steps running."
+harness = "Commit 1db331c (then-chains, kit fetch in build jobs, boxed-in rescue, patch scan) + sa2-session-2 brief. Cost lead-a $0.25, lead-b $0 (local), reviewer $0.40."
+judgement = [
+  "Building from the kit inside the job removed the fetch/build round trips: a 332-part block in one job.",
+  "Neither lead used then-chains (0 chain wakes) despite the brief and the guide; bodies were busy 7-76% (agent_4 7% after finishing the steam block).",
+  "Clearing a broken run took 29 one-piece pickup jobs: a bulk pickup-in-area job would make that one job.",
+  "Both leads' keep_fueled duties are the hand-fuel pattern of sa-1; the coal belt and the coal drills' power are what is left for unattended power.",
+]
+harness_issues = [
+  "No bulk pickup (area/kind) job.",
+  "then-chains unused: the models don't discover them from the guide and tool schema alone.",
+]
