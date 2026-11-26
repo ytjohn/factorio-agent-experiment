@@ -2,6 +2,11 @@
 """Create a fresh play world (docs/gateway.md "Worlds").
 
   python3 scripts/new_world.py <world_id> [--seed N] [--bodies 3] [--space-age] [--split lead-a:1,lead-b:1]
+                               [--no-cliffs] [--playbook ANCHOR_BLOCK]
+
+--no-cliffs: no cliffs (cliff explosives need Vulcanus). --playbook NP53: a playbook world (docs/playbook.md):
+the playbook mission ladder and the anchor block where the phase base's bus row 0 goes (scripts/scout_world.py
+finds one). The kit is stocked separately (scripts/stock_kit.py).
 
 Steps (the server must be stopped; this script starts it at the end):
   1. worlds/<world_id>/: map-gen-settings.json (enemies off), map-settings.json (no expansion),
@@ -39,7 +44,7 @@ def server_active() -> bool:
     return subprocess.run(["systemctl", "--user", "is-active", "--quiet", SERVICE]).returncode == 0
 
 
-def map_settings(world_dir: Path, seed: int | None) -> None:
+def map_settings(world_dir: Path, seed: int | None, cliffs: bool = True) -> None:
     gen = json.loads((FACTORIO_HOME / "data/map-gen-settings.example.json").read_text())
     gen = {k: v for k, v in gen.items() if not k.startswith("_")}
     gen["peaceful_mode"] = True
@@ -47,6 +52,8 @@ def map_settings(world_dir: Path, seed: int | None) -> None:
     gen["autoplace_controls"]["enemy-base"] = {"frequency": 0, "size": 0, "richness": 0}
     if seed is not None:
         gen["seed"] = seed
+    if not cliffs:
+        gen["cliff_settings"] = {**gen.get("cliff_settings", {}), "richness": 0}
     (world_dir / "map-gen-settings.json").write_text(json.dumps(gen, indent=1) + "\n")
     ms = json.loads((FACTORIO_HOME / "data/map-settings.example.json").read_text())
     ms = {k: v for k, v in ms.items() if not k.startswith("_")}
@@ -93,6 +100,8 @@ def main() -> None:
     ap.add_argument("--bodies", type=int, default=3)
     ap.add_argument("--space-age", action="store_true")
     ap.add_argument("--split", default="", help="initial leases, e.g. lead-a:1,lead-b:1 (rest in the pool)")
+    ap.add_argument("--no-cliffs", action="store_true")
+    ap.add_argument("--playbook", metavar="ANCHOR_BLOCK", help="a playbook world anchored at this block")
     a = ap.parse_args()
     if server_active():
         sys.exit(f"stop the server first: systemctl --user stop {SERVICE}")
@@ -102,7 +111,7 @@ def main() -> None:
 
     wd = ROOT / "worlds" / a.world_id
     wd.mkdir(parents=True, exist_ok=True)
-    map_settings(wd, a.seed)
+    map_settings(wd, a.seed, cliffs=not a.no_cliffs)
     mod_list(a.space_age)
 
     cfg = ROOT / "data/config.ini"
@@ -140,6 +149,11 @@ def main() -> None:
     st = ROOT / "state" / a.world_id
     st.mkdir(parents=True, exist_ok=True)
     (st / "world.json.meta").write_text(json.dumps({**world, "created": time.time()}, indent=1))
+    if a.playbook:
+        import playbook as PB
+        (st / "world-config.json").write_text(json.dumps({"missions": "docs/missions-playbook.toml"}, indent=1))
+        world["playbook"] = PB.set_anchor(st, a.playbook, "operator")["anchor"]
+        (wd / "world.json").write_text(json.dumps(world, indent=1) + "\n")
     print(json.dumps({"seed": seed, "enemies_on_map": enemies, "bodies": bodies, "leases": leases}))
     d.close()
 
