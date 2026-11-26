@@ -658,3 +658,21 @@ harness_issues = [
   "Fixed after the session: place_belt keeps an underground-belt or splitter facing the route's way and refuses one facing another way (it replaced them before); fac_plan_status takes a block name (NN83) as well as a plan id, lists recent plans when it finds none, and gives each missing entity's tile, direction (as fac_place takes it) and whether a ghost still marks it.",
   "Still open: the underground exit at (49.5,341.5) is a plain belt, so the NO53 coal stops there.",
 ]
+
+[[session]]
+name = "Session 37"
+from = "2026-11-26T07:25"
+to = "2026-11-26T08:10"
+summary = "BOTH BRIEF GOALS DONE. The brief went out before the controllers started (queued, delivered on connect); the reviewer's first review (07:25) restated it, step for step, with nothing competing. lead-a rebuilt the NO53 underground pair (49.5,344.5)->(49.5,341.5) and traced coal from the field to the boiler line: the belt is full end to end (coal 227/min in the 07:43 window while it filled). lead-b cleared its own pieces off NN83's plan tiles, placed the missing parts and turned the wrong-way inserters: fac_plan_status NN83 clean, 240/240. NN83 still starves: iron reaches its port on one lane only (the bus column at x=112.5 lost its underground under the copper line at (112.5,-65.5)->(112.5,-63.5) and now side-loads onto y=-63.5), and the splitter-to-underground inside the block passes only the other lane, so the gear assemblers get none; its circuits-in port (152.5,-58.5) is empty. Science: red 4/min, green 3.7/min at best. lead-a chose replace for the circuits block (circuits-2 in NN90, 5 machines unpowered) and put a chest terminus for iron at (70.5,-132.5)."
+harness = "Commit 9412bac (brief before start, reviewer reads it first, plan_status directions; session 37 brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.56, lead-b $0.63, reviewer $0.44."
+judgement = [
+  "Sending the brief before the controllers start worked: all three opened on it, and the reviewer's first review was the brief turned into steps.",
+  "A brief with exact tiles, ids and success checks was done by both leads in one session; the session 36 brief with a vague 'the NN83 plan' was not.",
+  "fac_plan_status with tiles and directions let lead-b undo its own improvising instead of arguing with the template.",
+  "Built to plan isn't running: a template's inputs have to arrive the way the template expects (iron on both lanes, circuits at the circuits port).",
+  "The reviewer read the coal rate drop (227 -> 32/min) as a possible break; the belt is full and the rate is what the boilers burn.",
+  "lead-b's insert jobs: 20 done, 15 failed (hand-priming NN83).",
+]
+harness_issues = [
+  "The x=112.5 underground pair under the copper line is gone with no removal recorded: likely the old place_belt bug (fixed after session 36) fast-replacing undergrounds.",
+]

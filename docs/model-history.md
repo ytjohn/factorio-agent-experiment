@@ -53,6 +53,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 33 | `f668e48` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 543 | $1.81 | 5 / 2 |
 | Session 34 | `1810f49` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 435 | $1.80 | 6 / 1 |
 | Session 35 | `c4e0987` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 426 | $1.68 | 5 / 2 |
+| Session 36 | `6df5173` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 277 | $1.45 | 5 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -1018,6 +1019,33 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 - User interventions: prepared the NO53 coal field (7 electric drills, boiler, 2 engines) and five chat messages about it.
 - The reviewer flagged the NO53 boiler as hand-fed while it was being built; it reads 4/4 by belt now.
 
+## Session 36
+
+2026-11-26 00:08 to 00:53. COAL BELT LAID, ONE TILE SHORT. Brief: lead-b places NN83's 5 missing parts; lead-a lays a coal belt from the operator's NO53 field north. lead-a laid it along street x=49.5 from the NO53 drills (29.5,417.5) to (49.5,-57.5), side-loading onto the existing westbound boiler coal belt at y=-58.5: about 490 belts with underground crossings at the cliffs (344.5->341.5) and two east-west lines (17.5->15.5, -50.5->-52.5). Coal stops at y=344.5: the belt laid next from (49.5,341.5) replaced the underground exit with a plain belt (a place_belt bug), so the NO53 drills sit waiting for space. lead-b called fac_plan_status with plan_id 'nn83', got 'no plan nn83', and worked its carried-over commitment instead: an underground pair under a pole on lane B, 8 unloaders onto a new y=-51.5 green belt joined to the lab column, then hand-fed gear assemblers. NN83's plan now misses 3 belts, 3 fast-inserters and 2 undergrounds, where lead-b put a long inserter, a plain inserter and the underground pair. Science near 0/min all session (green 0.3/min at the last checkpoint), labs missing packs; lead-a also worked on the NN81 copper feed.
+
+**Setup:** Commit 6df5173 (session 36 brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.51, lead-b $0.41, reviewer $0.52.
+
+**Harness:** commit `6df5173374`; 82 lead tools (50195 chars, `fae6004504d1`); prompts lead-a `a01943f`, lead-b `072e8da`, reviewer `0777f83`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 135 | $0.51 | 91k | 223 | 7 | refused 6 bad_args 1 | 29 |
+| lead-b | otari/or-glm-flash | high | 134 | $0.41 | 82k | 182 | 12 | refused 11 bad_args 1 | 13 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 8 | $0.52 | 68k | 14 | 0 |  | 0 |
+
+**Model judgement:**
+
+- lead-a followed the brief and did the long job in one session: route picked, cliffs crossed with undergrounds, terminus asked of lead-b (the boiler row) and joined onto the boiler coal line.
+- The coal belt doesn't deliver because of the tool, not the lead: place_belt matched only transport-belt tiles, so it took an underground exit for empty ground and the game fast-replaced it.
+- lead-b's brief failed on a lookup: the brief named 'the NN83 plan' without its id, and the error didn't list the plans. It fell back to the reviewer's opening suggestions (sent before the brief arrived) and its own notes.
+- The reviewer's first review went out at 00:08, before the brief at 00:09, and set lead-b on a different NN83 repair.
+- No block refusals. Turns: lead-a 135 / 223 calls, lead-b 134 / 182, reviewer 8 reviews.
+
+**Harness issues:**
+
+- Fixed after the session: place_belt keeps an underground-belt or splitter facing the route's way and refuses one facing another way (it replaced them before); fac_plan_status takes a block name (NN83) as well as a plan id, lists recent plans when it finds none, and gives each missing entity's tile, direction (as fac_place takes it) and whether a ghost still marks it.
+- Still open: the underground exit at (49.5,341.5) is a plain belt, so the NO53 coal stops there.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -1033,6 +1061,6 @@ Tests and smoke runs outside any session window.
 | 2026-11-24 20:10 | reviewer | anthropic/claude-sonnet-5-5 | 1 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T01-10-53-435Z_01a21041-6efb-73ec-bbe4-87eaedfae773.jsonl` |
 | 2026-11-24 21:35 | lead-a | otari/or-glm-flash | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T02-35-46-418Z_01a2108f-2572-7f7a-8a43-f36328fd0147.jsonl` |
 | 2026-11-24 21:35 | reviewer | anthropic/claude-sonnet-5-5 | 4 | $0.12 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T02-35-50-384Z_01a2108f-34f0-766d-af75-36c560f56d43.jsonl` |
-| 2026-11-26 00:08 | lead-a | otari/or-glm-flash | 135 | $0.51 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T05-08-23-097Z_01a21641-39b9-7822-b13a-ab76be07e895.jsonl` |
-| 2026-11-26 00:08 | lead-b | otari/or-glm-flash | 134 | $0.41 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T05-08-25-099Z_01a21641-418b-7cf1-9c5f-5d99fbca1a02.jsonl` |
-| 2026-11-26 00:08 | reviewer | anthropic/claude-sonnet-5-5 | 8 | $0.52 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T05-08-27-116Z_01a21641-496c-7967-b815-2556d5a7035b.jsonl` |
+| 2026-11-26 07:25 | lead-a | otari/or-glm-flash | 146 | $0.56 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T12-25-25-030Z_01a217d1-5726-7912-a09e-90eafcdf5d14.jsonl` |
+| 2026-11-26 07:25 | lead-b | otari/or-glm-flash | 235 | $0.63 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T12-25-26-913Z_01a217d1-5e81-7c1d-83e1-2c3ce6af6fe2.jsonl` |
+| 2026-11-26 07:25 | reviewer | anthropic/claude-sonnet-5-5 | 7 | $0.44 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T12-25-28-914Z_01a217d1-6652-77fe-9c03-0065dfc4eb22.jsonl` |
