@@ -118,6 +118,7 @@ class Gateway:
         # Per-world state files for the existing modules
         W.STATE = self.dir / "world.json"
         PL.PLANS = self.dir / "plans.json"
+        PG.configure(self.dir)                         # the world's mission ladder (world-config.json)
         self.lock = threading.RLock()
         self.listeners: dict[str, Callable[[dict], None]] = {}
         self.backlog: dict[str, deque] = {}

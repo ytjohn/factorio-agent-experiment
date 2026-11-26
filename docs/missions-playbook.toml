@@ -1,0 +1,101 @@
+# Mission ladder for a playbook world (Nilaus's Nauvis base from a starter kit; see docs/playbook.md).
+# A world uses it with state/<world>/world-config.json: {"missions": "docs/missions-playbook.toml"}.
+# Same criteria as docs/missions.toml, plus:
+#
+#   { playbook_running = N, phase = P }    >= N steps of playbook phase P running (fac_playbook status:
+#                                          built to the template, nothing foreign, half its machines working)
+#
+# The kit (blueprints/playbook/kit-phase1.json) hands over Phase 1's items and its 17 techs, so the old M0
+# (bootstrap) and most of M1 (automation, logistics, steel, automation-2) are given: this ladder scores what
+# the run can show, building Nilaus's blocks to plan and running them, then earning Phase 2.
+
+[[mission]]
+id = "P1a"
+title = "Power and plates: the steam block, iron and copper smelting, the bus between them"
+needs = []
+notes = """
+The first three playbook steps (iron smelting, copper smelting, the bus section between them) built to their
+templates and running, with ore and coal belted in from the patches and the steam block powering them.
+"""
+criteria = [
+  { built = "steam-engine", count = 10, status = "working" },
+  { playbook_running = 3, phase = 1 },
+  { rate = "iron-plate", per_min = 300 },
+  { rate = "copper-plate", per_min = 200 },
+]
+
+[[mission]]
+id = "P1b"
+title = "Phase 1 science: green circuits, the science block and the labs"
+needs = ["P1a"]
+notes = """
+Steps through p1-labs running: plates up the bus into green circuits, both into the science block, packs into
+the 13 labs. Research is queued toward Phase 2 (oil-processing first: in Space Age it unlocks when a pumpjack
+mines crude, not in the labs).
+"""
+criteria = [
+  { playbook_running = 8, phase = 1 },
+  { consumed = "automation-science-pack", per_min = 30 },
+  { consumed = "logistic-science-pack", per_min = 30 },
+  { consumed = "military-science-pack", per_min = 10 },
+]
+
+[[mission]]
+id = "P1"
+title = "Phase 1 complete: every block built to plan and running, the mall stocking"
+needs = ["P1b"]
+criteria = [
+  { playbook_running = 13, phase = 1 },
+  { consumed = "automation-science-pack", per_min = 60 },
+  { consumed = "logistic-science-pack", per_min = 60 },
+]
+
+[[mission]]
+id = "P2a"
+title = "Phase 2 research gates: oil, plastics, blue science, robots"
+needs = ["P1b"]
+notes = "Earned in the labs (and oil-processing by a pumpjack): nothing past Phase 1 comes in the kit."
+criteria = [
+  { tech = "oil-processing" },
+  { tech = "plastics" },
+  { tech = "advanced-circuit" },
+  { tech = "chemical-science-pack" },
+  { tech = "robotics" },
+  { research_path = "rocket-silo", count = 20 },
+]
+
+[[mission]]
+id = "P2b"
+title = "Phase 2 blocks: oil, red circuits, blue science running"
+needs = ["P1", "P2a"]
+notes = "The Phase 2 steps are written into blueprints/playbook/playbook.toml when Phase 1 is done."
+criteria = [
+  { built = "oil-refinery", count = 4, status = "working" },
+  { rate = "advanced-circuit", per_min = 20 },
+  { consumed = "chemical-science-pack", per_min = 20 },
+]
+
+[[mission]]
+id = "P2c"
+title = "Rocket intermediates"
+needs = ["P2b"]
+criteria = [
+  { tech = "processing-unit" },
+  { tech = "low-density-structure" },
+  { tech = "rocket-fuel" },
+  { tech = "logistic-robotics" },
+  { produced = "processing-unit", count = 60 },
+  { produced = "low-density-structure", count = 60 },
+  { produced = "rocket-fuel", count = 60 },
+]
+
+[[mission]]
+id = "P2"
+title = "Rocket silo and launch"
+needs = ["P2c"]
+criteria = [
+  { tech = "rocket-silo" },
+  { built = "rocket-silo", count = 1 },
+  { produced = "rocket-part", count = 50 },
+  { rockets = 1 },
+]

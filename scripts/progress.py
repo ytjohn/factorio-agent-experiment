@@ -14,6 +14,19 @@ import tomllib
 from driver import ROOT, Driver
 
 MISSIONS = ROOT / "docs" / "missions.toml"
+STATE_DIR = None        # the gateway sets it: playbook criteria read state/<world>/playbook.json
+
+
+def configure(state_dir) -> None:
+    """A world picks its ladder in state/<world>/world-config.json ({"missions": "docs/missions-playbook.toml"})."""
+    global MISSIONS, STATE_DIR
+    from pathlib import Path
+    STATE_DIR = Path(state_dir)
+    cfg = STATE_DIR / "world-config.json"
+    if cfg.exists():
+        m = json.loads(cfg.read_text()).get("missions")
+        if m:
+            MISSIONS = ROOT / m
 
 # Rates are per-minute averages over ten minutes (LuaFlowStatistics.get_flow_count without
 # count=true). Entity status names come from defines.entity_status.
@@ -48,6 +61,9 @@ rcon.print(helpers.table_to_json(out))
 
 
 def describe(c: dict) -> str:
+    if "playbook_running" in c:
+        return (f"{c['playbook_running']} playbook steps" + (f" of phase {c['phase']}" if c.get("phase") else "")
+                + " running (fac_playbook status)")
     if "tech" in c:
         return f"research {c['tech']}"
     if "rate" in c:
@@ -66,7 +82,7 @@ def describe(c: dict) -> str:
 def passes(c: dict, v) -> bool:
     if "tech" in c:
         return bool(v)
-    want = c.get("per_min", c.get("count", c.get("rockets", 0)))
+    want = c.get("per_min", c.get("count", c.get("rockets", c.get("playbook_running", 0))))
     return (v or 0) >= want
 
 
@@ -76,6 +92,14 @@ def evaluate(d: Driver) -> list[dict]:
     values = d.lua(EVAL_LUA % json.dumps(flat)) or []
     if isinstance(values, dict):   # table_to_json may key a sparse array by index
         values = [values.get(str(i + 1)) for i in range(len(flat))]
+    values = list(values) + [None] * (len(flat) - len(values))
+    if any("playbook_running" in c for c in flat) and STATE_DIR is not None:
+        import playbook as PB
+        rows = PB.status(d, STATE_DIR)["steps"]
+        for k, c in enumerate(flat):
+            if "playbook_running" in c:
+                values[k] = sum(1 for r in rows if r["state"] == "running"
+                                and (not c.get("phase") or r["phase"] == c["phase"]))
     i, done, result = 0, set(), []
     for m in missions:
         crit = []

@@ -1,402 +1,72 @@
 [
  {
-  "id": "L1",
-  "text": "When labs stop, check which science pack is missing before touching the feed; filtered inserters in a lab feed are deliberate. Never put non-science items into a lab-feed chest.",
-  "by": "operator",
-  "curated_by": "reviewer",
-  "t": 1795398542,
-  "from": "p85b3fa"
- },
- {
-  "id": "L2",
-  "text": "When many electric machines across the base show no_power at once, check the boiler/fuel supply first \u2014 a single dead boiler looks like dozens of unrelated machine failures.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795399609,
-  "from": "p79c362"
- },
- {
-  "id": "L3",
-  "text": "A body can fail no_path through a corridor that looks walkable: a 1x1 entity opposite a 3x3 one narrows the lane too much. Move or remove the small blocker, or route around.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795400816,
-  "from": "pa16e2f"
- },
- {
-  "id": "L5",
-  "text": "Chests and inserters can't be hand-placed on resource-ore tiles (\"Cannot place entity\" with no reason given). Use fac_find_spot, or place via ghost/template/plan builds which are allowed on ore.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795400816,
-  "from": "p3a595c"
- },
- {
-  "id": "L6",
-  "text": "The connection checker can miss a reversed inserter when both ends are valid entities (e.g. chest-to-assembler either way looks fine); verify an inserter's facing/direction directly when items seem to flow the wrong way.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795400816,
-  "from": "pca3445"
- },
- {
   "id": "L7",
-  "text": "Every belt line needs a terminus (inserter into a chest or machine) that removes items. A line fed from both ends with no terminus recirculates and jams every machine feeding it. Also: chests/inserters can't be placed on ore tiles \u2014 route ore onto a belt to machines on clear ground.",
+  "text": "Every belt line needs a terminus that removes items (an inserter into a machine or chest). A line with no terminus backs up, and a line fed from both ends with none recirculates and jams every machine feeding it.",
   "by": "lead-b",
   "curated_by": "reviewer",
   "t": 1795406646,
-  "from": "p7d85cf"
- },
- {
-  "id": "L8",
-  "text": "When a build's middle section is structurally broken (e.g. walled in on both sides, no terminus possible), stop micro-fixing it \u2014 retire that area and rebuild from a plan/template instead.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795406646,
-  "from": "p1c20cc"
- },
- {
-  "id": "L9",
-  "text": "If a mission criterion is met in one window but open again next, its feed is intermittent (hand-fed or buffered) rather than belt-fed. Treat a one-time pass as a warning, not done, and fix the feed to be continuous.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795406872,
-  "from": "p5e1b53"
- },
- {
-  "id": "L12",
-  "text": "Before feeding any belt line, verify what its terminus actually consumes (not just what feeds it) \u2014 misreading a middle belt's direction can mean feeding ore into what is actually a plate-output line for a long time undetected.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795409279,
-  "from": "pcb5d5e"
- },
- {
-  "id": "L13",
-  "text": "An inserter's direction (dir) is the side it PICKS UP from; it drops on the opposite side. Verified on all 124 inserters in the base (2026-11-22).",
-  "by": "operator",
-  "curated_by": "operator",
-  "t": 1795409438,
-  "from": "p1b369a"
- },
- {
-  "id": "L14",
-  "text": "fac_place_belt flows from the first waypoint to the last. A belt already on a tile is rotated to fit (placing over it never turned it); check WRONG_DIRECTION in the result.",
-  "by": "operator",
-  "curated_by": "operator",
-  "t": 1795409438,
-  "from": "pb107c6"
+  "from": "p7d85cf",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  },
  {
   "id": "L15",
-  "text": "A belt ending into the SIDE of another belt (side-loading) does transfer: its items go onto the near lane of the other belt. It stops only when that lane is full and not moving, which looks like 'the merge doesn't work'. Check the target lane's contents (fac_entities / check_connections contamination): a lane packed with the wrong item (e.g. science packs on a copper line) blocks every join into it. Verified at (29.5,-30.5) and (34.5,-87.5), 2026-11-23.",
+  "text": "A belt ending into the SIDE of another belt puts its items onto the near lane only. It stops only when that lane is full and not moving, which looks like 'the merge doesn't work': check the target lane's contents. A template input that wants one lane (its port note says so) is fed by side-loading onto that lane.",
   "by": "operator",
   "curated_by": "operator",
   "t": 1795429244,
-  "from": "p0fcebe"
- },
- {
-  "id": "L16",
-  "text": "Inserter dir = the side it picks up from (north = smaller y). Work out the pick tile from coordinates and read the placement warnings; a 180\u00b0 flip makes it drain the machine it should feed.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795454136,
-  "from": "p73eb5a"
- },
- {
-  "id": "L17",
-  "text": "Underground belts: build a pair with fac_place_underground (entrance, exit). Two undergrounds placed with fac_place are two entrances and pass nothing. fac_trace_belt follows underground pairs and names an entrance with no exit (fixed 2026-11-23).",
-  "by": "operator",
-  "curated_by": "operator",
-  "t": 1795455077,
-  "from": "p6f3a77"
- },
- {
-  "id": "L18",
-  "text": "Before picking up a loader that jams a belt, plan its replacement the same session: removing a coal loader that packed an ore lane also cut the row's only fuel supply.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795457547,
-  "from": "pb9d600"
- },
- {
-  "id": "L19",
-  "text": "fac_trace_belt's run \"direction\" describes the run's geographic span (which way the tiles extend), NOT the belt facing \u2014 belt facing is the entity's dir value. Before rotating tiles to \"fix a reversal\", read the tiles' dir with fac_entities: I rotated 6 correct trunk tiles backwards (facing away from the taker) and had to revert all 6.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795459864,
-  "from": "p341152"
- },
- {
-  "id": "L20",
-  "text": "A \"belt line: nothing takes items off it\" warning repeated after EVERY placement is CURRENT, not stale \u2014 it found a reversed terminus inserter that was picking from an empty chest instead of the belt end it sat beside. Verify pick tiles by coordinates: dir = pick side (0=north=SMALLER y, 4=east, 8=south, 12=west), drop is opposite; remember y grows south, so -126.5 is SOUTH of -127.5 \u2014 negative-y comparisons invert intuition.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795459864,
-  "from": "pf7978d"
+  "from": "p0fcebe",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  },
  {
   "id": "L21",
-  "text": "Pass a check by building, never by removing working machines. A hand-fuelled furnace still makes plates; picking it up improves the fuel number and cuts the factory's output. Session 12: 32 working furnaces (the iron column feeding science, the west copper cluster) were removed to pass a fuel check and copper fell to 0/min. To rebuild something, fac_rebuild_start first and put the replacement up.",
+  "text": "Pass a check by building, never by removing working machines. To rebuild something, fac_rebuild_start first and put the replacement up.",
   "by": "operator",
   "curated_by": "operator",
   "t": 1795460117,
-  "from": "p35de6b"
- },
- {
-  "id": "L22",
-  "text": "fac_fetch pulls from the NEAREST chest, even one you just stocked; use fac_collect on a named chest to take from a specific one.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795461697,
-  "from": "p9bf099"
- },
- {
-  "id": "L23",
-  "text": "fac_place_belt flows from the FIRST waypoint to the LAST: list waypoints in flow order, source first. With y growing south, \"from the buffer to the row\" means the LAST waypoint has the LARGER y \u2014 I listed them backwards and built a 17-belt lane flowing the wrong way.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795462904,
-  "from": "pc3b1d1"
- },
- {
-  "id": "L24",
-  "text": "Two 3x3 machines facing each other across a 1-tile slot trap bodies permanently (no_path). Leave 2+ tiles between machines.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795465063,
-  "from": "pa0cd5c"
- },
- {
-  "id": "L25",
-  "text": "Before hand-feeding a machine, fac_recipe its recipe: a rejected insert may just mean the item is not an ingredient.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795465063,
-  "from": "p797f91"
- },
- {
-  "id": "L26",
-  "text": "Recipes here can differ from vanilla (logistic-science-pack = 1 belt + 1 inserter, no gears): fac_recipe before hand-feeding a machine.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795468091,
-  "from": "p9e9a32"
- },
- {
-  "id": "L27",
-  "text": "fac_scoop takes the FRONT items of a belt, including valid stock ahead of junk. Sweep sparingly and return valid items to their chest.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795476546,
-  "from": "p9d0f48"
- },
- {
-  "id": "L28",
-  "text": "Don't filter furnace-feed inserters on a mixed ore+coal belt: the coal they pick up is their own furnace's fuel.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795478953,
-  "from": "p98ebb5"
- },
- {
-  "id": "L29",
-  "text": "fac_smelt targets the NEAREST furnace; if that furnace stalls (no_ingredients / full output) the job aborts mid-way \u2014 its error names the furnace, and partial plates sit in that furnace's output. Read the error's furnace field, collect the finished plates from it (fac_collect position), and re-run smelt; don't assume the smelt failed empty.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795481609,
-  "from": "pe28352"
+  "from": "p35de6b",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  },
  {
   "id": "L30",
-  "text": "Labs consume red only while green is present (logistics-2 needs both): a large red buffer with 0/min consumption means the OTHER pack ran out \u2014 check which pack the research needs before touching the red feed (session 16: 410 red pooled, all 4 labs stalled, on missing green).",
+  "text": "Labs consume a pack only while every pack the research needs is present: a large red buffer with 0/min consumption means another pack ran out. Check which pack the research needs before touching the red feed.",
   "by": "lead-b",
   "curated_by": "reviewer",
   "t": 1795481609,
-  "from": "p5ee278"
- },
- {
-  "id": "L31",
-  "text": "fac_load_labs loads from the BODY's pocket, not the chest: deliver packs to your own inventory first, then load_labs. And an output unloader's dir flips to INPUT when rotated: rotating (73.5,-99.5) south made it pump packs from the terminus chest back INTO the pack maker (it went full_output); north = machine\u2192chest. Verify any rotate's direction against L13 before walking away.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795482818,
-  "from": "p31a5d2"
- },
- {
-  "id": "L32",
-  "text": "Place/rotate jobs want direction as a string (\"west\"), not an integer; integer 12 fails validation. Coordinates are .5 tile centres: integers get snapped.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795485850,
-  "from": "pcfddff"
- },
- {
-  "id": "L33",
-  "text": "fac_load_plan seeds only from the body's pocket: bring ore and run load_plan(ore_per_side=N), then bring coal and run it again for coal hoppers and inserter fuel.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795485850,
-  "from": "p903c09"
- },
- {
-  "id": "L34",
-  "text": "A row-loader that picks from a chest and drops onto a belt must stand off the belt row: chest on its pick side, belt on its drop side. If every off-row spot is ore (L5), build it as a ghost.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795485850,
-  "from": "p8244cd"
- },
- {
-  "id": "L35",
-  "text": "L5 blocks hand-placement on ore, not rotation: turn an existing loader with fac_rotate to make it a chest\u2192belt unloader, then verify its dir with fac_entities.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795489296,
-  "from": "pc5f57e"
- },
- {
-  "id": "L36",
-  "text": "An inserter and unloader sharing a tile column can loop items: check the inserter's dir (pick side) so it takes from the machine, not the output chest.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795531587,
-  "from": "pf951ab"
- },
- {
-  "id": "L37",
-  "text": "A dense assembler row leaves no free tile for buffer chests or loaders: plan feeds machine-to-machine or leave a gap when laying out the row.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795531587,
-  "from": "p84d514"
- },
- {
-  "id": "L38",
-  "text": "A shared lab-feed chest with per-item filtered inserters jams: if one pack type overflows the chest, the other filter can't deposit and labs starve of it. Cap or drain the overflowing pack.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795533975,
-  "from": "p0d92b7"
+  "from": "p5ee278",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  },
  {
   "id": "L39",
-  "text": "Never lift a small-electric-pole to 'clear' a belt lane: the pole powers the inserters around it (mine powered 4 across 2+ tiles) and lifting it stalls them all silently (they show waiting_for_source/space, not no_power). If a pole must move, place the replacement within wire-reach FIRST, then lift. My (79.5,-92.5) pole looked like it blocked a lane but stood on a dead belt-end \u2014 restoring it in place was the correct move.",
+  "text": "Never lift an electric pole to clear a lane: it powers the inserters around it, and they stall silently (waiting for source or space, not no_power). If a pole must move, place the replacement within reach first.",
   "by": "lead-b",
   "curated_by": "reviewer",
   "t": 1795555252,
-  "from": "p8bb819"
- },
- {
-  "id": "L40",
-  "text": "A 1-tile inserter can only bridge a chest and a 3x3 assembler if the chest sits ORTHOGONALLY adjacent to the machine (inserter stands between, same row/column). A chest diagonally adjacent (like (72.5,-99.5) vs the belt asm at (70.5,-100.5)) cannot be bridged by one inserter \u2014 no tile is adjacent to both on the right axis; I burned 3 failed placements proving it. Place chests orthogonal to their target machine first, then the inserter.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795555252,
-  "from": "pbc145b"
- },
- {
-  "id": "L41",
-  "text": "A chest-buffer loader between chest and machine needs a whitelist filter (its inputs only) whenever the machine's OUTPUT can land in that chest \u2014 unfiltered, the loader recycles output packs back into the input chest and the machine starves of its other ingredient (same jam family as L38). Also: the checker's 'inserter drops onto empty ground' can lag when you place a chest at the drop tile afterwards \u2014 verify with the machine's actual status before re-plumbing.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795563520,
-  "from": "p10ac2e"
- },
- {
-  "id": "L42",
-  "text": "Hand-draining furnace outputs in a loop is a treadmill: a drained full_output furnace refills in minutes and the terminus chest fills, so the loop converts nothing. Real fix is an output belt/inserter (or accept the buffer as a smelting buffer and drain only when the belt is hungry). Body loops beat no loop, but they are stopgaps \u2014 schedule the belt, not more passes.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795563520,
-  "from": "p0ddbd9"
- },
- {
-  "id": "L43",
-  "text": "Stocking an assembler's INPUT chest: verify the loader's pick tile with fac_entities contents=true before depositing \u2014 I put 120 inserters in the OUTPUT chest (76.5,-109.5) when the loader at (77.5,-108.5) picks from (77.5,-109.5), and the machine stayed ingredient_shortage for an hour. Chests one tile apart look identical in chat logs.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795563520,
-  "from": "pd58b9b"
+  "from": "p8bb819",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  },
  {
   "id": "L44",
-  "text": "A belt that SIDE-LOADS into a perpendicular line feeds THAT line's direction, not yours: my packs turned north into a furnace-ore column at (65.5,-110.5) and rode to a chest. To leave a lane the opposite way, rotate the join tile to face YOUR direction \u2014 it then accepts your side-load and no longer serves the other line. Also: placement errors name only the FIRST blocking tile (where placement starts), probe the whole span with fac_entities before re-placing.",
+  "text": "A belt that side-loads into a perpendicular line feeds THAT line's direction, not yours. Placement errors name only the first blocking tile: check the whole span before placing again.",
   "by": "lead-a",
   "curated_by": "reviewer",
   "t": 1795566133,
-  "from": "p7f8733"
- },
- {
-  "id": "L45",
-  "text": "A sourced belt line whose source loader is inline (chest\u2192loader\u2192belt) and whose terminus is an unfiltered taker into a stock chest will deliver every item it's given, so the source chest must be FILTERED stock (one item type) \u2014 a mixed source chest turns a single-item feed into a junk dispenser at the terminus.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795566133,
-  "from": "pd77d57"
- },
- {
-  "id": "L46",
-  "text": "Before adding terminal capacity (chest+inserter) to a line, find where it actually backs up: a new taker downstream of an earlier full chest sits idle.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795572512,
-  "from": "pf4ade1"
- },
- {
-  "id": "L47",
-  "text": "When a 2-ingredient machine stalls with the WRONG ingredient blocking it, check the feeder's filter before anything else: an unfiltered inserter on a mixed chest quietly starves one ingredient while jamming the other (our red asm ate iron-ore from the copper chest until the copper-plate whitelist was set).",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795574725,
-  "from": "p8a7ee6"
- },
- {
-  "id": "L48",
-  "text": "Check a recipe's per-pack ingredients (fac_recipe) before sizing a hand-restocked chest: green packs cost 1 belt + 1 inserter, so 5/min burns ~5 inserters/min and a restocked chest empties in minutes; supply must be belt-fed.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795611434,
-  "from": "p06519d"
- },
- {
-  "id": "L49",
-  "text": "A chest flush against a 3x3 machine leaves no tile for a between-inserter: leave a 1-tile gap (chest, inserter, machine) when planning.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795611434,
-  "from": "p717bef"
+  "from": "p7f8733",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  },
  {
   "id": "L50",
-  "text": "A jam can appear 2+ machines downstream of its cause: an unfiltered taker on a mixed belt can pass junk (e.g. stone-brick) through a chest onto a shared output belt. Filter takers at the source, and trace downstream when a belt jams.",
+  "text": "A jam can show up machines downstream of its cause: an unfiltered taker on a mixed belt passes junk onward. Trace downstream when a belt jams.",
   "by": "lead-b",
   "curated_by": "reviewer",
   "t": 1795613431,
-  "from": "p395dc4"
- },
- {
-  "id": "L51",
-  "text": "fac_refuel only targets drills and furnaces: to fuel a burner inserter, use fac_insert{inventory: fuel, item: coal} on the inserter itself.",
-  "by": "lead-b",
-  "curated_by": "reviewer",
-  "t": 1795619063,
-  "from": "pcf3b8f"
- },
- {
-  "id": "L52",
-  "text": "A belt head that points INTO its feeder loader is a dead end \u2014 ore piles at the loader tile and never reaches the takers, and fac_trace_belt shows \"takers_at_end: 0\" with the front AT the end. When a trace's item_front sits at the last tile with nothing taking from it, the belt's FLOW (not the loader's filter) is the first suspect; verify belt dir with fac_entities before re-filtering or re-feeding.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795624505,
-  "from": "p2a2548"
- },
- {
-  "id": "L53",
-  "text": "A smelter block fed by ONE loader inserter through one splitter fills its row belts slowly (front creeps for minutes); verify feed rate with a drill-fed belt or a second loader before calling the block slow. And a terminus chest is not a terminus for a high-rate line: at 135/min one chest saturates in a minute and backs the whole output belt up \u2014 end outflow belts in a belt to real consumers, not a lone chest.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795640886,
-  "from": "p8f9f3e"
+  "from": "p395dc4",
+  "edited": 1795710171,
+  "note": "kept at the playbook reset (2026-11-26)"
  }
 ]
