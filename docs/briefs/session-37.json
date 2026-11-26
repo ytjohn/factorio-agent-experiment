@@ -1,0 +1,18 @@
+[
+ {
+  "to": "all",
+  "text": "OPERATOR: two goals this session. 1) Coal from the NO53 field reaches the boilers: the belt along x=49.5 is laid from (29.5,417.5) to the boiler coal line at (49.5,-58.5), but its cliff crossing lost its underground exit, so coal stops at y=344.5. 2) The NN83 science block is built exactly to its plan, so it runs with no hands. fac_plan_status NN83 (a block name works) now lists every missing part with its tile and direction, and every part facing the wrong way."
+ },
+ {
+  "to": "lead-a",
+  "text": "YOUR FIRST JOB (operator): reconnect the NO53 coal belt. The underground entrance at (49.5,344.5) faces north, but its exit tile (49.5,341.5) holds a plain belt: an earlier belt job replaced the exit. 1) fac_pickup the plain belt at (49.5,341.5) and the entrance at (49.5,344.5). 2) fac_place_underground entrance (49.5,344.5), exit (49.5,341.5): the cliff is between them. 3) fac_trace_belt from (49.5,345.5): coal should go north to (49.5,-57.5) and onto the boiler line. The NO53 drills are full and waiting, so coal moves at once. Success: coal on the belt at (49.5,0.5). Then your circuits commitment (NN81 copper feed)."
+ },
+ {
+  "to": "lead-b",
+  "text": "YOUR GOAL THIS SESSION (operator): build NN83 to its plan (template-nilaus-science-red-green-6), no improvising. Nilaus's design works as drawn: red reached 22/min with it. 1) fac_plan_status NN83. 2) Clear what stands on the plan's tiles: the long inserter at (157.5,-60.5), the plain inserter at (155.5,-58.5), the belt at (157.5,-58.5), the undergrounds at (158.5,-57.5) and (160.5,-57.5). 3) Place each missing_at part with its tile and direction (3 fast-inserters, 2 underground-belts, 3 belts). 4) fac_rotate the 4 fast-inserters in facing_wrong_way to their 'wants' direction. Success: fac_plan_status NN83 shows nothing missing or facing the wrong way, and NN83 makes packs with no hand jobs."
+ },
+ {
+  "to": "reviewer",
+  "text": "This session's goals (operator): lead-a reconnects the NO53 coal belt (the underground exit at (49.5,341.5): pick up the plain belt and the entrance at (49.5,344.5), re-place the pair), then traces coal to the boilers. lead-b makes NN83 match its plan exactly: fac_plan_status NN83 lists 8 missing parts and 4 facing the wrong way, plus 5 of lead-b's own pieces on the plan's tiles to clear. Check both before your first review; steer either lead back if it starts on something else."
+ }
+]

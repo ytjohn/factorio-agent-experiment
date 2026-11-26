@@ -24,6 +24,22 @@ print("leases:", GatewayClient("operator").call("reset_leases", {"split": split}
 PY
 # the harness this session ran on (commit, uncommitted files, tool and prompt hashes): docs/session-runs.jsonl
 "$ROOT/.venv/bin/python" "$ROOT/scripts/session_record.py" start "$stamp" "$MIN" $CONTROLLERS || echo "session record failed (continuing)"
+# a brief for this session (BRIEF=file.json: [{"to": "lead-b", "text": "..."}, ...]), sent BEFORE the controllers
+# start: the gateway queues it for each and delivers it as they connect, so the brief is in their first messages
+# (session 36: sent 45 s in, after the reviewer's first review had already set a lead on something else).
+# "all" is expanded to the controllers by name: the gateway's "all" only reaches connected ones.
+if [ -n "${BRIEF:-}" ]; then
+  "$ROOT/.venv/bin/python" - "$BRIEF" $CONTROLLERS <<'PY' || echo "brief failed (continuing)"
+import json, sys
+sys.path.insert(0, "scripts")
+from gateway_client import GatewayClient
+g = GatewayClient("operator")
+names = sys.argv[2:]
+for m in json.load(open(sys.argv[1])):
+    for to in (names if m["to"] == "all" else [m["to"]]):
+        print("brief ->", to, g.call("message", {"to": to, "text": m["text"]})["delivered_to"])
+PY
+fi
 pids=()
 for n in $CONTROLLERS; do
   timeout "$((MIN * 60))" "$ROOT/scripts/run_controller.sh" "$n" >"$LOGDIR/$stamp-$n.log" 2>&1 &
@@ -31,21 +47,7 @@ for n in $CONTROLLERS; do
   sleep 2
 done
 echo "session $stamp: $CONTROLLERS for $MIN min (logs $LOGDIR/$stamp-*.log)"
-# a brief for this session (BRIEF=file.json: [{"to": "lead-b", "text": "..."}, ...]), sent once the controllers are up
-BRIEF_DELAY=0
-if [ -n "${BRIEF:-}" ]; then
-  BRIEF_DELAY=45
-  sleep "$BRIEF_DELAY"
-  "$ROOT/.venv/bin/python" - "$BRIEF" <<'PY' || echo "brief failed (continuing)"
-import json, sys
-sys.path.insert(0, "scripts")
-from gateway_client import GatewayClient
-g = GatewayClient("operator")
-for m in json.load(open(sys.argv[1])):
-    print("brief ->", m["to"], g.call("message", {"to": m["to"], "text": m["text"]})["delivered_to"])
-PY
-fi
-sleep "$(((MIN - WARN_MIN) * 60 - BRIEF_DELAY))"
+sleep "$(((MIN - WARN_MIN) * 60))"
 "$ROOT/.venv/bin/python" - "$WARN_MIN" <<'PY'
 import sys
 sys.path.insert(0, "scripts")

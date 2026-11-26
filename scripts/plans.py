@@ -161,8 +161,14 @@ def plan_status(d: Driver, plan_id: str) -> dict:
                for it in plan["items"]]
     st = d.lua(STATUS_LUA.format(items=json.dumps(payload)))
     where = st.pop("missing_at", None) or []
+    names = {0: "north", 4: "east", 8: "south", 12: "west"}
+    turned = st.pop("turned", None) or []
+    if turned:
+        for w in turned:
+            w["direction"], w["wants"] = names.get(w["direction"], w["direction"]), names.get(w["wants"], w["wants"])
+        st["facing_wrong_way"] = turned[:16]
+        st["turn_note"] = "built, but facing another way than the plan: fac_rotate each to its 'wants' direction"
     if where:
-        names = {0: "north", 4: "east", 8: "south", 12: "west"}
         for w in where:
             w["direction"] = names.get(w.get("direction"), w.get("direction"))
         st["missing_at"] = where[:16]
@@ -174,7 +180,7 @@ def plan_status(d: Driver, plan_id: str) -> dict:
 
 
 STATUS_LUA = """
-local s=game.surfaces[1] local missing={{}} local missing_at={{}} local built=0 local fstat={{}} local hoppers={{}} local collector={{}} local inserter_fuel={{low=0,total=0}}
+local s=game.surfaces[1] local missing={{}} local missing_at={{}} local turned={{}} local built=0 local fstat={{}} local hoppers={{}} local collector={{}} local inserter_fuel={{low=0,total=0}}
 local names={{}} for k,v in pairs(defines.entity_status) do names[v]=k end
 local function contents(inv) local o={{}} if inv then for _,it in pairs(inv.get_contents()) do o[it.name]=(o[it.name] or 0)+it.count end end return o end
 for _,it in pairs(helpers.json_to_table([==[{items}]==])) do
@@ -183,12 +189,14 @@ for _,it in pairs(helpers.json_to_table([==[{items}]==])) do
     local g=s.count_entities_filtered{{name='entity-ghost',ghost_name=it.name,position=it.pos,radius=0.3}}
     missing_at[#missing_at+1]={{name=it.name,x=it.pos.x,y=it.pos.y,direction=it.direction,ghost=g>0}}
   else built=built+1
+    if it.direction and e.supports_direction and e.direction~=it.direction and e.type~='assembling-machine' then
+      turned[#turned+1]={{name=it.name,x=it.pos.x,y=it.pos.y,direction=e.direction,wants=it.direction}} end
     if it.name=='stone-furnace' then local k=names[e.status] or '?' fstat[k]=(fstat[k] or 0)+1 end
     if it.name=='wooden-chest' then local c=contents(e.get_inventory(defines.inventory.chest))
       if it.role=='collector-chest' then collector=c else hoppers[it.role]=c end end
     if it.name=='burner-inserter' then inserter_fuel.total=inserter_fuel.total+1
       local f=contents(e.get_fuel_inventory()) if (f.coal or 0)==0 then inserter_fuel.low=inserter_fuel.low+1 end end end end
-rcon.print(helpers.table_to_json({{built=built, missing=missing, missing_at=missing_at, furnaces=fstat, hoppers=hoppers, collector=collector,
+rcon.print(helpers.table_to_json({{built=built, missing=missing, missing_at=missing_at, turned=turned, furnaces=fstat, hoppers=hoppers, collector=collector,
   inserters_without_coal=inserter_fuel.low, inserters=inserter_fuel.total}}))
 """
 
