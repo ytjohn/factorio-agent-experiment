@@ -640,18 +640,24 @@ class Gateway:
 
         def run():
             try:
-                try:
-                    res = work()
-                except B.MissingItems as exc:
-                    # building from the kit: fetch the shortfall from the depot and try once more
-                    boxes = self._kit_boxes() if job.tool in BUILD_JOBS else []
-                    if not boxes:
-                        raise
-                    got = B.kit_fetch(self.d, body, exc.short, boxes)
-                    if not got["took"]:
-                        raise A.ActionError(f"{exc} The kit depot has none of it left.")
-                    res = work()
-                    res = {**(res if isinstance(res, dict) else {"result": res}), "kit_fetched": got["took"]}
+                fetched: dict = {}
+                for attempt in range(KIT_ROUNDS + 1):
+                    try:
+                        res = work()
+                        break
+                    except B.MissingItems as exc:
+                        # building from the kit: fetch the shortfall from the depot and go on (a job that ran
+                        # short part-way through, like a pole line, can come back for more)
+                        boxes = self._kit_boxes() if job.tool in BUILD_JOBS else []
+                        if not boxes or attempt == KIT_ROUNDS:
+                            raise
+                        got = B.kit_fetch(self.d, body, exc.short, boxes)
+                        if not got["took"]:
+                            raise A.ActionError(f"{exc} The kit depot has none of it left.")
+                        for k, v in got["took"].items():
+                            fetched[k] = fetched.get(k, 0) + v
+                if fetched:
+                    res = {**(res if isinstance(res, dict) else {"result": res}), "kit_fetched": fetched}
                 res = res if isinstance(res, dict) else {"result": res}
                 if job.tool in BUILD_JOBS:
                     res = {**res, "connections": self._connections_after(job)}

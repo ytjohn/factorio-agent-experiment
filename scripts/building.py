@@ -355,7 +355,7 @@ def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "
     spacing = spacing or POLE_REACH[pole] - 0.5
     dist = math.hypot(end["x"] - start["x"], end["y"] - start["y"])
     n = max(1, math.ceil(dist / spacing))
-    B._need(d, agent, {pole: 1})   # reused poles need none; each placement checks its own
+    B._need(d, agent, {pole: n + 1})   # the whole line up front (reused poles come back as spares)
     placed, prev = [], None
     for i in range(n + 1):
         f = i / n
