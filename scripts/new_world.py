@@ -131,6 +131,9 @@ def main() -> None:
     d = wait_rcon()
     seed = d.lua("rcon.print(game.surfaces[1].map_gen_settings.seed)")
     enemies = d.lua("rcon.print(game.surfaces[1].count_entities_filtered{force='enemy'})")
+    # no freeplay intro cutscene or crash site for humans joining to watch (sa-2: the first one had to skip it)
+    d.lua("remote.call('freeplay','set_skip_intro',true) remote.call('freeplay','set_disable_crashsite',true) "
+          "rcon.print('1')")
     bodies = []
     for i in range(1, a.bodies + 1):
         pos = {"x": (i - (a.bodies + 1) / 2) * 3, "y": 2}
