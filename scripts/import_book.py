@@ -62,6 +62,21 @@ Needs power.""",
                   (2.5, 42.5): ("iron-in", "iron-plate"),
                   (46.5, 2.5): ("packs-out", "automation-science-pack and logistic-science-pack, on one belt")},
     },
+    "Steam Power 54 MW": {
+        "name": "nilaus-steam-power",
+        "title": "Nilaus steam power block: 30 boilers and 60 steam engines (54 MW), coal in from the north, water underground",
+        "description": """
+Nilaus's steam power city block: three rows of 10 boilers and 20 steam engines, coal on a belt split to the three
+rows, water from one offshore pump (1200/s feeds 20 boilers; two pumps for all 30). Water arrives UNDERGROUND at
+the north-west: an underground pipe (pipe-to-ground) pair can carry it up to 10 tiles, and pipes block walking,
+so bring water from the lake as underground pipe pairs (fac_place_pipe) to the water port. It works part-built:
+one row is 18 MW. Its poles power everything around it.""",
+        "ports": {(43.5, 2.5): ("coal-in", "coal")},
+        "extra_ports": [{"name": "water-in", "x": 6.5, "y": 4.5, "flow": "south", "dir": "in", "carries": ["water"],
+                         "note": "a pipe-to-ground whose underground side faces north: water arrives through the "
+                                 "ground from a pipe-to-ground up to 10 tiles north of it (on the street or beyond), "
+                                 "facing south; fac_place_pipe from the offshore pump ends there"}],
+    },
     "Science Lab - 2 Inbound Science": {
         "name": "nilaus-labs",
         "title": "Nilaus lab block: 13 labs fed red and green science from the south-east",
@@ -140,6 +155,7 @@ def write(bp: dict, sel: dict, out_dir: Path) -> Path:
         note = (UG_IN if kind == "in" else UG_OUT).format(flow=flow, back=BACK[flow], ahead=flow) if "underground" in n \
             else f"a belt {'arriving' if kind == 'in' else 'leaving'} here flowing {flow}"
         ports.append({"name": pname, "x": x, "y": y, "flow": flow, "dir": kind, "carries": [carries], "note": note})
+    ports += sel.get("extra_ports", [])
     lines = [f"# From Nilaus's City Blocks book (Factorio Space Age Master Class): {bp.get('label')!r}.",
              f"name = {toml_str(sel['name'])}", f"title = {toml_str(sel['title'])}", "size = [46, 46]",
              "block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=",

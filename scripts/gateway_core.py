@@ -43,7 +43,7 @@ CRITICAL_S = 120         # critical checks re-measured this often; a change wake
 CHECKPOINT_S = 1200      # factory report to every controller; leads report, the reviewer reviews
 VIEWERS = {"web"}         # the web viewer's login (docs/viewer.md): not a controller, only web_chat and reads
 REVIEWER_WAKES = {"checkpoint", "message", "chat", "gateway_restart"}   # everything else is background for it
-BUILD_JOBS = {"place_underground", "set_inserter_filter", "set_splitter", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
+BUILD_JOBS = {"place_pipe", "place_underground", "set_inserter_filter", "set_splitter", "place", "place_many", "place_belt", "build_plan", "rotate", "build_drill", "place_pole_line",
               "pickup", "set_recipe"}   # after these, the job result says whether the area's connections work
 MANUAL_TOOLS = {"gather": "hand-mining", "fetch": "carrying", "collect": "carrying", "deposit": "carrying",
                 "insert": "carrying", "extract": "carrying", "refuel": "refuelling", "upkeep": "refuelling",
@@ -2156,6 +2156,17 @@ def _capture_bp(g, c, a):
 def _belt(g, c, a):
     return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
                                  a.get("clear") is not False, a.get("turn_existing") is True)
+
+
+@_job("place_pipe", "Lay a pipe run through axis-aligned waypoints, source first (an offshore pump's output tile, a "
+      "tank's connection): plain pipe at the ends and corners, the straight stretches as underground pipe pairs "
+      "(pipe-to-ground, up to 10 tiles apart), so bodies and belts cross over it instead of walking around a wall of "
+      "pipe. Checks the run is one fluid system. into_underground=true: the last waypoint is a template's water port "
+      "(a pipe-to-ground whose underground side faces the run): the run ends with an entrance within 10 tiles of it.",
+      {"waypoints": {"type": "array", "items": POS, "minItems": 2},
+       "into_underground": {"type": "boolean"}}, ["waypoints"])
+def _place_pipe(g, c, a):
+    return lambda: BL.place_pipe(g.d, a["body"], a["waypoints"], a.get("into_underground") is True)
 
 
 @_job("set_inserter_filter", "Set which items an inserter moves, like a player in its window: items (up to 5) with "

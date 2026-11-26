@@ -599,3 +599,95 @@ end rcon.print(helpers.table_to_json(o))
 def unloaded_machines_next_to(d: Driver, pos: dict) -> list:
     """Furnaces and assemblers touching pos that no inserter takes from."""
     return d.lua(UNLOADED_NEXT_LUA.format(q=json.dumps({"x": pos["x"], "y": pos["y"]}))) or []
+
+
+PIPE_REACH = 10          # prototypes.entity['pipe-to-ground'].max_underground_distance
+
+PIPE_STATE_LUA = """
+local s=game.surfaces[1] local o={{}}
+for _,p in pairs(helpers.json_to_table([==[{tiles}]==])) do
+  local e=s.find_entities_filtered{{type={{'pipe','pipe-to-ground','offshore-pump','boiler','storage-tank','pump'}},position={{p.x,p.y}},radius=0.45}}[1]
+  local seg=nil
+  if e and (e.fluids_count or 0)>0 then local ok,v=pcall(function() return e.get_fluid_segment_id(1) end) if ok then seg=v end end
+  o[#o+1]={{name=e and e.name or nil, seg=seg}}
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
+
+def pipe_route(waypoints: list, reach: int = PIPE_REACH, into_underground: bool = False) -> list:
+    """[(entity, {x, y}, direction or None)] for a pipe run through axis-aligned waypoints: plain pipe at the ends
+    and corners, the straight stretches between as pipe-to-ground pairs (up to `reach` tiles apart) so bodies and
+    belts can cross. A pipe-to-ground's direction is its pipe side: the entrance's faces back along the run, the
+    exit's forward. into_underground: the last waypoint is an existing pipe-to-ground whose underground side faces
+    the run (a template's water port): the run ends with an entrance within reach of it, nothing on top."""
+    pts = [{"x": math.floor(p["x"]) + 0.5, "y": math.floor(p["y"]) + 0.5} for p in waypoints]
+    if len(pts) < 2:
+        raise A.ActionError("a pipe run needs two waypoints or more")
+    out = []
+
+    def step(a, b):
+        if a["x"] != b["x"] and a["y"] != b["y"]:
+            raise A.ActionError(f"waypoints ({a['x']},{a['y']}) -> ({b['x']},{b['y']}) aren't in one row or column")
+        dx, dy = (b["x"] > a["x"]) - (b["x"] < a["x"]), (b["y"] > a["y"]) - (b["y"] < a["y"])
+        return dx, dy, int(abs(b["x"] - a["x"]) + abs(b["y"] - a["y"]))
+
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        dx, dy, n = step(a, b)
+        flow = {(1, 0): 4, (-1, 0): 12, (0, 1): 8, (0, -1): 0}[(dx, dy)]
+        last_seg = i == len(pts) - 2
+        if i == 0:
+            out.append(("pipe", a, None))
+        # interior tiles a+1 .. b-1; b is a corner (pipe) or, into_underground, the port itself
+        k, end = 1, n - 1
+        if last_seg and into_underground:
+            end = n - 1
+            # the last entrance must be within reach of the port: entrances chain until one is
+        while k <= end:
+            left = end - k + 1
+            if last_seg and into_underground and n - k <= reach:
+                out.append(("pipe-to-ground", {"x": a["x"] + dx * k, "y": a["y"] + dy * k}, OPPOSITE[flow]))
+                k = end + 1
+                break
+            if left == 1:
+                out.append(("pipe", {"x": a["x"] + dx * k, "y": a["y"] + dy * k}, None))
+                k += 1
+                continue
+            j = min(k + reach, end)
+            if last_seg and into_underground:
+                j = min(k + reach, end - 1)      # leave room for the final entrance toward the port
+            out.append(("pipe-to-ground", {"x": a["x"] + dx * k, "y": a["y"] + dy * k}, OPPOSITE[flow]))
+            out.append(("pipe-to-ground", {"x": a["x"] + dx * j, "y": a["y"] + dy * j}, flow))
+            k = j + 1
+        if not (last_seg and into_underground):
+            out.append(("pipe", b, None))
+    return out
+
+
+def place_pipe(d: Driver, agent: str, waypoints: list, into_underground: bool = False) -> dict:
+    """Lay a pipe run (pipe_route) from the first waypoint to the last, then check it is one fluid system."""
+    route = pipe_route(waypoints, into_underground=into_underground)
+    need = {}
+    for ent, _, _ in route:
+        need[ent] = need.get(ent, 0) + 1
+    B._need(d, agent, need)
+    tiles = [p for _, p, _ in route]
+    occ = d.lua(PIPE_STATE_LUA.format(tiles=json.dumps(tiles))) or []
+    taken = [(r.get("name"), t) for r, t in zip(occ, tiles) if r.get("name")]
+    if taken:
+        raise A.ActionError(f"{len(taken)} tiles on the route already hold fluid entities, e.g. "
+                            f"{[(n, t['x'], t['y']) for n, t in taken[:3]]}. Nothing placed. Start or end the run "
+                            "next to them instead.")
+    for ent, p, dirn in route:
+        place(d, agent, ent, p, dirn)
+    ends = [tiles[0], tiles[-1]]
+    if into_underground:
+        last = {"x": math.floor(waypoints[-1]["x"]) + 0.5, "y": math.floor(waypoints[-1]["y"]) + 0.5}
+        ends.append(last)
+    st = d.lua(PIPE_STATE_LUA.format(tiles=json.dumps(tiles + ends[2:]))) or []
+    segs = {r.get("seg") for r in st if r.get("seg") is not None}
+    ok = len(segs) == 1 and all(r.get("name") for r in st)
+    return {"placed": need, "pieces": len(route), "connected": ok,
+            **({} if ok else {"problem": f"the run is {len(segs)} separate fluid systems, not one: a pipe-to-ground "
+                                         "pair didn't connect or a piece is missing"}),
+            "next": "the run carries fluid end to end" if ok else "pick the run up and lay it again with other waypoints"}

@@ -25,7 +25,7 @@ import templates as TP
 
 DIRS = {"north": 0, "east": 4, "south": 8, "west": 12}
 NAMES = {v: k for k, v in DIRS.items()}
-PLACING = ("place", "place_many", "place_belt", "place_underground", "place_blueprint", "build_drill")
+PLACING = ("place", "place_many", "place_belt", "place_underground", "place_pipe", "place_blueprint", "build_drill")
 GUARDED = PLACING + ("pickup", "rotate", "set_inserter_filter", "set_splitter", "set_recipe")
 FREE = ("small-electric-pole", "medium-electric-pole", "big-electric-pole", "substation")
 
@@ -126,6 +126,13 @@ def _tiles(tool: str, a: dict) -> list:
     if tool == "place_underground":
         ent = a.get("entity") or "underground-belt"
         return [(ent, (a.get(k) or {}).get("x"), (a.get(k) or {}).get("y"), None) for k in ("entrance", "exit")]
+    if tool == "place_pipe":
+        import building as BL
+        try:
+            return [(e, p["x"], p["y"], dd) for e, p, dd in BL.pipe_route(a.get("waypoints") or [],
+                                                                         into_underground=a.get("into_underground") is True)]
+        except Exception:
+            return []
     if tool == "place_belt":
         wp = a.get("waypoints") or []
         out = []
