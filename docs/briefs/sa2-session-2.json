@@ -1,0 +1,14 @@
+[
+ {
+  "to": "lead-b",
+  "text": "SESSION 2 (operator). YOUR GOAL: water into the steam block, so the engines run. The boilers in NM48 report no water: the pipe between the offshore pump (-36.5,-383.5) and the water port (-43.5,-345.5) is about 15 separate pieces that don't connect, and the pump connects to none of them. 1) Pick up the loose pipe and pipe-to-ground between y=-383 and y=-346 (x -46..-36), but not the port's own pipe-to-ground at (-43.5,-345.5). 2) fac_find_spot entity=offshore-pump near the lake north of NM48 for a pump position and direction, and place the pump there if it isn't already. 3) ONE fac_place_pipe from the pump's output tile to (-43.5,-345.5) with into_underground=true. It checks that the run is one fluid system; trace it. 4) Then finish the steam block: fac_build_plan template-nilaus-steam-power-2 now fetches missing parts from the kit by itself. 5) Coal from the NE patch (about (59,-374), 530k) to the coal port (-6.5,-347.5), and power to those coal drills. NEW: give a body a whole chain of jobs with then: [...]. You are woken once, when it is done or a step fails. Success: steam engines working (fac_progress P1a)."
+ },
+ {
+  "to": "lead-a",
+  "text": "SESSION 2 (operator). p1-smelting-iron-a in NN34 is built except ONE medium-electric-pole at (-97.5,-47.5), facing north: place it. YOUR GOAL: feed its east-edge ports (x=-52.5, ore at y=-41.5/-30.5/-19.5, coal at y=-40.5/-29.5/-18.5, arriving flowing west). Known patches (fac_world_summary): iron ore about (42,-13), 404k; coal about (-18,-39), 216k. Electric drills there, and belts to the ports. Plan routes that leave walking space around your bodies: last session a body got boxed in by its own drills and poles. Then a pole line from lead-b's steam block (or its pole line) to NN34's power point. NEW: give a body a whole chain of jobs with then: [...]. You are woken once, when it is done or a step fails. Build jobs fetch missing materials from the kit by themselves. Success: fac_trace_belt shows ore and coal reaching the ports, and fac_playbook status shows p1-smelting-iron-a running once power arrives."
+ },
+ {
+  "to": "reviewer",
+  "text": "SESSION 2 (operator). Goals: lead-b gets water into the steam block in NM48 (one clean pipe run from the offshore pump to the water port (-43.5,-345.5); the old run is in pieces), then finishes the block and its coal feed; lead-a places NN34's last pole and feeds its east ports with iron ore and coal. New this session: jobs take then: [...] chains, and build jobs fetch from the kit by themselves. Idle bodies are now the lead's choice, not a harness limit: if a lead leaves bodies idle, suggest a chain for them. A block still being built is progress; judge it by parts and feeds going in."
+ }
+]
