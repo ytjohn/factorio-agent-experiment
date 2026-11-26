@@ -693,3 +693,23 @@ harness_issues = [
   "fac_plan_status reports no foreign entities inside a template's footprint (the extra belt join that broke NN83's pack lanes).",
   "Commissioning areas have no deadline and no limit per product.",
 ]
+
+[[session]]
+name = "sa-2 session 1"
+from = "2026-11-26T12:53"
+to = "2026-11-26T13:38"
+summary = "FIRST PLAYBOOK SESSION, fresh world sa-2 (seed 1331634487, anchor NN23, kit in NN42, steam block NM48). Both leads took their brief step and built from the kit. lead-a (GLM Flash, 3 bodies with agent_5 from the pool) built p1-smelting-iron-a in NN34 to 1157/1158 parts (one medium pole missing at (-97.5,-47.5)), nothing foreign; its ore/coal feeds from the east were started (belt routes along y=-10.5/-8.5 blocked or short of items) and 6 iron drills placed, unpowered. lead-b (local Qwen Flash-Next) placed the steam block to 89/332 (10 boilers, 20 engines), an offshore pump and 33 pipe pieces, 11 coal drills on the NE patch and 4 big poles; the boilers report no_input_fluid (the water run doesn't reach the water port) and no engine ever ran. It hand-fed boilers with coal and wood early on (pressed by the 'Power: OUT' line and the reviewer). Nothing runs at the end; P1a 0/4."
+harness = "Commit 7f3fded at start; mid-session gateway restart with d54be3b (plan block fix); operator note to the reviewer at ~13:12. Cost lead-a $0.41, lead-b $0 (local), reviewer $0.48."
+judgement = [
+  "Building to plan from a generated brief and a kit works: 1157 parts of a 160-furnace block in one session with nothing foreign, the first time a lead built a whole template without improvising inside it.",
+  "Bodies were busy 23-57% of the session: every fetch/build/retry costs a lead turn (20-60 s), and fast failures (missing items, blocked belt tiles) idle a body after one second.",
+  "The reviewer and the right-now line treated a steam block under construction as 'power out' and asked for hand-fuelling of boilers without water.",
+  "The outside feeds are the hard part, as expected: long belts across the base's east side, routes blocked by the leads' own pieces, undergrounds over 5 tiles, pipes into tiles that already hold pipe.",
+]
+harness_issues = [
+  "Fixed mid-session (d54be3b): a block template's top_left can sit on the previous block's street, so the guard and fac_playbook status took NN23 for NN34.",
+  "Fixed after (0f1c6e4): 'Power: not on yet' until a steam engine has run once; reviewer rule: a block being built is progress.",
+  "Fixed after (197e6e7): fac_collect didn't know steel chests, so every collect from the kit failed.",
+  "fac_gather has no patches on a fresh world (state/<world>/world.json fills only as bodies chart).",
+  "Proposed: build jobs fetch missing items from the kit depot themselves; a then:[...] job chain per body.",
+]

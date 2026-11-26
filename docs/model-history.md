@@ -55,6 +55,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 35 | `c4e0987` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 426 | $1.68 | 5 / 2 |
 | Session 36 | `6df5173` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 277 | $1.45 | 5 / 2 |
 | Session 37 | `9412bac` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 388 | $1.64 | 6 / 1 |
+| Session 38 | `ca3dea3`+2 / `fae6004` | m5cave:flashnext-oq6e, or-glm-flash | claude-sonnet-5-5 | 337 | $1.26 | 4 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -1074,6 +1075,32 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - The x=112.5 underground pair under the copper line is gone with no removal recorded: likely the old place_belt bug (fixed after session 36) fast-replacing undergrounds.
 
+## Session 38
+
+2026-11-26 09:22 to 10:07. BOTH BRIEF GOALS DONE; FIRST LOCAL-MODEL LEAD. lead-b ran on m5cave:flashnext-oq6e (local Qwen Flash-Next via otari). It rebuilt the x=112.5 iron underground under the copper line by minute 5 (pickup, place_underground, rotate, one belt; every job first try), closed a gap at (142.5,-57.5): iron-plate 2.1 -> ~115/min, red science ~18/min. The east run y=-57.5 still carries iron on one lane from x=120.5 (the south column side-loads into the east underground at (112.5,-57.5)); lead-b didn't notice. lead-a powered circuits-2 (NN90) and laid a 128-tile circuit belt to NN83's circuits port (traced, circuits arriving), but hand-fed cable to the circuit assemblers. Green science 0 -> 4-6/min, held by ~40 hand-fed circuits: the circuit underground exits at (159.5,-58.5) and lead-b removed the template's fast-inserter at (158.5,-58.5) as 'stealing belts' (fac_plan_status: 239/240), so circuits stop there. The user caught in chat that green was blocked at the lab column: lead-b's own extra green row (output belt y=-51.5, x=197.5 north, west into (196.5,-58.5)) turns the template's corner into a double side-load, squeezing the template's two lanes onto one where red wins. lead-b owned it, cleared the lanes by hand, filtered the ten pack-assembler pickers to [belt, inserter] and added a drain chest at (196.5,-57.5), but kept the extra join. Oil field: crude in the tank, a pump short (needs an engine-unit; no assembler makes one).
+
+**Setup:** Commit ca3dea3 plus lead-b on otari/m5cave:flashnext-oq6e (agents/pi-models.json, thinking high -> reasoning_effort high); 82 lead tools. Cost lead-a $0.56 (188 calls), lead-b $0.00 (139 calls, local), reviewer $0.70. lead-b compacted twice (99.7k -> summary 5.0k chars, 83.8k -> 5.6k), both worked; 1 tool error.
+
+**Harness:** commit `ca3dea3578`, uncommitted: agents/lead-b/agent.yaml, agents/pi-models.json; 82 lead tools (50195 chars, `fae6004504d1`); prompts lead-a `a01943f`, lead-b `072e8da`, reviewer `9bccef6`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 188 | $0.56 | 88k | 263 | 21 | refused 17 bad_args 4 | 26 |
+| lead-b | otari/m5cave:flashnext-oq6e | high | 139 | $0.00 | 99k | 221 | 9 | refused 8 bad_args 1 | 9 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 10 | $0.70 | 71k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- The local model did the exact-tile brief job as cleanly as GLM did in session 37, coordinated in messages and reported with reasons; it spent the rest on improvising around the template (filters, a removed template inserter, a drain chest) like the GLM leads.
+- A built template still gets 'fixed' by the leads: filters on template inserters and a removed template part, each locally reasoned, together move it off plan. fac_plan_status counts template parts only, so the extra join at (196.5,-58.5) that broke the lanes was invisible to it.
+- Freehand replacement areas keep piling up: red-science-2, iron-smelting-south-2, green-science-2, mall-2 and circuits-2 are all commissioning with zero output (35-64 checkpoints each); commissioning is never judged.
+- Direction after this session (the user): restart on a fresh map following Nilaus's city-block playbook (the book's Nauvis Base Phase 1/2/3 layouts), templates strongly encouraged but not mandatory.
+
+**Harness issues:**
+
+- fac_plan_status reports no foreign entities inside a template's footprint (the extra belt join that broke NN83's pack lanes).
+- Commissioning areas have no deadline and no limit per product.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -1089,6 +1116,6 @@ Tests and smoke runs outside any session window.
 | 2026-11-24 20:10 | reviewer | anthropic/claude-sonnet-5-5 | 1 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T01-10-53-435Z_01a21041-6efb-73ec-bbe4-87eaedfae773.jsonl` |
 | 2026-11-24 21:35 | lead-a | otari/or-glm-flash | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T02-35-46-418Z_01a2108f-2572-7f7a-8a43-f36328fd0147.jsonl` |
 | 2026-11-24 21:35 | reviewer | anthropic/claude-sonnet-5-5 | 4 | $0.12 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T02-35-50-384Z_01a2108f-34f0-766d-af75-36c560f56d43.jsonl` |
-| 2026-11-26 09:22 | lead-a | otari/or-glm-flash | 188 | $0.56 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T14-22-36-946Z_01a2183c-a392-7d6d-a6f3-00f64762092b.jsonl` |
-| 2026-11-26 09:22 | lead-b | otari/m5cave:flashnext-oq6e | 139 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T14-22-38-980Z_01a2183c-ab84-7b34-a2be-16f72f7b8d63.jsonl` |
-| 2026-11-26 09:22 | reviewer | anthropic/claude-sonnet-5-5 | 10 | $0.70 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T14-22-40-897Z_01a2183c-b301-73c4-8d5c-683a3f89e231.jsonl` |
+| 2026-11-26 12:53 | lead-a | otari/or-glm-flash | 198 | $0.41 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T17-53-10-287Z_01a218fd-688f-74a2-be7d-2f22590431b8.jsonl` |
+| 2026-11-26 12:53 | lead-b | otari/m5cave:flashnext-oq6e | 194 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T17-53-12-324Z_01a218fd-7084-7287-a94c-9f9eb06743c1.jsonl` |
+| 2026-11-26 12:53 | reviewer | anthropic/claude-sonnet-5-5 | 11 | $0.48 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T17-53-14-256Z_01a218fd-7810-7917-a28e-e589b0ada96d.jsonl` |
