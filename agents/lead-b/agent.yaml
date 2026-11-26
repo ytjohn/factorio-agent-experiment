@@ -33,7 +33,7 @@ pi:
   # GLM 5.3 Flash (session 15 on: both leads GLM; Sonnet stays the reviewer). Key OTARI_FLEET_API_KEY from doppler.
   # For Claude instead: provider anthropic, model claude-sonnet-5-5.
   provider: otari
-  model: or-glm-flash
+  model: m5cave:flashnext-oq6e   # session 38: local Qwen Flash-Next (was or-glm-flash)
   thinking_level: high   # sent to GLM as reasoning_effort (otari passes only that); provider default reasons ~8x more
   extensions: false
   skills: false

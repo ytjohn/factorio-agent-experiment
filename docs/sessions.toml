@@ -676,3 +676,20 @@ judgement = [
 harness_issues = [
   "The x=112.5 underground pair under the copper line is gone with no removal recorded: likely the old place_belt bug (fixed after session 36) fast-replacing undergrounds.",
 ]
+
+[[session]]
+name = "Session 38"
+from = "2026-11-26T09:22"
+to = "2026-11-26T10:07"
+summary = "BOTH BRIEF GOALS DONE; FIRST LOCAL-MODEL LEAD. lead-b ran on m5cave:flashnext-oq6e (local Qwen Flash-Next via otari). It rebuilt the x=112.5 iron underground under the copper line by minute 5 (pickup, place_underground, rotate, one belt; every job first try), closed a gap at (142.5,-57.5): iron-plate 2.1 -> ~115/min, red science ~18/min. The east run y=-57.5 still carries iron on one lane from x=120.5 (the south column side-loads into the east underground at (112.5,-57.5)); lead-b didn't notice. lead-a powered circuits-2 (NN90) and laid a 128-tile circuit belt to NN83's circuits port (traced, circuits arriving), but hand-fed cable to the circuit assemblers. Green science 0 -> 4-6/min, held by ~40 hand-fed circuits: the circuit underground exits at (159.5,-58.5) and lead-b removed the template's fast-inserter at (158.5,-58.5) as 'stealing belts' (fac_plan_status: 239/240), so circuits stop there. The user caught in chat that green was blocked at the lab column: lead-b's own extra green row (output belt y=-51.5, x=197.5 north, west into (196.5,-58.5)) turns the template's corner into a double side-load, squeezing the template's two lanes onto one where red wins. lead-b owned it, cleared the lanes by hand, filtered the ten pack-assembler pickers to [belt, inserter] and added a drain chest at (196.5,-57.5), but kept the extra join. Oil field: crude in the tank, a pump short (needs an engine-unit; no assembler makes one)."
+harness = "Commit ca3dea3 plus lead-b on otari/m5cave:flashnext-oq6e (agents/pi-models.json, thinking high -> reasoning_effort high); 82 lead tools. Cost lead-a $0.56 (188 calls), lead-b $0.00 (139 calls, local), reviewer $0.70. lead-b compacted twice (99.7k -> summary 5.0k chars, 83.8k -> 5.6k), both worked; 1 tool error."
+judgement = [
+  "The local model did the exact-tile brief job as cleanly as GLM did in session 37, coordinated in messages and reported with reasons; it spent the rest on improvising around the template (filters, a removed template inserter, a drain chest) like the GLM leads.",
+  "A built template still gets 'fixed' by the leads: filters on template inserters and a removed template part, each locally reasoned, together move it off plan. fac_plan_status counts template parts only, so the extra join at (196.5,-58.5) that broke the lanes was invisible to it.",
+  "Freehand replacement areas keep piling up: red-science-2, iron-smelting-south-2, green-science-2, mall-2 and circuits-2 are all commissioning with zero output (35-64 checkpoints each); commissioning is never judged.",
+  "Direction after this session (the user): restart on a fresh map following Nilaus's city-block playbook (the book's Nauvis Base Phase 1/2/3 layouts), templates strongly encouraged but not mandatory.",
+]
+harness_issues = [
+  "fac_plan_status reports no foreign entities inside a template's footprint (the extra belt join that broke NN83's pack lanes).",
+  "Commissioning areas have no deadline and no limit per product.",
+]

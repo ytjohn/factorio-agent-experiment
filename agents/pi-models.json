@@ -50,6 +50,31 @@
      "thinkingLevelMap": {
       "off": "minimal"
      }
+    },
+    {
+     "id": "m5cave:flashnext-oq6e",
+     "name": "Otari -> m5cave Flash-Next oQ6e (local Qwen, pinned, no failover)",
+     "reasoning": true,
+     "contextWindow": 262144,
+     "maxTokens": 32768,
+     "input": [
+      "text",
+      "image"
+     ],
+     "cost": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+     },
+     "thinkingLevelMap": {
+      "off": "none",
+      "minimal": "low",
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+     }
     }
    ]
   },

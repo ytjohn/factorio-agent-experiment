@@ -54,6 +54,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 34 | `1810f49` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 435 | $1.80 | 6 / 1 |
 | Session 35 | `c4e0987` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 426 | $1.68 | 5 / 2 |
 | Session 36 | `6df5173` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 277 | $1.45 | 5 / 2 |
+| Session 37 | `9412bac` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 388 | $1.64 | 6 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -1046,6 +1047,33 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 - Fixed after the session: place_belt keeps an underground-belt or splitter facing the route's way and refuses one facing another way (it replaced them before); fac_plan_status takes a block name (NN83) as well as a plan id, lists recent plans when it finds none, and gives each missing entity's tile, direction (as fac_place takes it) and whether a ghost still marks it.
 - Still open: the underground exit at (49.5,341.5) is a plain belt, so the NO53 coal stops there.
 
+## Session 37
+
+2026-11-26 07:25 to 08:10. BOTH BRIEF GOALS DONE. The brief went out before the controllers started (queued, delivered on connect); the reviewer's first review (07:25) restated it, step for step, with nothing competing. lead-a rebuilt the NO53 underground pair (49.5,344.5)->(49.5,341.5) and traced coal from the field to the boiler line: the belt is full end to end (coal 227/min in the 07:43 window while it filled). lead-b cleared its own pieces off NN83's plan tiles, placed the missing parts and turned the wrong-way inserters: fac_plan_status NN83 clean, 240/240. NN83 still starves: iron reaches its port on one lane only (the bus column at x=112.5 lost its underground under the copper line at (112.5,-65.5)->(112.5,-63.5) and now side-loads onto y=-63.5), and the splitter-to-underground inside the block passes only the other lane, so the gear assemblers get none; its circuits-in port (152.5,-58.5) is empty. Science: red 4/min, green 3.7/min at best. lead-a chose replace for the circuits block (circuits-2 in NN90, 5 machines unpowered) and put a chest terminus for iron at (70.5,-132.5).
+
+**Setup:** Commit 9412bac (brief before start, reviewer reads it first, plan_status directions; session 37 brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.56, lead-b $0.63, reviewer $0.44.
+
+**Harness:** commit `9412baccf0`; 82 lead tools (50195 chars, `fae6004504d1`); prompts lead-a `a01943f`, lead-b `072e8da`, reviewer `9bccef6`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 146 | $0.56 | 117k | 222 | 20 | refused 20 | 16 |
+| lead-b | otari/or-glm-flash | high | 235 | $0.63 | 80k | 257 | 9 | refused 9 | 27 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 7 | $0.44 | 60k | 11 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Sending the brief before the controllers start worked: all three opened on it, and the reviewer's first review was the brief turned into steps.
+- A brief with exact tiles, ids and success checks was done by both leads in one session; the session 36 brief with a vague 'the NN83 plan' was not.
+- fac_plan_status with tiles and directions let lead-b undo its own improvising instead of arguing with the template.
+- Built to plan isn't running: a template's inputs have to arrive the way the template expects (iron on both lanes, circuits at the circuits port).
+- The reviewer read the coal rate drop (227 -> 32/min) as a possible break; the belt is full and the rate is what the boilers burn.
+- lead-b's insert jobs: 20 done, 15 failed (hand-priming NN83).
+
+**Harness issues:**
+
+- The x=112.5 underground pair under the copper line is gone with no removal recorded: likely the old place_belt bug (fixed after session 36) fast-replacing undergrounds.
+
 ## Unlabelled transcripts
 
 Tests and smoke runs outside any session window.
@@ -1061,6 +1089,6 @@ Tests and smoke runs outside any session window.
 | 2026-11-24 20:10 | reviewer | anthropic/claude-sonnet-5-5 | 1 | $0.09 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T01-10-53-435Z_01a21041-6efb-73ec-bbe4-87eaedfae773.jsonl` |
 | 2026-11-24 21:35 | lead-a | otari/or-glm-flash | 1 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-25T02-35-46-418Z_01a2108f-2572-7f7a-8a43-f36328fd0147.jsonl` |
 | 2026-11-24 21:35 | reviewer | anthropic/claude-sonnet-5-5 | 4 | $0.12 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-25T02-35-50-384Z_01a2108f-34f0-766d-af75-36c560f56d43.jsonl` |
-| 2026-11-26 07:25 | lead-a | otari/or-glm-flash | 146 | $0.56 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T12-25-25-030Z_01a217d1-5726-7912-a09e-90eafcdf5d14.jsonl` |
-| 2026-11-26 07:25 | lead-b | otari/or-glm-flash | 235 | $0.63 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T12-25-26-913Z_01a217d1-5e81-7c1d-83e1-2c3ce6af6fe2.jsonl` |
-| 2026-11-26 07:25 | reviewer | anthropic/claude-sonnet-5-5 | 7 | $0.44 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T12-25-28-914Z_01a217d1-6652-77fe-9c03-0065dfc4eb22.jsonl` |
+| 2026-11-26 09:22 | lead-a | otari/or-glm-flash | 188 | $0.56 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-a--/2026-11-26T14-22-36-946Z_01a2183c-a392-7d6d-a6f3-00f64762092b.jsonl` |
+| 2026-11-26 09:22 | lead-b | otari/m5cave:flashnext-oq6e | 139 | $0.00 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-lead-b--/2026-11-26T14-22-38-980Z_01a2183c-ab84-7b34-a2be-16f72f7b8d63.jsonl` |
+| 2026-11-26 09:22 | reviewer | anthropic/claude-sonnet-5-5 | 10 | $0.70 | `agents/.pi-agent/sessions/--home-ytjohn-projects-factorio-agents-agents-reviewer--/2026-11-26T14-22-40-897Z_01a2183c-b301-73c4-8d5c-683a3f89e231.jsonl` |
