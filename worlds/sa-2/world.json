@@ -1,0 +1,25 @@
+{
+ "world_id": "sa-2",
+ "seed": 1331634487,
+ "space_age": true,
+ "bodies": {
+  "lead-a": [
+   "agent_1",
+   "agent_2"
+  ],
+  "lead-b": [
+   "agent_3",
+   "agent_4"
+  ]
+ },
+ "all_bodies": [
+  "agent_1",
+  "agent_2",
+  "agent_3",
+  "agent_4",
+  "agent_5"
+ ],
+ "created": "2026-11-26T12:39:01",
+ "mod": "fv_embodied_agent_1.0.0.zip",
+ "playbook": "NN23"
+}

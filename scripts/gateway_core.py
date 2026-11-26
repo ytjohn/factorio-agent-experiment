@@ -2073,7 +2073,7 @@ def _templates(g, c, a):
     "brief = one step's brief by template name.",
     {"action": {"type": "string", "enum": ["next", "status", "take", "brief", "anchor"]},
      "template": {"type": "string", "description": "take/brief: the step's template, e.g. p1-smelting-iron-a"},
-     "block": {"type": "string", "description": "anchor (operator only): the block where the bus's row 0 goes"}},
+     "block": {"type": "string", "description": "anchor (operator only): the block where the bus's row 0 goes; with template, the block for a step chosen per world (the steam block)"}},
     ["action"])
 def _playbook(g, c, a):
     act = a["action"]
@@ -2081,6 +2081,8 @@ def _playbook(g, c, a):
         if act == "anchor":
             if c != "operator":
                 raise ToolError("not_allowed", "the operator sets the playbook's anchor")
+            if a.get("template"):
+                return PB.set_block(g.dir, a["template"], a.get("block") or "", c)
             return PB.set_anchor(g.dir, a.get("block") or "", c)
         if act == "status":
             return PB.status(g.d, g.dir)

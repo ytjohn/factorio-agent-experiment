@@ -14,6 +14,7 @@ n = 1
 title = "Phase 1: plates, green circuits, red/green/military science into 13 labs, a mall"
 done_when = "every step's block is built to its template with nothing foreign in it, and runs unattended"
 steps = [
+  { template = "nilaus-steam-power", world_block = true, feed = "water from the lake to the water port as underground pipe pairs (fac_place_pipe into_underground=true) from offshore pumps, and coal from a patch to the coal port; then a pole line from the block to the smelting blocks" },
   { template = "p1-smelting-iron-a", feed = "iron ore and coal from a patch to the ore ports (drills and belts: your design, the one part of the base that isn't a template)" },
   { template = "p1-smelting-copper", feed = "copper ore and coal from a patch to the ore ports (drills and belts: your design)" },
   { template = "p1-bus-c" },

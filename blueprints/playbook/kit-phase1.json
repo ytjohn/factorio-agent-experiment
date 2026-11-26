@@ -1,15 +1,15 @@
 {
  "phase": 1,
  "items": {
-  "transport-belt": 4531,
+  "transport-belt": 6531,
   "inserter": 1086,
-  "underground-belt": 612,
+  "underground-belt": 712,
   "stone-furnace": 528,
   "fast-inserter": 413,
   "small-electric-pole": 334,
+  "splitter": 192,
   "assembling-machine-2": 177,
   "medium-electric-pole": 174,
-  "splitter": 152,
   "big-electric-pole": 109,
   "long-handed-inserter": 84,
   "electric-mining-drill": 83,

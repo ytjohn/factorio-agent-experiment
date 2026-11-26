@@ -25,7 +25,7 @@ BOOK = DIR / "playbook.toml"
 RUNNING_LUA = """
 local s=game.surfaces[1] local o={{machines=0,working=0,statuses={{}}}}
 for _,e in pairs(s.find_entities_filtered{{area={{{{{x0},{y0}}},{{{x1},{y1}}}}},
-    type={{'assembling-machine','furnace','lab'}}}}) do
+    type={{'assembling-machine','furnace','lab','boiler','generator'}}}}) do
   o.machines=o.machines+1
   local st=e.status local k='other'
   for n,v in pairs(defines.entity_status) do if v==st then k=n end end
@@ -71,10 +71,26 @@ def steps(phase: int | None = None) -> list:
     return out
 
 
+def set_block(state_dir: Path, template: str, block: str, by: str) -> dict:
+    """A step whose block isn't fixed by the base layout (the steam block, by the lake): the operator picks it."""
+    st = next((x for x in steps() if x["template"] == template), None)
+    if not st or not st.get("world_block"):
+        raise ValueError(f"{template} is not a step whose block is chosen per world")
+    BK.parse(block)
+    s = state(state_dir)
+    s.setdefault("blocks", {})[template] = BK.normalize([block])[0]
+    _save(state_dir, s)
+    return {"template": template, "block": s["blocks"][template]}
+
+
 def block_of(s: dict, template: str) -> str | None:
-    if not s.get("anchor"):
+    fixed = (s.get("blocks") or {}).get(template)
+    if fixed:
+        return fixed
+    t = TP.load(template)
+    if not s.get("anchor") or "place" not in t:
         return None
-    col, row = TP.load(template)["place"]
+    col, row = t["place"]
     ax, ay = BK.parse(s["anchor"])
     return BK.name_of(ax + col, ay + row)
 
@@ -102,7 +118,7 @@ def step_state(d, s: dict, st: dict) -> dict:
     row = {"phase": st["phase"], "template": st["template"], "block": block,
            "taken_by": (s.get("taken") or {}).get(st["template"])}
     if not block:
-        return {**row, "state": "no anchor"}
+        return {**row, "state": "no block yet (the operator sets it: fac_playbook anchor)"}
     plan = _plan_for(st["template"], block)
     if not plan:
         return {**row, "state": "not started"}
@@ -170,7 +186,9 @@ def brief(d, state_dir: Path, template: str) -> dict:
     ports = _ports(s, t, block)
     outside = [p for p in ports if p["dir"] == "in" and "outside" in (p.get("from") or "")]
     for p in outside:
-        p["feed"] = "yours to build: from the mines (or the bus edge) to this tile, arriving flowing " + p["flow"]
+        p["feed"] = ("yours to build: an offshore pump at the lake, then fac_place_pipe from it to this tile "
+                     "(into_underground=true)" if "water" in p["carries"] else
+                     "yours to build: from the mines (or the bus edge) to this tile, arriving flowing " + p["flow"])
     x0, y0 = BK.bounds(block)[:2]
     power = {**t["power"], "x": x0 + t["power"]["x"], "y": y0 + t["power"]["y"]} if t.get("power") else None
     do = []
@@ -184,7 +202,10 @@ def brief(d, state_dir: Path, template: str) -> dict:
                + (", and pick up the foreign entities it lists (nothing but the template goes inside the block)"
                   if row.get("foreign") else ""),
                f"fac_build_plan {row['plan_id']} again fills the remaining ghosts"]
-    if power:
+    if power and template == "nilaus-steam-power":
+        do.append(f"power: this block makes it; pole lines from its power point ({power['x']}, {power['y']}) "
+                  "to every other block's power point")
+    elif power:
         do.append(f"power: a pole line to the block's power point ({power['x']}, {power['y']})")
     if outside:
         do.append(f"feed: {st.get('feed') or 'belts from outside the base to the input ports marked outside'} "

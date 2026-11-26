@@ -17,7 +17,7 @@ DIR = ROOT / "blueprints" / "playbook"
 def test_every_step_is_a_template_inside_its_block():
     for st in PB.steps():
         t = TP.load(st["template"])
-        assert t["block"] and t["size"] == [50, 50]
+        assert t["block"] and max(t["size"]) <= 50
         for e in TP.decode(t["string"])["entities"]:
             assert 0 <= e["position"]["x"] <= 50 and 0 <= e["position"]["y"] <= 50, (st["template"], e)
 
@@ -51,9 +51,26 @@ def test_anchor_maps_steps_to_blocks():
         r = PB.set_anchor(Path(d), "NN53", "test")
         ax, ay = BK.parse("NN53")
         for tpl, blk in r["blocks"].items():
+            if "place" not in TP.load(tpl):
+                assert blk is None                        # chosen per world (the steam block)
+                continue
             col, row = TP.load(tpl)["place"]
             assert BK.parse(blk) == (ax + col, ay + row)
         assert r["blocks"]["p1-bus-b"] == "NN53"          # the bus at row 0 is the anchor
+
+
+
+def test_steam_block_is_chosen_per_world():
+    with tempfile.TemporaryDirectory() as d:
+        PB.set_anchor(Path(d), "NN23", "test")
+        assert PB.block_of(PB.state(Path(d)), "nilaus-steam-power") is None
+        PB.set_block(Path(d), "nilaus-steam-power", "nm48", "test")
+        assert PB.block_of(PB.state(Path(d)), "nilaus-steam-power") == "NM48"
+        try:
+            PB.set_block(Path(d), "p1-bus-b", "NN50", "test")
+            assert False, "a laid-out step's block can't be moved"
+        except ValueError:
+            pass
 
 
 if __name__ == "__main__":

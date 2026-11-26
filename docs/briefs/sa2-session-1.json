@@ -1,0 +1,14 @@
+[
+ {
+  "to": "lead-b",
+  "text": "NEW WORLD sa-2, SESSION 1 (operator). This world is built from the playbook: start with fac_playbook next. The kit depot is block NN42 (5 steel chests around (-40.5,-124.5)): every building material for Phase 1 is in them (fac_stocks), and 17 techs are already researched. YOUR GOAL: power. 1) fac_playbook take nilaus-steam-power; fac_place_template name=nilaus-steam-power block=NM48; fac_build_plan with materials from the kit. 2) Water: the lake is north of NM48 (nearest water about (-36,-384)). An offshore pump there, then fac_place_pipe from it to the water port (-43.5,-345.5) with into_underground=true (underground pipe pairs, so bodies can walk across). 3) Coal: the patch NE of NM48 (nearest about (39.5,-373.5), 530k) to the coal port (-6.5,-347.5), a belt arriving flowing south through an underground pair. 4) Then a big-pole line south from the block's power point (-42.5,-342.5) to the iron smelting block NN34. Success: fac_progress shows steam engines working and fac_trace_belt shows coal reaching the boilers."
+ },
+ {
+  "to": "lead-a",
+  "text": "NEW WORLD sa-2, SESSION 1 (operator). This world is built from the playbook: start with fac_playbook next. The kit depot is block NN42 (5 steel chests around (-40.5,-124.5)): every building material for Phase 1 is in them (fac_stocks), and 17 techs are already researched. YOUR GOAL: the first smelting block. 1) fac_playbook take p1-smelting-iron-a; place and build it in NN34 exactly as drawn (fac_place_template, fac_build_plan, fac_plan_status until nothing is missing). 2) Its ore and coal ports are on its east edge (x=-52.5, y=-41.5 .. -19.5), arriving flowing west: feed them from outside. Nearest iron ore is about (26.5,-9.5), nearest coal about (-26.5,-34.5); drills and belts there are your design. 3) If time is left, the next step fac_playbook next gives you. Success: fac_playbook status shows p1-smelting-iron-a running once lead-b's power reaches it."
+ },
+ {
+  "to": "reviewer",
+  "text": "NEW WORLD sa-2, SESSION 1 (operator). A fresh map built from the playbook (Nilaus's Nauvis base, block by block: fac_playbook status). The world started with the Phase 1 kit in the depot block NN42 and 17 techs researched: bodies fetching from the kit is correct play, not hands. Goals: lead-b builds the steam block in NM48 with water by underground pipe from the lake to its north and coal from the patch to its NE, then a pole line to NN34; lead-a builds p1-smelting-iron-a in NN34 exactly as drawn and feeds its east-edge ore and coal ports. Judge progress by fac_playbook status and fac_plan_status (missing, foreign). lead-b runs the local model (Qwen Flash-Next)."
+ }
+]

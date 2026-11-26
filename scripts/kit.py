@@ -27,6 +27,7 @@ FURNACE_ORE_PER_S = {"stone-furnace": 1 / 3.2, "steel-furnace": 2 / 3.2}   # iro
 DRILL_ORE_PER_S = 0.5                                                      # electric mining drill
 EXTRA = {   # off-template parts: water, power to the blocks, ore to the smelting ports
     "offshore-pump": 2, "pipe": 20, "pipe-to-ground": 40, "big-electric-pole": 60,
+    "transport-belt": 2000, "underground-belt": 100, "splitter": 40,   # ore feeds: 100-250 tiles per line on sa-2
 }
 
 TECH_LUA = """
@@ -60,6 +61,8 @@ def phase_items(phase: int) -> tuple:
     don't drive the kit's research."""
     ents, recs, core = Counter(), Counter(), Counter()
     for st in PB.steps(phase):
+        if st["template"] == "nilaus-steam-power":
+            continue                       # counted once, in kit() (it is a step too)
         bp = TP.decode(TP.load(st["template"])["string"])
         mall = "mall" in st["template"]
         for e in bp["entities"]:
