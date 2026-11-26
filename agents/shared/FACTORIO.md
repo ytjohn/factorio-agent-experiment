@@ -90,11 +90,20 @@ Picking up a working production machine is noted to the other lead and the revie
 - `fac_place_pipe` lays a pipe run (waypoints, source first) as underground pipe pairs, pipe at the
   ends and corners, and checks it is one fluid system. `into_underground=true` ends it at a
   template's underground water port.
-- `fac_place_pole_line` from an existing pole to a block's power point.
+- **Poles: big to cross distance, medium for everything else.** `fac_place_pole_line` (medium by default)
+  from an existing pole to a block's power point. Big poles reach 30 tiles but power only a 4x4 square
+  around themselves: drills and machines beside a big-pole line get no power. A drill field needs medium
+  poles among its drills (each powers a 7x7 square). Small poles only when out of medium.
 - **`fac_trace_belt` from any tile of a line says where it goes and why items stop.** Trace every
   feed you build, from its start, before saying it works.
-- A belt that ends into the SIDE of another belt puts its items onto the near lane only. A template's
-  input port often wants a particular lane (its note says so).
+- **Each input port takes only what it lists** (the brief's `carries`); a smelting block's ore and coal
+  come in on separate ports, either lane. A splitter puts its input on both outputs; it doesn't sort, so
+  two items joined onto one belt stay mixed all the way to the port. Give each item its own belt.
+- **`fac_check_ports <template>` after building a feed.** Per input port: fed, unfed (the tile your belt
+  must end on, or the underground entrance to place), wrong_item (where the item joins), unpowered
+  drills. A belt job ending at a port reports the same as `ports_here`. A block's port is an underground
+  exit already in place: `fac_place_underground` with that tile as exit places only the entrance.
+- A belt that ends into the SIDE of another belt puts its items onto the near lane only.
 
 ## Working with the other controller
 

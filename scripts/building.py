@@ -287,7 +287,7 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
     if gap < 1 or gap > reach:
         raise A.ActionError(f"{entity} spans at most {reach} tiles from entrance to exit (this is {gap:g})")
     flow = (4 if b["x"] > a["x"] else 12) if a["y"] == b["y"] else (8 if b["y"] > a["y"] else 0)
-    B._need(d, agent, {entity: 2})
+    B._need(d, agent, {entity: 2})   # (one comes back unused when the exit is already there)
     # What stands on the two end tiles. A plain belt is replaced, as a player's placement over it does
     # (fast replace; its items go to the body). Anything else is named (session 24: 16 placements failed
     # with the mod's bare "Cannot place entity", most on a belt tile).
@@ -295,9 +295,16 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
                 "for _,e in pairs(game.surfaces[1].find_entities_filtered{position={p.x,p.y},radius=0.45}) do "
                 "if e.type~='resource' and e.type~='character' and e.type~='corpse' then local c={} "
                 "if e.type=='transport-belt' then for i=1,2 do for _,x in pairs(e.get_transport_line(i).get_contents()) do c[#c+1]=x.name end end end "
-                "t[#t+1]={name=e.name,type=e.type,d=e.direction,items=c} end end "
+                "t[#t+1]={name=e.name,type=e.type,d=e.direction,items=c,ug=e.type=='underground-belt' and e.belt_to_ground_type or nil,"
+                "paired=e.type=='underground-belt' and e.underground_belt_neighbour~=nil or nil} end end "
                 "o[#o+1]=t end rcon.print(helpers.table_to_json(o))") or [[], []]
     replaced = []
+    # An unpaired exit already there (a playbook block's port: the block ends in the exit, the feed brings the
+    # entrance) is kept and the entrance pairs with it.
+    exit_there = [t for t in (occ[1] if len(occ) > 1 else []) or [] if t.get("name") == entity
+                  and t.get("ug") == "output" and t.get("d") == flow and not t.get("paired")]
+    if exit_there:
+        occ = [occ[0], [t for t in occ[1] if t not in exit_there]]
     for p, label, things in ((a, "entrance", occ[0] if occ else []), (b, "exit", occ[1] if len(occ) > 1 else [])):
         hard = [t for t in things or [] if t.get("type") != "transport-belt"]
         if hard:
@@ -315,7 +322,8 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
             pickup(d, agent, "transport-belt", p)
             replaced.append({"x": p["x"], "y": p["y"]})
     place(d, agent, entity, a, flow)
-    place(d, agent, entity, b, OPPOSITE[flow])
+    if not exit_there:
+        place(d, agent, entity, b, OPPOSITE[flow])
     st = d.lua("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([a, b]) + "]==])) do "
                f"local e=game.surfaces[1].find_entities_filtered{{name={json.dumps(entity)},position={{p.x,p.y}},radius=0.3}}[1] "
                "o[#o+1]=e and {t=e.belt_to_ground_type, d=e.direction, paired=e.underground_belt_neighbour~=nil} or {} end "
@@ -345,7 +353,7 @@ def capture_blueprint(d: Driver, agent: str, area: list) -> dict:
 POLE_REACH = {"small-electric-pole": 7.5, "medium-electric-pole": 9.0, "big-electric-pole": 30.0, "substation": 18.0}
 
 
-def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "small-electric-pole",
+def place_pole_line(d: Driver, agent: str, start: dict, end: dict, pole: str = "medium-electric-pole",
                     spacing: float | None = None) -> dict:
     """Poles of one kind from start to end, each within wire reach of the last (small 7.5, medium 9, big 30),
     on a free spot near the straight line. Placed in order so every pole connects to the last."""

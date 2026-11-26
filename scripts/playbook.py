@@ -16,6 +16,7 @@ from pathlib import Path
 
 import blocks as BK
 import plans as PL
+import port_check as PC
 import templates as TP
 import template_guard as TG
 
@@ -111,7 +112,7 @@ def _running(d, block: str) -> dict:
     return r if isinstance(r, dict) else {}
 
 
-def step_state(d, s: dict, st: dict) -> dict:
+def step_state(d, s: dict, st: dict, ports: bool = False) -> dict:
     block = block_of(s, st["template"])
     row = {"phase": st["phase"], "template": st["template"], "block": block,
            "taken_by": (s.get("taken") or {}).get(st["template"])}
@@ -132,12 +133,41 @@ def step_state(d, s: dict, st: dict) -> dict:
         row["state"] = "running"
     else:
         row["state"] = "built, not running"
+    if row["state"] != "running" and ports:
+        try:
+            row["ports"] = PC.short(check_ports(d, s, st["template"]))
+        except Exception as exc:                      # a status row must not fail on the port check
+            row["ports"] = {"error": str(exc)[:200]}
     return row
+
+
+def check_ports(d, s: dict, template: str) -> dict:
+    """Each input port of a placed step against what the template says it carries (scripts/port_check.py)."""
+    block = block_of(s, template)
+    if not block:
+        raise ValueError(f"{template} has no block yet")
+    return PC.check(d, template, block, _ports(s, TP.load(template), block))
+
+
+def ports_near(d, state_dir: Path, pos: dict, radius: float = 8) -> list:
+    """Port checks for input ports within radius of pos, on steps already placed (a belt job ending at one)."""
+    s = state(state_dir)
+    out = []
+    for st in steps():
+        block = block_of(s, st["template"])
+        if not block or not _plan_for(st["template"], block):
+            continue
+        ps = [p for p in _ports(s, TP.load(st["template"]), block) if p["dir"] == "in"
+              and abs(p["x"] - pos["x"]) <= radius and abs(p["y"] - pos["y"]) <= radius]
+        if ps:
+            res = PC.check(d, st["template"], block, ps)
+            out += [{"template": st["template"], **r} for r in res["ports"]]
+    return out
 
 
 def status(d, state_dir: Path) -> dict:
     s = state(state_dir)
-    rows = [step_state(d, s, st) for st in steps()]
+    rows = [step_state(d, s, st, ports=True) for st in steps()]
     done = sum(1 for r in rows if r["state"] == "running")
     return {"anchor": s.get("anchor"), "steps": rows, "running": done, "of": len(rows),
             "how": "fac_playbook next: the next step as a brief (block, template, ports, materials, commands, check)"}
@@ -179,7 +209,7 @@ def brief(d, state_dir: Path, template: str) -> dict:
         raise ValueError(f"{template} is not a playbook step")
     t = TP.load(template)
     block = block_of(s, template)
-    row = step_state(d, s, st)
+    row = step_state(d, s, st, ports=True)
     bp, skipped = TP.buildable(d, TP.decode(t["string"]))
     ports = _ports(s, t, block)
     outside = [p for p in ports if p["dir"] == "in" and "outside" in (p.get("from") or "")]
@@ -204,10 +234,12 @@ def brief(d, state_dir: Path, template: str) -> dict:
         do.append(f"power: this block makes it; pole lines from its power point ({power['x']}, {power['y']}) "
                   "to every other block's power point")
     elif power:
-        do.append(f"power: a pole line to the block's power point ({power['x']}, {power['y']})")
+        do.append(f"power: a pole line to the block's power point ({power['x']}, {power['y']}): big poles to cross "
+                  "distance, medium poles near the block and among drills (a big pole powers only a 4x4 square)")
     if outside:
         do.append(f"feed: {st.get('feed') or 'belts from outside the base to the input ports marked outside'} "
-                  f"({len(outside)} ports)")
+                  f"({len(outside)} ports; each takes only what it carries, so one belt per item), then "
+                  f"fac_check_ports {template}")
     do.append("the blocks next door connect by themselves (underground pairs under the street, one end in each "
               "template): build no belts between playbook blocks")
     return {"step": template, "phase": st["phase"], "block": block, "state": row["state"],

@@ -25,9 +25,11 @@ At each checkpoint:
    feed, power, or a critical item needs a reason.
 3. **A step that is built but not running** is the most valuable thing to diagnose. The block is right;
    find the input that is wrong. `fac_plan_status <plan>` (missing, turned, foreign parts), then the ports
-   in `fac_playbook brief <template>`: is each one fed, with the right item on the right lane
-   (`fac_trace_belt` from the feeding block or the outside feed)? Is the block powered? Name the port and
-   the fix.
+   with `fac_check_ports <template>` (also in the checkpoint as `playbook_ports`): each input port fed,
+   unfed, wrong_item (an item it doesn't take; it names where the item joins) or wrong_direction, and
+   drills without power. Is the block powered? Name the port, the tile and the fix it gives.
+   Poles: big poles carry power between areas but power only a 4x4 square; drills and machines need
+   medium poles among them.
 4. **Foreign entities** in a template block (`fac_plan_status` foreign) are the session-38 failure: a lead
    "fixing" a block with an extra join, a chest or a filter. The gateway refuses new ones; old ones and
    rebuilds can leave some. The improvement is picking them up and fixing the feed instead.

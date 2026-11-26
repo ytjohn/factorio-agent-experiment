@@ -1003,6 +1003,7 @@ class Gateway:
                 "stalls": self.d.lua(STALLS_LUA) or {}, "plant": plant, "flows": flows,
                 "areas": self._areas(),
                 "blocks": self._blocks_summary(),
+                "playbook_ports": self._playbook_ports(),
                 "rebuilds": MEM.rebuilds(self.dir),
                 "removed_working_production": self._removal_summary(window_s),
                 "removed_not_rebuilt": self._unrebuilt(),
@@ -1093,6 +1094,19 @@ class Gateway:
             return out
         except Exception as exc:
             return {"error": str(exc)[:120]}
+
+    def _playbook_ports(self) -> dict:
+        """Placed playbook steps not yet running: their input ports' check (scripts/port_check.py)."""
+        out = {}
+        try:
+            if not PB.state(self.dir).get("anchor"):
+                return out
+            for row in PB.status(self.d, self.dir)["steps"]:
+                if row.get("ports") and row.get("state") != "running":
+                    out[row["template"]] = row["ports"]
+        except Exception as exc:
+            return {"error": str(exc)[:200]}
+        return out
 
     def _blocks_summary(self) -> dict:
         try:
@@ -1506,6 +1520,19 @@ def _chat(g, c, a):
     {"position": POS, "max_tiles": {"type": "integer", "description": "default 400"}}, ["position"])
 def _trace_belt(g, c, a):
     return BT.trace(g.d, a["position"], int(a.get("max_tiles") or 400))
+
+
+@_t("check_ports", "read", "A playbook block's input ports against what each must carry: per port fed, empty, "
+    "unfed (nothing reaches it: names the tile your belt must end on, or the underground entrance to place), "
+    "wrong_item (an item the port doesn't take, either lane: names where it joins the belt, a splitter, side-load or "
+    "drill) or wrong_direction, plus drills feeding it without power. Run it after building a feed, before waiting "
+    "for the block to run.", {"template": {"type": "string", "description": "the step's template, e.g. p1-smelting-iron-a"}},
+    ["template"])
+def _check_ports(g, c, a):
+    try:
+        return PB.check_ports(g.d, PB.state(g.dir), a["template"])
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
 
 
 @_t("right_now", "read", "(Plugin only.) The per-call right-now state for this controller.")
@@ -2354,8 +2381,22 @@ def _capture_bp(g, c, a):
        "turn_existing": {"type": "boolean", "description": "re-point existing belts on the route that face another way (default false)"}},
       ["waypoints"])
 def _belt(g, c, a):
-    return lambda: BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
-                                 a.get("clear") is not False, a.get("turn_existing") is True)
+    return lambda: _with_ports(g, BL.place_belt(g.d, a["body"], a["waypoints"], a.get("entity") or "transport-belt",
+                                                a.get("clear") is not False, a.get("turn_existing") is True),
+                               a["waypoints"][-1])
+
+
+def _with_ports(g, res, end: dict):
+    """A belt job ending at (or near) a playbook block's input port: that port's check, so a wrong item or a
+    missing entrance shows now, not when the block fails to run (sa-2 s3: coal port fed copper ore)."""
+    try:
+        near = PB.ports_near(g.d, g.dir, end)
+    except Exception:
+        return res
+    if near and isinstance(res, dict):
+        res = {**res, "ports_here": [{k: r[k] for k in ("template", "port", "state", "fix", "foreign", "where")
+                                      if k in r} for r in near]}
+    return res
 
 
 @_job("place_pipe", "Lay a pipe run through axis-aligned waypoints, source first (an offshore pump's output tile, a "
@@ -2395,11 +2436,13 @@ def _set_splitter(g, c, a):
 @_job("place_underground", "An underground belt pair that carries a belt under whatever is between entrance and exit "
       "(same row or column; yellow: up to 5 tiles apart). Flows entrance -> exit; checks the pair connected. Lay "
       "fac_place_belt up to the entrance and on from the exit. (fac_place can't make the exit end.) An end on a belt "
-      "of this line (facing the same way) replaces it, as in the game; any other building there is named and refused.",
+      "of this line (facing the same way) replaces it, as in the game; any other building there is named and refused. "
+      "A playbook block's port is an exit already in place: give it as exit and only the entrance is placed.",
       {"entrance": POS, "exit": POS, "entity": {"type": "string", "description": "underground-belt (default)"}},
       ["entrance", "exit"])
 def _underground(g, c, a):
-    return lambda: BL.place_underground(g.d, a["body"], a["entrance"], a["exit"], a.get("entity") or "underground-belt")
+    return lambda: _with_ports(g, BL.place_underground(g.d, a["body"], a["entrance"], a["exit"],
+                                                       a.get("entity") or "underground-belt"), a["exit"])
 
 
 @_job("scoop", "Walk next to a belt and take items off it (belts within 1.5 tiles), like the pickup key. Optional item "
@@ -2416,9 +2459,11 @@ def _scoop(g, c, a):
 _TOOLS[-1].min_mod = (1, 0, 0)
 
 
-@_job("place_pole_line", "Lay electric poles from start to end, each within wire reach of the last. pole: "
-      "small-electric-pole (default, 7.5 reach), medium-electric-pole (9) or big-electric-pole (30: long lines "
-      "between blocks).",
+@_job("place_pole_line", "Lay electric poles from start to end, each within wire reach of the last. Which pole: "
+      "big-electric-pole for long runs between areas (30 reach, but it powers only a 4x4 square around itself: "
+      "machines and drills next to a big pole line get no power); medium-electric-pole (default, 9 reach, powers a "
+      "7x7 square) for everything else: drill fields, a block's power point, short links; small-electric-pole only "
+      "when out of medium. A drill field needs medium poles among the drills, however the power got there.",
       {"start": POS, "end": POS, "pole": {"type": "string", "enum": list(BL.POLE_REACH)}}, ["start", "end"])
 def _poles(g, c, a):
-    return lambda: BL.place_pole_line(g.d, a["body"], a["start"], a["end"], a.get("pole") or "small-electric-pole")
+    return lambda: BL.place_pole_line(g.d, a["body"], a["start"], a["end"], a.get("pole") or "medium-electric-pole")
