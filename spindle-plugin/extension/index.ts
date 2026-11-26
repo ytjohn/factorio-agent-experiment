@@ -273,7 +273,9 @@ export default function factorioExtension(pi: ExtensionAPI): void {
     description:
       "End your turn and wait. You are woken when one of your jobs finishes, a message or lease offer " +
       "arrives, research completes or a mission changes, or after `minutes` (default and cap " +
-      `${ch.cfg.wait_cap_minutes}). Use it whenever your bodies are busy and there is nothing to decide.`,
+      `${ch.cfg.wait_cap_minutes}). Use it whenever your bodies are busy and there is nothing to decide. ` +
+      "Before waiting, give every idle body work, best a chain (then: [...] on any job) long enough to last " +
+      "until you wake: a body with nothing queued stands idle until your next turn.",
     parameters: {
       type: "object",
       properties: {

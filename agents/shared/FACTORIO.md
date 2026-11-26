@@ -78,6 +78,8 @@ Picking up a working production machine is noted to the other lead and the revie
 - **Patches** come from what the force has charted: bodies walking, and **radars** (one is in the kit:
   powered, it charts a wide area around it). `fac_world_summary` lists every known patch; new ones are
   announced. A body sent exploring (`fac_explore`) finds patches beyond the charted area.
+- `fac_pickup_area` clears a box of belts, pipes, poles (names you list) in one job: a broken run is one
+  job, not one pickup per piece.
 - `fac_find_spot` gives free spots for any entity (`on_resource` for drills; offshore pumps need a
   water edge and direction). `fac_place` / `fac_place_many` place from a body's inventory.
 - `fac_place_belt` lays a belt through axis-aligned waypoints, flowing from the first to the last

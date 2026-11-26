@@ -82,6 +82,7 @@ describe("renderRightNow", () => {
     expect(first).not.toContain("OUT");
     expect(out).toContain("Critical open: power_fuel");
     expect(out).toContain("agent_7 IDLE 6m");
+    expect(out).toContain("1 idle: give each a CHAIN of jobs");
     expect(out).toContain("Unassigned: agent_8");
     expect(out).toContain('lead-b is on: "copper terminus"');
     expect(out).toContain("someone near (40,-60)");

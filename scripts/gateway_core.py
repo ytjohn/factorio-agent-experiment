@@ -1810,6 +1810,59 @@ def _place_many(g, c, a):
 PRODUCTION = ("furnace", "assembling-machine", "mining-drill", "lab", "boiler", "generator", "rocket-silo")
 
 
+CLEARABLE = ("transport-belt", "fast-transport-belt", "underground-belt", "fast-underground-belt", "splitter",
+             "fast-splitter", "pipe", "pipe-to-ground", "small-electric-pole", "medium-electric-pole",
+             "big-electric-pole", "inserter", "fast-inserter", "long-handed-inserter", "burner-inserter",
+             "wooden-chest", "iron-chest", "steel-chest", "stone-furnace", "electric-mining-drill",
+             "burner-mining-drill", "offshore-pump")
+AREA_LUA = """
+local s=game.surfaces[1] local o={{}}
+for _,e in pairs(s.find_entities_filtered{{area={{{{{x0},{y0}}},{{{x1},{y1}}}}},force='player',name={names}}}) do
+  local st=nil for k,v in pairs(defines.entity_status) do if v==e.status then st=k end end
+  o[#o+1]={{name=e.name,type=e.type,x=e.position.x,y=e.position.y,status=st}} end
+rcon.print(helpers.table_to_json(o))
+"""
+
+
+@_job("pickup_area", "Pick up every entity of the given kinds in a box, nearest first, in one job: clearing a "
+      "broken belt or pipe run, poles, a mis-placed line. Box at most 64x64; entities inside a built playbook block "
+      "are left alone (fac_pickup those one by one). Working drills and furnaces are noted like fac_pickup.",
+      {"x0": {"type": "number"}, "y0": {"type": "number"}, "x1": {"type": "number"}, "y1": {"type": "number"},
+       "names": {"type": "array", "items": {"type": "string"},
+                 "description": "entity names, e.g. [\"pipe\", \"pipe-to-ground\"]"}},
+      ["x0", "y0", "x1", "y1", "names"])
+def _pickup_area(g, c, a):
+    x0, x1 = sorted((float(a["x0"]), float(a["x1"])))
+    y0, y1 = sorted((float(a["y0"]), float(a["y1"])))
+    if x1 - x0 > 64 or y1 - y0 > 64:
+        raise ToolError("bad_args", "box at most 64x64 tiles")
+    names = [n for n in a["names"] if n in CLEARABLE]
+    if not names:
+        raise ToolError("bad_args", f"names: entities this clears: {', '.join(CLEARABLE)}")
+
+    def run():
+        found = g.d.lua(AREA_LUA.format(x0=x0, y0=y0, x1=x1, y1=y1, names=json.dumps(names).replace("[", "{").replace("]", "}"))) or []
+        fps = [p["footprint"] for p in TG.template_plans()]
+        todo = [e for e in found if not any(TG._inside(fp, e["x"], e["y"]) for fp in fps)]
+        kept = len(found) - len(todo)
+        picked, errors = {}, []
+        while todo and len(errors) <= 5:
+            here = A.position(g.d, a["body"])
+            todo.sort(key=lambda e: A.dist(here, e))
+            e = todo.pop(0)
+            try:
+                BL.pickup(g.d, a["body"], e["name"], {"x": e["x"], "y": e["y"]})
+                picked[e["name"]] = picked.get(e["name"], 0) + 1
+                if e["type"] in PRODUCTION:
+                    g.note_removal(c, {**a, "entity": e["name"], "position": {"x": e["x"], "y": e["y"]}}, e,
+                                   e.get("status") == "working")
+            except Exception as exc:
+                errors.append(f"{e['name']}@({e['x']},{e['y']}): {str(exc)[:80]}")
+        return {"picked_up": picked, "left": len(todo), **({"inside_playbook_blocks_left": kept} if kept else {}),
+                **({"errors": errors} if errors else {}), "inventory": A.inventory(g.d, a["body"])}
+    return run
+
+
 @_job("pickup", "Pick up (mine) one of your entities back into inventory, with its contents. Picking up a "
       "production machine (furnace, assembler, drill, lab, boiler, engine) that is working is noted to the other lead "
       "and the reviewer: say why in `note`, or declare a rebuild first.",

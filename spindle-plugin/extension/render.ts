@@ -265,6 +265,10 @@ export function renderRightNow(r: RightNow, now: Date, sessionEnd?: number, sess
   }
   const mine = r.bodies.map((b) => ("job" in b ? `${b.body} ${b.job} ${b.min}m` : `${b.body} IDLE ${b.idle_min}m`));
   p.push(mine.length ? `Your bodies: ${mine.join(", ")}.` : "You hold no bodies.");
+  const idle = r.bodies.filter((b) => !("job" in b)).length;
+  if (idle) {
+    p.push(`${idle} idle: give each a CHAIN of jobs (then: [{tool, args}, ...]) that lasts until your next turn, then fac_wait.`);
+  }
   if (r.pool.length) p.push(`Unassigned: ${r.pool.join(", ")} (fac_lease_take).`);
   if (r.my_commitment?.text) {
     p.push(`YOUR COMMITMENT from last session (still open): "${clip(r.my_commitment.text, 160)}"` +
