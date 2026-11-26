@@ -51,6 +51,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 31 | `9649c02` / `72b8176` | or-glm-flash | claude-sonnet-5-5 | 492 | $1.73 | 6 / 2 |
 | Session 32 | `390d9c2` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 521 | $1.78 | 6 / 1 |
 | Session 33 | `f668e48` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 543 | $1.81 | 5 / 2 |
+| Session 34 | `1810f49` / `fae6004` | or-glm-flash | claude-sonnet-5-5 | 435 | $1.80 | 6 / 1 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -961,6 +962,33 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 
 - Fixed after the session: power_restart (critical) checks that the boiler coal doesn't come only from electric drills and that those drills have power; the leak check counts any inserter putting a workshop's or mall's output onto a belt; the electrify advisory says electric machines burn their coal at the boilers.
 - User interventions: the copper lane (before the session), the pole near (-25,-15.5), and three chat messages (the coal drills' pole, the workshop isn't for science, its chest is for bodies).
+
+## Session 34
+
+2026-11-25 20:08 to 20:54. M1 DONE. Brief: NN83 making red and green into the NN82 labs, every input on a belt. lead-b built the iron trunk on the operator's route (tap on south-2's north furnace band, east along y=-138.5 with two underground crossings, south in the bus column at x=112.5, into the iron port), traced it end to end; with copper (session 33) and iron in, green-science-2 made red 21.9/min and green 6/min with no hand jobs (20-min window). lead-a claimed NN81 and built a circuit block (3 cable + 2 circuit assemblers, 13.9/min) whose inputs are stocked by hand, and got red-science-2 crafting on belt and chest feeds. Session rates: red 27/min, green 11.9/min, iron 125, copper 60, circuits 13.3. The user's coal buffer stayed. Research running: physical-projectile-damage-2 (off the rocket path).
+
+**Setup:** Commit 1810f49 (session 34 brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.66, lead-b $0.54, reviewer $0.60.
+
+**Harness:** commit `1810f4903c`; 82 lead tools (50195 chars, `fae6004504d1`); prompts lead-a `a01943f`, lead-b `072e8da`, reviewer `0777f83`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 248 | $0.66 | 80k | 353 | 16 | refused 16 | 42 |
+| lead-b | otari/or-glm-flash | high | 181 | $0.54 | 103k | 237 | 2 | refused 2 | 13 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 6 | $0.60 | 62k | 12 | 0 |  | 0 |
+
+**Model judgement:**
+
+- The Nilaus block delivered once its inputs were belted: red 21.9/min and green 6/min from NN83 with no hand jobs, more science than the starter base ever made.
+- lead-b followed the brief's route through the bus column instead of the old starter belts and finished the iron trunk in one session.
+- lead-a built the NN81 circuit block from scratch but fed it from stocked chests (the user called it out in chat: not the template, all hand-fed); the brief asked for plates from the bus on belts.
+- The construction-items flag fired again: 110 gears carried into red-science.
+- Research went to physical-projectile-damage-2: research_queued passes on anything, and military research does nothing for the rocket.
+- No block refusals. Turn sizes held: lead-a 248 turns / 353 calls (median 245, largest 9.8k), lead-b 181 / 237 (median 326, largest 18k).
+
+**Harness issues:**
+
+- research_queued accepts any research; it should want the rocket path.
 
 ## Unlabelled transcripts
 

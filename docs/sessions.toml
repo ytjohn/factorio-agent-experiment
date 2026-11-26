@@ -604,3 +604,21 @@ harness_issues = [
   "Fixed after the session: power_restart (critical) checks that the boiler coal doesn't come only from electric drills and that those drills have power; the leak check counts any inserter putting a workshop's or mall's output onto a belt; the electrify advisory says electric machines burn their coal at the boilers.",
   "User interventions: the copper lane (before the session), the pole near (-25,-15.5), and three chat messages (the coal drills' pole, the workshop isn't for science, its chest is for bodies).",
 ]
+
+[[session]]
+name = "Session 34"
+from = "2026-11-25T20:08"
+to = "2026-11-25T20:54"
+summary = "M1 DONE. Brief: NN83 making red and green into the NN82 labs, every input on a belt. lead-b built the iron trunk on the operator's route (tap on south-2's north furnace band, east along y=-138.5 with two underground crossings, south in the bus column at x=112.5, into the iron port), traced it end to end; with copper (session 33) and iron in, green-science-2 made red 21.9/min and green 6/min with no hand jobs (20-min window). lead-a claimed NN81 and built a circuit block (3 cable + 2 circuit assemblers, 13.9/min) whose inputs are stocked by hand, and got red-science-2 crafting on belt and chest feeds. Session rates: red 27/min, green 11.9/min, iron 125, copper 60, circuits 13.3. The user's coal buffer stayed. Research running: physical-projectile-damage-2 (off the rocket path)."
+harness = "Commit 1810f49 (session 34 brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.66, lead-b $0.54, reviewer $0.60."
+judgement = [
+  "The Nilaus block delivered once its inputs were belted: red 21.9/min and green 6/min from NN83 with no hand jobs, more science than the starter base ever made.",
+  "lead-b followed the brief's route through the bus column instead of the old starter belts and finished the iron trunk in one session.",
+  "lead-a built the NN81 circuit block from scratch but fed it from stocked chests (the user called it out in chat: not the template, all hand-fed); the brief asked for plates from the bus on belts.",
+  "The construction-items flag fired again: 110 gears carried into red-science.",
+  "Research went to physical-projectile-damage-2: research_queued passes on anything, and military research does nothing for the rocket.",
+  "No block refusals. Turn sizes held: lead-a 248 turns / 353 calls (median 245, largest 9.8k), lead-b 181 / 237 (median 326, largest 18k).",
+]
+harness_issues = [
+  "research_queued accepts any research; it should want the rocket path.",
+]
