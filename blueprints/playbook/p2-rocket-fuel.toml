@@ -1,0 +1,91 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 2', cell [-1, -3] (scripts/split_phase.py).
+name = "p2-rocket-fuel"
+title = "Nilaus Nauvis Base - Phase 2, block p2-rocket-fuel: production, 76 assembling-machine-2, 14 chemical-plant, 3 storage-chest"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 2
+kind = "production"
+place = [-1, -3]   # [column from the bus, row] in the phase base
+neighbours = { north = "p2-space-platform-foundation", east = "p2-bus-b", south = "p2-advanced-circuit" }
+recipes = { "rocket-fuel" = 28, "solid-fuel-from-light-oil" = 14, "low-density-structure" = 28, "processing-unit" = 20 }
+description = """
+A production block. In: advanced-circuit, copper-cable, copper-plate, electronic-circuit, iron-plate, plastic-bar, steel-plate. Out: low-density-structure, processing-unit, rocket-fuel.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "0eNrFXV1vW0mO/SsNPe0C1uJWsT4DzMv+gMW+DxoN2VESYWXLLcmz22jkv69kJ5ITi+I5lK+CAaZn3PYpFosft0gW+ffkdvk0f1wvHraTD39PFtv5/eTDq5/dTJaz2/ly97P/mj39a7H57T9nm/lv09/++8v+n/G3f5uGm9+m8u+7X5w/bBfbxXwz+fDPv1/+z19/PDzd387Xkw/hZvIwu5/vYNar29Xjar1Hflxtdn+wetgv/H+TD8PN5K/df3+9maznfz7NN9s/Pi2W2/l6s//3m/nd/ldfwBcPH+e7Pwhff//69ebNWvGw1u3i83S+3P3lenE3fVwt528X7d8WPYEjDE4KOlA6AN3PPy6e7i2s+B/5GWz3z1NwmYRL9TxeOeDNNpv5/e1y8fB5ej+7+7J4mE/jCbxvcGUHdzP5uFi/HM3kQ9uf3N3i8eWY7/5nvp1+etrJzvcf//Hn02y5W3n3rx9W6/vZcnKCmkpSU89Qc79Yr1c7zO36af4etDWStjCMyqrOkiNX5FUYWOrKqMwKgaWnX5NbkaQuxnG5JSw9+ZrcSix1bVxuZZIeCdfkFmvgZVwLH1gTL9e08YE18mlcIx9YK5+uaeXjwH6MvLYTpwCPZvpxT5v69dGUvz8a0uVqx6gvs9234sfp4mEzX+++JU8Il4EnBj3F+Ptk/H02/j6T+2kGXjHoqcbfV+PvD988GkAjN9QNvG4RFM8DyGABBAMgkDsKhgxLtCgyhFYsoQ2G1Epit2SIsWSLIkNuxZLbYAiuVHJL0RBkaRZFhuSKJbnRkNw0sFsyJDlZxjcakpssyY2G5CZht2RIcrLsbzQkN1mSGw3JTYXdkiHJyTLBYkhusiQ3GpKbOutkDUnOlg0WQ3KzJbliSG6mvxsMSc6WDRZDcrMluWJIbmY/HcSQ5GzZYDEkN1uSmwzJzezHgxiSnC0bnAzJLZbkJkNyC/v1kAxJLpYNTobkFirw+RK17SeBfpTg6XY1/bxePT181L/q91+PJ6GOsvxpttlOdyDz9QvY9Ha+3Orf9c+IP1yDdlRt/3q+9iweHp+2p641pYC3kK6QW8lrUbH2fxT8ze4qtpwuZ/eP+mVChWENd3m1zx/vkqdCt+z3SKbQAysCDRCB1dNWkYEaYemtBtur5QvaeXGqCby0aX+f4a0crm/qXgp7DP0STazwfVPbu/Wx042/76QqH+6bGgfbAOny4dqp4tD3zsjoW2O/iA4EY/DCylFIF+lzw71REIv15nXWcBCtoFd8DaDiu7GcS2v0UeRLdLp1NDyhbL6bIZtsAARWqZvBwx4xpbZcRWcvwKExWtfpwE6l4OnPtDhcpNS94GrQLdZbriYarqbDESENoMO7iZaXCcNAn0W4RKvDENB4VtdINsNHwUIQttYimXxMkGZHMYHY+3hMjO6FgQ40CYdfaYEqFyl3GBquD9lkvxluNbxOCAMaS1QRAr4hy+OEVzUD6HnUixQ8CBoKVfdvRmOrhcBWP8lg8rFgCt5NIDbFIAOlgIGNfsXO4Xc6yBIvU/A4wPog1nUomKljsfxPjGgYWkUQfEOm53mVO0bP46KoV4gZjaKr+zdDxGIhsKEzKSYfseCZmC4k0nkPKn4WhA2gSebw6RCaXBZDC4IH0cS6GgUzrS2W/5GEZjBUBDyUlkzPI3QsTS4KpgWBEzDq/q07jnQLgQ2oJfOqk7CIWjJdSKKTMVRILSQ2ppYCh08H1dJlQbWQiByPeUMyc+3J8j+poMkvFQEPrCXV+oZ4EvqnONt2PXvY7N9CaGejR9lOn/5Rs+6+zO8Xd7Pl9HE5e9ieybdFvEhws1ouPj7XCE4/rVf30+Xi85ftdLWgi2UHmMx6jsz3JyzAhB3TJL+CgRGnU67LQcEpK7+Sgwmns1+Xgxmm7BgC/BUcLDid+bocrDhl7VdysMF0Hu++1+Eg7kfkVzqSgjsSua4nKbgnSb/SkxTck6TrepLCf8nqDgW5GpXk/Th7u9xJ/OzFD9DHXyl8sVXCkKu79iq5TqKBTy6e4U8idPDRhYpQB3exUXLdo2rgq42w4yPqmI5ftSC0uGuBXJJh1kEda2/Ug83oaw8dovgrV5zCUR2lK+ARNkcdCQjd/WUlLvFoA/rIRD3bFtBnJjpE9NdA+MSjiaMIAjtDomgqRhI6++sTfOJR0Nct+tlW9H2LDtH8WXSneHRHFh07wz448tkgdPBnt13i0SP6rEY92y7owxodIvlzsD7x6NmRgwXPsDiyoSB09edGfeLR0Pc8+tl29EWPBhH5oi657MM0DsGRwYPOMA7RkUsDocWfWfOIRxwS+pBIP9uMPiXSIYo//+MUj+rI/4Bn+Cptv12tZ5/n07sv883Zq/8L8u3sWwMatJHUzeTwGz/89NCz6nV7hDfxi5vJ3er+cbaebfehmsk/nn/wtG+ote9QdbpH1fDTx/GZFOBhc6K1TBi8oQVNjkLwIqo0RvBFVVAbQ4izs0MokLiZtWkHCrNGYfZSqCIW7zsylYuVe0im4sBBGnVvcJBGQ4iDszcGKBFmQVm1uER3I2nmngWlSUVI6IsqfVvZ2cMDZXyBSVR3Wb0kqojN/RBM5WMnX4JpQHYPk2htTwIcGFMhorcRCigXdl8TMTmV3DSq284wVSpEQV9E6Rur3pYtKPMbTKO6ze6mUYNMg/sll8bJV0Vg2FMuFSjC8Uh1ewLHI1WI5G18AwqGWbUVusmp4qZR3XaFqVIhGvqgSd9Y97boAZlvdk6JpuXPwU2jChndz7A0Tr4qLcKeYalACQ4Dq9vLcBhYhSjeRkeoYFT0sZLOqeamUd12h6nSIMyOK9G08HTPlVg55ps9WKJp+Yu4aVQhk/vtlMrJTL6dUoEKHH1Xt1fh6LsK0byNrVDB6OgLI5VTdJcVMT1ADTBVKkREnw7pGxNvCy6Q+Wb5gJiWv2Y3jSpkcT94UjlZyQdPKhCe9FC3hyc9NIg2eBuZgYJhZv3F/Nanu6WI6QGawFSpEAl976NvLHtbrqHMLzCN6jarm0YVsrlfKamc7OQrJQ3IbH+STIvfA5xrUiGit3EdKBhmNj2Z3/p0u5NkeoCeYapUiOJtmq1vtDqHeOxDEF/fpRN4b87JHd9IePfW5L17x3W8G1NkGLwzOkbiigzBO5fjHbkSvbM4RuOKeOdvvCNXknfmxmhcyd45G+/IleKdrTEaV6p3nsY7cqV5Z2iMxpXunZvxflyhZw6lsa0tPXXou6jsI4ivmbJc/e/04/xh97t/TTc78u62T+s5S0x0euhRiBGvdx6FmuT106NQk70+ehRqitdbj0JN9XrqUahpXp89CjXd66/HoCYOXs89CjXB67VHoSZ6/fco1IjXd49CTfJ68VGoyXQV6jcy3rsKVdvNe9SjSizO2sUIBXOEb+v1HT9rQ5LYXE0yETtX9ZpVFpzs/yJC1ukWFj+gNcX5NSvsw5OIAhcSWJz1kaDUCf2app7hOVAPL4IlRJsli8LqYzURvRWRKK/5LuIDwmz1zYXQncS6xSN6otZxCyokWUp/KLNEtT5FcoHILiCo9h9px9Q/JRg5ksjZW+YJSnviH4HLhaYlYVndYPq5xHrOYDrj5K7sBPmd6YdvoVxmXTI9IyBbXKKHjIViQgqp/ZXU/kz2RQmNXSDDRqByRiAXGLmRyO5hkqi48860X2heMpaejqbHK7QTNf1ycZeogvwufNOGeJl5KfSkgmByia70jiYk2bUoCqn9pZALJHaBihqBKJwRKA1GTiRy9xbeguLOtzeK+ULzUrFXFdH0eJV1otH0y9Vda4vym76HxnaZeansnIRoXiArXbJu3nJrJbW/k9pfyZa7MrALwO+4Y+eMQBtQZBlI5OCtIAbFnW+BJOFC89Kw5yFierzGOlEx/TLf6UjSZdrfirdMGT1huuLSvJXSFZdi3kobGdAVNuLayYiusCHjDod0hQy9djimK2S0uPO9Vy6NutJ1nkIGkjtdBW26046NHRLTiXZ39TO6efoymi6M7HY2sivWFTIN7K00DSYk2yWFDO2mgQztpsguAId2ExfaTQMc2k2RRM7emm5M3JOjidKFod00YKHdlEyRpJOiYkKyl9HEeaIUBnerZy+/A91cMOWLLFoK0Vvzrx5M4Ftkf4dsTraRsWA5s95JfLZH9nf8irTgTqE459M/038SkXW9xURszhoBkAXeEgcMPg7ufHtzqVUkXXAjJTJGJz7ILzJ7U0n45E/JO01EJFW4swdCxouPGwJZVp30g/B06jVYFoMeSnjMpWuQbKHSERHjgrhrIkD86E/O++yQsGnYRMq9JO8CIMtIvT0yDMQv/vy90xQJqcohs2dC+upAOmvp3g1g+Hy1U7UsBz1AMTQTMnoLEEAuuCsoQPzkT+X7jFFik7YDKfipeBcAWcZqLumFU/Nn+53GKJG6HAN5Jpn02ZH02Tl4NwDi02ldsSxHptO6yYRM3nIFkAvuegsQv/gT/z5jlNkUb2EFv3kXAFnGai7phcvgrw1wGqPC6nIlz6SQPjuSPruIdwMgPl1J1S3LUegM0mBCFm9xA8gFd3UGiN/8ZQI+Y1TYhHAkBb8O3gUwllVSc4X0wpVUXGFDvPzIOLk0al2Td08gz0ifLeQ3AV13JWaUudIpYzMUTldakW6yums5MPzGai4bSm7BXxbhs3aNVWbSSzbxsgzET/66A6etaKwus/HrRvrsRPrsVr0bAPHpBLMZwG50gtkMYLN1WYl0w91d+QHiR38Jgs9WdFKXExvA7sm7AMgyNndMevle/FUKTmPEz7hLZ5weIgTNOfYJ5WH34mNClge8Zvo7cj9tQvIQvO0FOlL1kl/VdiGDmHQ6xTkiSkeES7eaCZW9r9hBJsIv/LpJanU//QZpbdywH53S7h1EpEIGWG9CMrGC+3UxxsgAVy4HU3vooXKhkMQmbpiMTmn2DrrRIWHtiYOJVd2PPkFG4q/tTA0K3f1QEiP2VR0UNKxEpTQG7yAVHRJWn2i6iijut3ggI2FfFE0NoqfWxUYSW7hhGDql1TuoQ4eE1UdMb0FXHEngGCmD+3URuAD+rMZUUYne+Q06pHDzG3Sg5H62AjISbt4gpjsS2B2JqUF0s6NEfs1J45r565R276ABFTLBX3PJ9BZ0QU8iv+ZSdHbI3RuVd272l5M4O+SOQkzydsgdhZrs7ZA7CjXF2yF3FGqqt0PuKNQ0b4fcUajp3g65Y1CTB2+H3FGoCd4OuaNQE70dckehRrwdckehJnk75I5CTfZ2yB2FGvc4m70AnfzqMIdXHqx50RBYI9heI74J1h8Y9rhe3c03mz3Y08Niy7KKHkkTVLLSu1FlTtQ8unKN3YWeKpOvwe9CD5pp1+C3NdjqEG7T+Z3cPn5Ufme3sx+T39aEuUPsSOc3PXWgX4Xf9BiYeA1+d3TOpsrvSs8OKNfgd6U/2PoV+G3OXk3B5LegDrdqCAlFaBpCZvOO0qAQQ/1R/6fb1fQli37mPg8mnKs7a6izoTn7dOuIHd7/IVX4lgGnMvoZb1J2/JLBDs2cyXr8KNFEskUYQmPdTzNYz7IukbLTEp3HRHmXvVlNnRHF+1ZQh6x0e150/w0/tU4KfIe/3TSxNMe3RtNG4G3BYuRY1yPMuhhIge/u91g6I5L31ZgOmXEOFE54Op5wJzW+V5zoxh5bgz+fVZ52GELRmkL37xJLi8oQ6N6d2HGUIdLZVhRZvLlXnQ0J/lxXIXCdEaF0pgwFpk4VnUo3UURPA3c0kjm1K3TfLWnWMYXBmw7WIQPMgTRwJ4/XeQmpnkGc5eEofoIvZCpfMwyhiX0ozopoVEJDdZZ0wws0dwG0+GquS/CWKKN7elUahkXLvy+wV5+T5xwDePPWESJ6d+8agvj6ZEkHuZaosVr6TrOzfRRMaHG33Hommq3ZL96GVfCGaB3swH7OaCA7he8YsgB3RHe3CuwC9OSgYMmtRGd7JphmbwMreIHkbGYEL5Cd3ZjgBbDyzmAabKnuXlhOnaI7VbH2mW5VVckFEj//q15kV1Pw1tur5053smJtNdvKKrLeLSVnEyB4gezsYgQvANZoR/Mwq7MTEEwp36QqXSbx3dl7CN0RP8PvsITT7tFNq1ifkKOzORC8AD0mzHQ/dA8r1hnQTaxYZ8B3sZLhQkGq3NMOnfnegUQwb7qzaQ+6QGEvsGLa0hLcjYB8po7tTyWsm2EbVAnrKEtyNp2BF8jOrjnwAuD8EzN6wbapEtbIF29rG3iBTst/u0j++fl/Ui8zoHTjKtbpVG+zG3gB8c6kUSWX7UyVWGdQve1s4AX4rhjnLB0kSdUbvIceJBW2kVViLSvbySolS47a4G4Xc/YUdAPyczOrzeNysVXegylm4yTz+cmBqVxkCZu4J8E4LeGrsp/bxWfLiAwvS4XT557RyH/QJKegCFFDqL7IfwqYtrTGVgXqpHa6DvAZC6CSbTh1DPqDbOjBW2j4dgsnNa9HXx4B3oA4yxpR+pMzbQBvIPNVlG9pP5np7sWZkYBpr3SZpqpFbJOoQyoCJrY7UxHgAnWA37toTKhD4OtCQVtS2al/x4QDun9xZkrgBfjKVp3T7lpWzHDUoThzIzA3qjM3Ai/QvLW5KIs6XamrnmcYnEkQlBshOJMg8AKRry7GHEEN8Mswnb/eFA28fW+KBl6g0MXNOjcqX86M2ml2VF9k/RTfpipxeh0HZ8YH3UEM3vJsdAfRmeCBdyB8NTio7DE5c0cw7ZkuN1cVKRa+wBxVpFjR6nCdvObMacG87M6cFrqAuOvbQVURvtpdZTdbjiSsj2XLkSL7lSCJrtDXuZG9Nfno0RVnugrmRnWmq+AFGlrFr3O5828MQEucBmcyDd1+Cs5kGrxApJ84qIxOwj9qQE09W0AkrL9mC4iEdaqpeJ9lgMqeqveRBrpAc6biYBZ1ZyoOXSAP/KMT0BTkQD86URWJLQ5KrJfM4kzvwQvAD1l0JmRnug6msThnMcALeJ+5aFmX+nMRkJ09U7nbnW983m7+pDq8KvbZbFfr2ef59O7LfHM2D/eiaLez9T4Jse9k8efT7i/++LRY7ra42f/65mXN3f/+59+Txc687UMlN5PDb/zw0+/y96ZFxpveGDeTu9X942w921G6++k/nn/w9LDdwXz9ffefkxuE9T1ZybRaorcRlg6J9uXYH+xpBLQvR0oaQna20npGHKkVSy3F20rrLVnp/aiqcGpBPbAGQ6gn1r3duEY9MrqpT2hXOLIa4JirdmRmA54jhHZkVbwNvcY9suRt6DXqkWU4YKTyG+4Jpp+6uyfYuEfm7gk26pHBPcHUI2sDDKEdWQvetmKjHlmL3rZiYx4Z0fsonTNGJ7Hxi4UqDvALeV0civfLXsBtVu/nuUoy3nEiFfZQ8AhbOmPmT0H3wV/XJ6460UrP6Mvk4Xb2c/+gJErHhtrZEuNUf4D8/Wbyr90F6vnf5xJ76j2nYfepXOXr1/8HM/HbTA=="
+
+[[ports]]
+name = "rocket-fuel-out"
+x = 46.5
+y = 12.5
+flow = "east"
+dir = "out"
+carries = ["rocket-fuel"]
+to = "p2-bus-b"
+note = "fast-underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "iron-plate+plastic-bar+steel-plate-in"
+x = 46.5
+y = 26.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate", "plastic-bar", "steel-plate"]
+from = "p2-bus-b"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "low-density-structure-out"
+x = 46.5
+y = 27.5
+flow = "east"
+dir = "out"
+carries = ["low-density-structure"]
+to = "p2-bus-b"
+note = "fast-underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "copper-plate-in"
+x = 46.5
+y = 28.5
+flow = "west"
+dir = "in"
+carries = ["copper-plate"]
+from = "p2-bus-b"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "advanced-circuit+copper-cable+copper-plate-in"
+x = 46.5
+y = 38.5
+flow = "west"
+dir = "in"
+carries = ["advanced-circuit", "copper-cable", "copper-plate"]
+from = "p2-bus-b"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "processing-unit-out"
+x = 46.5
+y = 40.5
+flow = "east"
+dir = "out"
+carries = ["processing-unit"]
+to = "p2-bus-b"
+note = "fast-underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "electronic-circuit-in"
+x = 46.5
+y = 43.5
+flow = "west"
+dir = "in"
+carries = ["electronic-circuit"]
+from = "p2-bus-b"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

@@ -1,0 +1,71 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [-1, 0] (scripts/split_phase.py).
+name = "p1-green-circuits"
+title = "Nilaus Nauvis Base - Phase 1, block p1-green-circuits: production, 50 assembling-machine-2"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "production"
+place = [-1, 0]   # [column from the bus, row] in the phase base
+neighbours = { east = "p1-bus-b", south = "p1-smelting-copper" }
+recipes = { "copper-cable" = 30, "electronic-circuit" = 20 }
+description = """
+A production block. In: copper-plate, iron-plate. Out: electronic-circuit.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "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"
+
+[[ports]]
+name = "copper-plate-in"
+x = 47.5
+y = 25.5
+flow = "west"
+dir = "in"
+carries = ["copper-plate"]
+from = "p1-bus-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "iron-plate-in"
+x = 47.5
+y = 34.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate"]
+from = "p1-bus-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "electronic-circuit-out"
+x = 47.5
+y = 35.5
+flow = "east"
+dir = "out"
+carries = ["electronic-circuit"]
+to = "p1-bus-b"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "iron-plate-in-2"
+x = 47.5
+y = 37.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate"]
+from = "p1-bus-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "copper-plate-in-2"
+x = 47.5
+y = 46.5
+flow = "west"
+dir = "in"
+carries = ["copper-plate"]
+from = "p1-bus-b"
+note = "underground-belt exit: arrives flowing west"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

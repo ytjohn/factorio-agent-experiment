@@ -1,0 +1,41 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 2', cell [1, -2] (scripts/split_phase.py).
+name = "p2-labs"
+title = "Nilaus Nauvis Base - Phase 2, block p2-labs: production, 39 lab, 66 storage-chest"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 2
+kind = "production"
+place = [1, -2]   # [column from the bus, row] in the phase base
+neighbours = { north = "p2-battery", south = "p2-science", west = "p2-bus-c" }
+recipes = {  }
+description = """
+A production block. In: automation-science-pack, logistic-science-pack, military-science-pack, stone-wall. Out: nothing by belt.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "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"
+
+[[ports]]
+name = "automation-science-pack+logistic-science-pack-in"
+x = 46.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["automation-science-pack", "logistic-science-pack"]
+from = "p2-science"
+note = "fast-underground-belt exit: arrives flowing north"
+
+[[ports]]
+name = "military-science-pack+stone-wall-in"
+x = 45.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["military-science-pack", "stone-wall"]
+from = "p2-science"
+note = "fast-underground-belt exit: arrives flowing north"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

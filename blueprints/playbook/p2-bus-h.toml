@@ -1,0 +1,201 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 2', cell [0, 3] (scripts/split_phase.py).
+name = "p2-bus-h"
+title = "Nilaus Nauvis Base - Phase 2, block p2-bus-h: bus"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 2
+kind = "bus"
+place = [0, 3]   # [column from the bus, row] in the phase base
+neighbours = { north = "p2-bus-g", east = "p2-smelting-iron-c", west = "p2-smelting-iron-stone" }
+recipes = {  }
+description = """
+A section of the main bus: plates and intermediates pass through north, with underground taps east and west into the blocks beside it. In: coal, concrete, iron-ore, iron-plate, piercing-rounds-magazine, steel-plate, stone, stone-brick. Out: coal, concrete, iron-ore, iron-plate, steel-plate, stone, stone-brick.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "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"
+
+[[ports]]
+name = "piercing-rounds-magazine-in"
+x = 35.5
+y = 2.5
+flow = "south"
+dir = "in"
+carries = ["piercing-rounds-magazine"]
+from = "p2-bus-g"
+note = "fast-underground-belt exit: arrives flowing south"
+
+[[ports]]
+name = "stone-brick-out"
+x = 29.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["stone-brick"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "concrete-out"
+x = 30.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["concrete"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "stone-out"
+x = 31.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["stone"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "iron-plate+steel-plate-out"
+x = 32.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["iron-plate", "steel-plate"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "coal-out"
+x = 36.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["coal"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "iron-plate-out"
+x = 37.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["iron-plate"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "iron-plate-out-2"
+x = 38.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["iron-plate"]
+to = "p2-bus-g"
+note = "fast-underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "stone-brick-in"
+x = 2.5
+y = 8.5
+flow = "east"
+dir = "in"
+carries = ["stone-brick"]
+from = "p2-smelting-iron-stone"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "iron-plate-in"
+x = 47.5
+y = 8.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate"]
+from = "p2-smelting-iron-c"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "coal+iron-ore-out"
+x = 2.5
+y = 9.5
+flow = "west"
+dir = "out"
+carries = ["coal", "iron-ore"]
+to = "p2-smelting-iron-stone"
+note = "fast-underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "coal+iron-ore-in"
+x = 47.5
+y = 9.5
+flow = "west"
+dir = "in"
+carries = ["coal", "iron-ore"]
+from = "p2-smelting-iron-c"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "concrete-in"
+x = 2.5
+y = 11.5
+flow = "east"
+dir = "in"
+carries = ["concrete"]
+from = "p2-smelting-iron-stone"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "iron-plate-in-2"
+x = 47.5
+y = 19.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate"]
+from = "p2-smelting-iron-c"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "iron-plate+steel-plate-in"
+x = 47.5
+y = 30.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate", "steel-plate"]
+from = "p2-smelting-iron-c"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "stone-in"
+x = 2.5
+y = 31.5
+flow = "east"
+dir = "in"
+carries = ["stone"]
+from = "p2-smelting-iron-stone"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "iron-plate+steel-plate-in-2"
+x = 47.5
+y = 41.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate", "steel-plate"]
+from = "p2-smelting-iron-c"
+note = "fast-underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "coal-in"
+x = 36.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["coal"]
+from = "cell ['outside']"
+note = "fast-underground-belt: arrives flowing north"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

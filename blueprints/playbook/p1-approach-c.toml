@@ -1,0 +1,41 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [-2, 2] (scripts/split_phase.py).
+name = "p1-approach-c"
+title = "Nilaus Nauvis Base - Phase 1, block p1-approach-c: approach"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "approach"
+place = [-2, 2]   # [column from the bus, row] in the phase base
+neighbours = { north = "p1-approach-a", south = "p1-approach-e" }
+recipes = {  }
+description = """
+Ore belts from the mines arriving at the smelting blocks (outside the base's columns): their route depends on where the ore is; build them to reach the smelting block's ports. In: coal. Out: coal.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "0eNqd18uKnEAUxvFXkVoloEOfi9q6zAOE7EMI9kwxEbyh5ZCm8d2jHegMxI/BsxIv9bcWv0Wdm7s0sx/GuguuvLk6+NaV757Frqkuvlmffa3mt3qKvlSTj5Lo26/tStGnhOOIP6/f+S7UofaTK7/f/t5cf3Zze/GjKyl2XdX6rVy/Jr7xz2Gsn5Ohb/y6cuindWXfbRv47Updv7668rQs8X8hfoTm7sWPr2O/XpN1g2Gnkz6l9xI/pUvswnXY1tXdMAe3k5ZHuvUv9dx+uM38XX6np49eGKtuGvoxfLRR3S+lx0uyX8qOl7L9Un68lO6XzsdL5/1ScbyU75fodDxFJ9Ci460CpNiwLcCTxNAi0DJYJ4CdDNoJcCeDdwLgySCeAHkymCeAngzqCbBnA3sG7NnAnoB7Nrhn4J4N7hm4Z4N7Bu7Z4J6Beza4Z+CeDe4ZuGeDewbu2eCegXsxuBfgXgzuGbgXg3sB7sXgXoB7MbgX4F4spxvgXgzuBbgXg3sB7sXgXoB7MbgX4F4N7hW4V4N7Ae7V4F7RMdzgXoF7tZzpgXs1uFfgXg3uFbhXg3sF7vVsGde2werfvNbPAQxsWlgntvsflh+xe/PjdH+fZlxoUaR6yrMsl2X5A/J25r0="
+
+[[ports]]
+name = "coal-out"
+x = 45.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["coal"]
+to = "p1-approach-a"
+note = "underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "coal-in"
+x = 45.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-e"
+note = "underground-belt exit: arrives flowing north"
+
+[power]
+x = 41
+y = 0
+note = "the big-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

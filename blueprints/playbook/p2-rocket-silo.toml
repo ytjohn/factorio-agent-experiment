@@ -1,0 +1,71 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 2', cell [1, -4] (scripts/split_phase.py).
+name = "p2-rocket-silo"
+title = "Nilaus Nauvis Base - Phase 2, block p2-rocket-silo: production, 20 rocket-silo, 1 storage-chest"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 2
+kind = "production"
+place = [1, -4]   # [column from the bus, row] in the phase base
+neighbours = { south = "p2-battery", west = "p2-bus-a" }
+recipes = { "rocket-part" = 20 }
+description = """
+A production block. In: low-density-structure, processing-unit, rocket-fuel, space-platform-foundation. Out: nothing by belt.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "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"
+
+[[ports]]
+name = "space-platform-foundation-in"
+x = 3.5
+y = 12.5
+flow = "east"
+dir = "in"
+carries = ["space-platform-foundation"]
+from = "p2-bus-a"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "low-density-structure-in"
+x = 3.5
+y = 14.5
+flow = "east"
+dir = "in"
+carries = ["low-density-structure"]
+from = "p2-bus-a"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "processing-unit+rocket-fuel-in"
+x = 3.5
+y = 13.5
+flow = "east"
+dir = "in"
+carries = ["processing-unit", "rocket-fuel"]
+from = "p2-bus-a"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "low-density-structure-in-2"
+x = 3.5
+y = 36.5
+flow = "east"
+dir = "in"
+carries = ["low-density-structure"]
+from = "p2-bus-a"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "processing-unit+rocket-fuel-in-2"
+x = 3.5
+y = 35.5
+flow = "east"
+dir = "in"
+carries = ["processing-unit", "rocket-fuel"]
+from = "p2-bus-a"
+note = "fast-underground-belt exit: arrives flowing east"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

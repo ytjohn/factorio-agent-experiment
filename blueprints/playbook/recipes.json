@@ -1,0 +1,6216 @@
+{
+"accumulator": {
+"i": [
+"iron-plate",
+"battery"
+],
+"p": [
+"accumulator"
+]
+},
+"accumulator-recycling": {
+"i": [
+"accumulator"
+],
+"p": [
+"iron-plate",
+"battery"
+]
+},
+"acid-neutralisation": {
+"i": [
+"calcite",
+"sulfuric-acid"
+],
+"p": [
+"steam"
+]
+},
+"active-provider-chest": {
+"i": [
+"electronic-circuit",
+"advanced-circuit",
+"steel-chest"
+],
+"p": [
+"active-provider-chest"
+]
+},
+"active-provider-chest-recycling": {
+"i": [
+"active-provider-chest"
+],
+"p": [
+"steel-chest",
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"advanced-carbonic-asteroid-crushing": {
+"i": [
+"carbonic-asteroid-chunk"
+],
+"p": [
+"carbon",
+"sulfur",
+"carbonic-asteroid-chunk"
+]
+},
+"advanced-circuit": {
+"i": [
+"plastic-bar",
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"advanced-circuit"
+]
+},
+"advanced-circuit-recycling": {
+"i": [
+"advanced-circuit"
+],
+"p": [
+"electronic-circuit",
+"plastic-bar",
+"copper-cable"
+]
+},
+"advanced-metallic-asteroid-crushing": {
+"i": [
+"metallic-asteroid-chunk"
+],
+"p": [
+"iron-ore",
+"copper-ore",
+"metallic-asteroid-chunk"
+]
+},
+"advanced-oil-processing": {
+"i": [
+"water",
+"crude-oil"
+],
+"p": [
+"heavy-oil",
+"light-oil",
+"petroleum-gas"
+]
+},
+"advanced-oxide-asteroid-crushing": {
+"i": [
+"oxide-asteroid-chunk"
+],
+"p": [
+"ice",
+"calcite",
+"oxide-asteroid-chunk"
+]
+},
+"advanced-thruster-fuel": {
+"i": [
+"carbon",
+"calcite",
+"water"
+],
+"p": [
+"thruster-fuel"
+]
+},
+"advanced-thruster-oxidizer": {
+"i": [
+"iron-ore",
+"calcite",
+"water"
+],
+"p": [
+"thruster-oxidizer"
+]
+},
+"agricultural-science-pack": {
+"i": [
+"bioflux",
+"pentapod-egg"
+],
+"p": [
+"agricultural-science-pack"
+]
+},
+"agricultural-science-pack-recycling": {
+"i": [
+"agricultural-science-pack"
+],
+"p": [
+"agricultural-science-pack"
+]
+},
+"agricultural-tower": {
+"i": [
+"steel-plate",
+"electronic-circuit",
+"spoilage",
+"landfill"
+],
+"p": [
+"agricultural-tower"
+]
+},
+"agricultural-tower-recycling": {
+"i": [
+"agricultural-tower"
+],
+"p": [
+"steel-plate",
+"electronic-circuit",
+"spoilage",
+"landfill"
+]
+},
+"ammonia-rocket-fuel": {
+"i": [
+"solid-fuel",
+"water",
+"ammonia"
+],
+"p": [
+"rocket-fuel"
+]
+},
+"ammoniacal-solution-separation": {
+"i": [
+"ammoniacal-solution"
+],
+"p": [
+"ice",
+"ammonia"
+]
+},
+"arithmetic-combinator": {
+"i": [
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"arithmetic-combinator"
+]
+},
+"arithmetic-combinator-recycling": {
+"i": [
+"arithmetic-combinator"
+],
+"p": [
+"copper-cable",
+"electronic-circuit"
+]
+},
+"artificial-jellynut-soil": {
+"i": [
+"jellynut-seed",
+"nutrients",
+"landfill"
+],
+"p": [
+"artificial-jellynut-soil"
+]
+},
+"artificial-jellynut-soil-recycling": {
+"i": [
+"artificial-jellynut-soil"
+],
+"p": [
+"jellynut-seed",
+"nutrients",
+"landfill"
+]
+},
+"artificial-yumako-soil": {
+"i": [
+"yumako-seed",
+"nutrients",
+"landfill"
+],
+"p": [
+"artificial-yumako-soil"
+]
+},
+"artificial-yumako-soil-recycling": {
+"i": [
+"artificial-yumako-soil"
+],
+"p": [
+"yumako-seed",
+"nutrients",
+"landfill"
+]
+},
+"artillery-shell": {
+"i": [
+"explosives",
+"calcite",
+"tungsten-plate",
+"radar"
+],
+"p": [
+"artillery-shell"
+]
+},
+"artillery-shell-recycling": {
+"i": [
+"artillery-shell"
+],
+"p": [
+"radar",
+"calcite",
+"tungsten-plate",
+"explosives"
+]
+},
+"artillery-turret": {
+"i": [
+"iron-gear-wheel",
+"processing-unit",
+"tungsten-plate",
+"refined-concrete"
+],
+"p": [
+"artillery-turret"
+]
+},
+"artillery-turret-recycling": {
+"i": [
+"artillery-turret"
+],
+"p": [
+"tungsten-plate",
+"refined-concrete",
+"iron-gear-wheel",
+"processing-unit"
+]
+},
+"artillery-wagon": {
+"i": [
+"iron-gear-wheel",
+"processing-unit",
+"engine-unit",
+"tungsten-plate",
+"refined-concrete"
+],
+"p": [
+"artillery-wagon"
+]
+},
+"artillery-wagon-recycling": {
+"i": [
+"artillery-wagon"
+],
+"p": [
+"engine-unit",
+"tungsten-plate",
+"refined-concrete",
+"iron-gear-wheel",
+"processing-unit"
+]
+},
+"assembling-machine-1": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit"
+],
+"p": [
+"assembling-machine-1"
+]
+},
+"assembling-machine-1-recycling": {
+"i": [
+"assembling-machine-1"
+],
+"p": [
+"electronic-circuit",
+"iron-gear-wheel",
+"iron-plate"
+]
+},
+"assembling-machine-2": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"assembling-machine-1"
+],
+"p": [
+"assembling-machine-2"
+]
+},
+"assembling-machine-2-recycling": {
+"i": [
+"assembling-machine-2"
+],
+"p": [
+"steel-plate",
+"electronic-circuit",
+"iron-gear-wheel",
+"assembling-machine-1"
+]
+},
+"assembling-machine-3": {
+"i": [
+"assembling-machine-2",
+"speed-module"
+],
+"p": [
+"assembling-machine-3"
+]
+},
+"assembling-machine-3-recycling": {
+"i": [
+"assembling-machine-3"
+],
+"p": [
+"assembling-machine-2",
+"speed-module"
+]
+},
+"asteroid-collector": {
+"i": [
+"processing-unit",
+"electric-engine-unit",
+"low-density-structure"
+],
+"p": [
+"asteroid-collector"
+]
+},
+"asteroid-collector-recycling": {
+"i": [
+"asteroid-collector"
+],
+"p": [
+"low-density-structure",
+"electric-engine-unit",
+"processing-unit"
+]
+},
+"atomic-bomb": {
+"i": [
+"explosives",
+"processing-unit",
+"uranium-235"
+],
+"p": [
+"atomic-bomb"
+]
+},
+"atomic-bomb-recycling": {
+"i": [
+"atomic-bomb"
+],
+"p": [
+"processing-unit",
+"explosives",
+"uranium-235"
+]
+},
+"automation-science-pack": {
+"i": [
+"copper-plate",
+"iron-gear-wheel"
+],
+"p": [
+"automation-science-pack"
+]
+},
+"automation-science-pack-recycling": {
+"i": [
+"automation-science-pack"
+],
+"p": [
+"automation-science-pack"
+]
+},
+"barrel": {
+"i": [
+"steel-plate"
+],
+"p": [
+"barrel"
+]
+},
+"barrel-recycling": {
+"i": [
+"barrel"
+],
+"p": [
+"steel-plate"
+]
+},
+"basic-oil-processing": {
+"i": [
+"crude-oil"
+],
+"p": [
+"petroleum-gas"
+]
+},
+"battery": {
+"i": [
+"iron-plate",
+"copper-plate",
+"sulfuric-acid"
+],
+"p": [
+"battery"
+]
+},
+"battery-equipment": {
+"i": [
+"steel-plate",
+"battery"
+],
+"p": [
+"battery-equipment"
+]
+},
+"battery-equipment-recycling": {
+"i": [
+"battery-equipment"
+],
+"p": [
+"battery",
+"steel-plate"
+]
+},
+"battery-mk2-equipment": {
+"i": [
+"processing-unit",
+"low-density-structure",
+"battery-equipment"
+],
+"p": [
+"battery-mk2-equipment"
+]
+},
+"battery-mk2-equipment-recycling": {
+"i": [
+"battery-mk2-equipment"
+],
+"p": [
+"battery-equipment",
+"processing-unit",
+"low-density-structure"
+]
+},
+"battery-mk3-equipment": {
+"i": [
+"supercapacitor",
+"battery-mk2-equipment"
+],
+"p": [
+"battery-mk3-equipment"
+]
+},
+"battery-mk3-equipment-recycling": {
+"i": [
+"battery-mk3-equipment"
+],
+"p": [
+"battery-mk2-equipment",
+"supercapacitor"
+]
+},
+"battery-recycling": {
+"i": [
+"battery"
+],
+"p": [
+"iron-plate",
+"copper-plate"
+]
+},
+"beacon": {
+"i": [
+"steel-plate",
+"copper-cable",
+"electronic-circuit",
+"advanced-circuit"
+],
+"p": [
+"beacon"
+]
+},
+"beacon-recycling": {
+"i": [
+"beacon"
+],
+"p": [
+"electronic-circuit",
+"advanced-circuit",
+"steel-plate",
+"copper-cable"
+]
+},
+"belt-immunity-equipment": {
+"i": [
+"steel-plate",
+"advanced-circuit"
+],
+"p": [
+"belt-immunity-equipment"
+]
+},
+"belt-immunity-equipment-recycling": {
+"i": [
+"belt-immunity-equipment"
+],
+"p": [
+"advanced-circuit",
+"steel-plate"
+]
+},
+"big-electric-pole": {
+"i": [
+"steel-plate",
+"iron-stick",
+"copper-cable"
+],
+"p": [
+"big-electric-pole"
+]
+},
+"big-electric-pole-recycling": {
+"i": [
+"big-electric-pole"
+],
+"p": [
+"iron-stick",
+"steel-plate",
+"copper-cable"
+]
+},
+"big-mining-drill": {
+"i": [
+"advanced-circuit",
+"electric-engine-unit",
+"tungsten-carbide",
+"electric-mining-drill",
+"molten-iron"
+],
+"p": [
+"big-mining-drill"
+]
+},
+"big-mining-drill-recycling": {
+"i": [
+"big-mining-drill"
+],
+"p": [
+"electric-mining-drill",
+"tungsten-carbide",
+"electric-engine-unit",
+"advanced-circuit"
+]
+},
+"biochamber": {
+"i": [
+"iron-plate",
+"electronic-circuit",
+"nutrients",
+"pentapod-egg",
+"landfill"
+],
+"p": [
+"biochamber"
+]
+},
+"biochamber-recycling": {
+"i": [
+"biochamber"
+],
+"p": [
+"nutrients",
+"pentapod-egg",
+"iron-plate",
+"electronic-circuit",
+"landfill"
+]
+},
+"bioflux": {
+"i": [
+"yumako-mash",
+"jelly"
+],
+"p": [
+"bioflux"
+]
+},
+"bioflux-recycling": {
+"i": [
+"bioflux"
+],
+"p": [
+"bioflux"
+]
+},
+"biolab": {
+"i": [
+"uranium-235",
+"biter-egg",
+"refined-concrete",
+"lab",
+"capture-robot-rocket"
+],
+"p": [
+"biolab"
+]
+},
+"biolab-recycling": {
+"i": [
+"biolab"
+],
+"p": [
+"biolab"
+]
+},
+"biolubricant": {
+"i": [
+"jelly"
+],
+"p": [
+"lubricant"
+]
+},
+"bioplastic": {
+"i": [
+"bioflux",
+"yumako-mash"
+],
+"p": [
+"plastic-bar"
+]
+},
+"biosulfur": {
+"i": [
+"spoilage",
+"bioflux"
+],
+"p": [
+"sulfur"
+]
+},
+"biter-egg": {
+"i": {},
+"p": [
+"biter-egg"
+]
+},
+"biter-egg-recycling": {
+"i": [
+"biter-egg"
+],
+"p": [
+"biter-egg"
+]
+},
+"blueprint-book-recycling": {
+"i": [
+"blueprint-book"
+],
+"p": [
+"blueprint-book"
+]
+},
+"blueprint-recycling": {
+"i": [
+"blueprint"
+],
+"p": [
+"blueprint"
+]
+},
+"boiler": {
+"i": [
+"pipe",
+"stone-furnace"
+],
+"p": [
+"boiler"
+]
+},
+"boiler-recycling": {
+"i": [
+"boiler"
+],
+"p": [
+"stone-furnace",
+"pipe"
+]
+},
+"bottomless-chest-recycling": {
+"i": [
+"bottomless-chest"
+],
+"p": [
+"bottomless-chest"
+]
+},
+"buffer-chest": {
+"i": [
+"electronic-circuit",
+"advanced-circuit",
+"steel-chest"
+],
+"p": [
+"buffer-chest"
+]
+},
+"buffer-chest-recycling": {
+"i": [
+"buffer-chest"
+],
+"p": [
+"steel-chest",
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"bulk-inserter": {
+"i": [
+"iron-gear-wheel",
+"electronic-circuit",
+"advanced-circuit",
+"fast-inserter"
+],
+"p": [
+"bulk-inserter"
+]
+},
+"bulk-inserter-recycling": {
+"i": [
+"bulk-inserter"
+],
+"p": [
+"iron-gear-wheel",
+"electronic-circuit",
+"advanced-circuit",
+"fast-inserter"
+]
+},
+"burner-generator-recycling": {
+"i": [
+"burner-generator"
+],
+"p": [
+"burner-generator"
+]
+},
+"burner-inserter": {
+"i": [
+"iron-plate",
+"iron-gear-wheel"
+],
+"p": [
+"burner-inserter"
+]
+},
+"burner-inserter-recycling": {
+"i": [
+"burner-inserter"
+],
+"p": [
+"iron-plate",
+"iron-gear-wheel"
+]
+},
+"burner-mining-drill": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"stone-furnace"
+],
+"p": [
+"burner-mining-drill"
+]
+},
+"burner-mining-drill-recycling": {
+"i": [
+"burner-mining-drill"
+],
+"p": [
+"iron-gear-wheel",
+"stone-furnace",
+"iron-plate"
+]
+},
+"burnt-spoilage": {
+"i": [
+"spoilage"
+],
+"p": [
+"carbon"
+]
+},
+"calcite-recycling": {
+"i": [
+"calcite"
+],
+"p": [
+"calcite"
+]
+},
+"cannon-shell": {
+"i": [
+"steel-plate",
+"plastic-bar",
+"explosives"
+],
+"p": [
+"cannon-shell"
+]
+},
+"cannon-shell-recycling": {
+"i": [
+"cannon-shell"
+],
+"p": [
+"steel-plate",
+"plastic-bar",
+"explosives"
+]
+},
+"captive-biter-spawner": {
+"i": [
+"uranium-235",
+"biter-egg",
+"capture-robot-rocket",
+"fluoroketone-cold"
+],
+"p": [
+"captive-biter-spawner"
+]
+},
+"captive-biter-spawner-recycling": {
+"i": [
+"captive-biter-spawner"
+],
+"p": [
+"captive-biter-spawner"
+]
+},
+"capture-robot-rocket": {
+"i": [
+"steel-plate",
+"processing-unit",
+"flying-robot-frame",
+"bioflux"
+],
+"p": [
+"capture-robot-rocket"
+]
+},
+"capture-robot-rocket-recycling": {
+"i": [
+"capture-robot-rocket"
+],
+"p": [
+"flying-robot-frame",
+"steel-plate",
+"bioflux",
+"processing-unit"
+]
+},
+"car": {
+"i": [
+"iron-plate",
+"steel-plate",
+"engine-unit"
+],
+"p": [
+"car"
+]
+},
+"car-recycling": {
+"i": [
+"car"
+],
+"p": [
+"engine-unit",
+"iron-plate",
+"steel-plate"
+]
+},
+"carbon": {
+"i": [
+"coal",
+"sulfuric-acid"
+],
+"p": [
+"carbon"
+]
+},
+"carbon-fiber": {
+"i": [
+"carbon",
+"yumako-mash"
+],
+"p": [
+"carbon-fiber"
+]
+},
+"carbon-fiber-recycling": {
+"i": [
+"carbon-fiber"
+],
+"p": [
+"carbon-fiber"
+]
+},
+"carbon-recycling": {
+"i": [
+"carbon"
+],
+"p": [
+"carbon"
+]
+},
+"carbonic-asteroid-chunk-recycling": {
+"i": [
+"carbonic-asteroid-chunk"
+],
+"p": [
+"carbonic-asteroid-chunk"
+]
+},
+"carbonic-asteroid-crushing": {
+"i": [
+"carbonic-asteroid-chunk"
+],
+"p": [
+"carbon",
+"carbonic-asteroid-chunk"
+]
+},
+"carbonic-asteroid-reprocessing": {
+"i": [
+"carbonic-asteroid-chunk"
+],
+"p": [
+"carbonic-asteroid-chunk",
+"metallic-asteroid-chunk",
+"oxide-asteroid-chunk"
+]
+},
+"cargo-bay": {
+"i": [
+"steel-plate",
+"processing-unit",
+"low-density-structure"
+],
+"p": [
+"cargo-bay"
+]
+},
+"cargo-bay-recycling": {
+"i": [
+"cargo-bay"
+],
+"p": [
+"steel-plate",
+"low-density-structure",
+"processing-unit"
+]
+},
+"cargo-landing-pad": {
+"i": [
+"steel-plate",
+"processing-unit",
+"concrete"
+],
+"p": [
+"cargo-landing-pad"
+]
+},
+"cargo-landing-pad-recycling": {
+"i": [
+"cargo-landing-pad"
+],
+"p": [
+"concrete",
+"steel-plate",
+"processing-unit"
+]
+},
+"cargo-wagon": {
+"i": [
+"iron-plate",
+"steel-plate",
+"iron-gear-wheel"
+],
+"p": [
+"cargo-wagon"
+]
+},
+"cargo-wagon-recycling": {
+"i": [
+"cargo-wagon"
+],
+"p": [
+"iron-gear-wheel",
+"iron-plate",
+"steel-plate"
+]
+},
+"casting-copper": {
+"i": [
+"molten-copper"
+],
+"p": [
+"copper-plate"
+]
+},
+"casting-copper-cable": {
+"i": [
+"molten-copper"
+],
+"p": [
+"copper-cable"
+]
+},
+"casting-iron": {
+"i": [
+"molten-iron"
+],
+"p": [
+"iron-plate"
+]
+},
+"casting-iron-gear-wheel": {
+"i": [
+"molten-iron"
+],
+"p": [
+"iron-gear-wheel"
+]
+},
+"casting-iron-stick": {
+"i": [
+"molten-iron"
+],
+"p": [
+"iron-stick"
+]
+},
+"casting-low-density-structure": {
+"i": [
+"plastic-bar",
+"molten-iron",
+"molten-copper"
+],
+"p": [
+"low-density-structure"
+]
+},
+"casting-pipe": {
+"i": [
+"molten-iron"
+],
+"p": [
+"pipe"
+]
+},
+"casting-pipe-to-ground": {
+"i": [
+"pipe",
+"molten-iron"
+],
+"p": [
+"pipe-to-ground"
+]
+},
+"casting-steel": {
+"i": [
+"molten-iron"
+],
+"p": [
+"steel-plate"
+]
+},
+"centrifuge": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"advanced-circuit",
+"concrete"
+],
+"p": [
+"centrifuge"
+]
+},
+"centrifuge-recycling": {
+"i": [
+"centrifuge"
+],
+"p": [
+"concrete",
+"steel-plate",
+"advanced-circuit",
+"iron-gear-wheel"
+]
+},
+"chemical-plant": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"pipe"
+],
+"p": [
+"chemical-plant"
+]
+},
+"chemical-plant-recycling": {
+"i": [
+"chemical-plant"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"pipe"
+]
+},
+"chemical-science-pack": {
+"i": [
+"sulfur",
+"advanced-circuit",
+"engine-unit"
+],
+"p": [
+"chemical-science-pack"
+]
+},
+"chemical-science-pack-recycling": {
+"i": [
+"chemical-science-pack"
+],
+"p": [
+"chemical-science-pack"
+]
+},
+"cliff-explosives": {
+"i": [
+"explosives",
+"barrel",
+"calcite",
+"grenade"
+],
+"p": [
+"cliff-explosives"
+]
+},
+"cliff-explosives-recycling": {
+"i": [
+"cliff-explosives"
+],
+"p": [
+"explosives",
+"calcite",
+"grenade",
+"barrel"
+]
+},
+"cluster-grenade": {
+"i": [
+"steel-plate",
+"explosives",
+"grenade"
+],
+"p": [
+"cluster-grenade"
+]
+},
+"cluster-grenade-recycling": {
+"i": [
+"cluster-grenade"
+],
+"p": [
+"grenade",
+"explosives",
+"steel-plate"
+]
+},
+"coal-liquefaction": {
+"i": [
+"coal",
+"heavy-oil",
+"steam"
+],
+"p": [
+"heavy-oil",
+"light-oil",
+"petroleum-gas"
+]
+},
+"coal-recycling": {
+"i": [
+"coal"
+],
+"p": [
+"coal"
+]
+},
+"coal-synthesis": {
+"i": [
+"sulfur",
+"carbon",
+"water"
+],
+"p": [
+"coal"
+]
+},
+"coin-recycling": {
+"i": [
+"coin"
+],
+"p": [
+"coin"
+]
+},
+"combat-shotgun": {
+"i": [
+"wood",
+"copper-plate",
+"steel-plate",
+"iron-gear-wheel"
+],
+"p": [
+"combat-shotgun"
+]
+},
+"combat-shotgun-recycling": {
+"i": [
+"combat-shotgun"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"copper-plate",
+"wood"
+]
+},
+"concrete": {
+"i": [
+"iron-ore",
+"stone-brick",
+"water"
+],
+"p": [
+"concrete"
+]
+},
+"concrete-from-molten-iron": {
+"i": [
+"stone-brick",
+"molten-iron",
+"water"
+],
+"p": [
+"concrete"
+]
+},
+"concrete-recycling": {
+"i": [
+"concrete"
+],
+"p": [
+"stone-brick",
+"iron-ore"
+]
+},
+"constant-combinator": {
+"i": [
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"constant-combinator"
+]
+},
+"constant-combinator-recycling": {
+"i": [
+"constant-combinator"
+],
+"p": [
+"copper-cable",
+"electronic-circuit"
+]
+},
+"construction-robot": {
+"i": [
+"electronic-circuit",
+"flying-robot-frame"
+],
+"p": [
+"construction-robot"
+]
+},
+"construction-robot-recycling": {
+"i": [
+"construction-robot"
+],
+"p": [
+"flying-robot-frame",
+"electronic-circuit"
+]
+},
+"copper-bacteria": {
+"i": [
+"yumako-mash"
+],
+"p": [
+"copper-bacteria",
+"spoilage"
+]
+},
+"copper-bacteria-cultivation": {
+"i": [
+"copper-bacteria",
+"bioflux"
+],
+"p": [
+"copper-bacteria"
+]
+},
+"copper-bacteria-recycling": {
+"i": [
+"copper-bacteria"
+],
+"p": [
+"copper-bacteria"
+]
+},
+"copper-cable": {
+"i": [
+"copper-plate"
+],
+"p": [
+"copper-cable"
+]
+},
+"copper-cable-recycling": {
+"i": [
+"copper-cable"
+],
+"p": [
+"copper-plate"
+]
+},
+"copper-ore-melting": {
+"i": [
+"copper-ore",
+"calcite"
+],
+"p": [
+"molten-copper"
+]
+},
+"copper-ore-recycling": {
+"i": [
+"copper-ore"
+],
+"p": [
+"copper-ore"
+]
+},
+"copper-plate": {
+"i": [
+"copper-ore"
+],
+"p": [
+"copper-plate"
+]
+},
+"copper-plate-recycling": {
+"i": [
+"copper-plate"
+],
+"p": [
+"copper-plate"
+]
+},
+"crude-oil-barrel": {
+"i": [
+"barrel",
+"crude-oil"
+],
+"p": [
+"crude-oil-barrel"
+]
+},
+"crude-oil-barrel-recycling": {
+"i": [
+"crude-oil-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"crusher": {
+"i": [
+"steel-plate",
+"electric-engine-unit",
+"low-density-structure"
+],
+"p": [
+"crusher"
+]
+},
+"crusher-recycling": {
+"i": [
+"crusher"
+],
+"p": [
+"low-density-structure",
+"steel-plate",
+"electric-engine-unit"
+]
+},
+"cryogenic-plant": {
+"i": [
+"processing-unit",
+"superconductor",
+"lithium-plate",
+"refined-concrete"
+],
+"p": [
+"cryogenic-plant"
+]
+},
+"cryogenic-plant-recycling": {
+"i": [
+"cryogenic-plant"
+],
+"p": [
+"refined-concrete",
+"superconductor",
+"processing-unit",
+"lithium-plate"
+]
+},
+"cryogenic-science-pack": {
+"i": [
+"ice",
+"lithium-plate",
+"fluoroketone-cold"
+],
+"p": [
+"cryogenic-science-pack",
+"fluoroketone-hot"
+]
+},
+"cryogenic-science-pack-recycling": {
+"i": [
+"cryogenic-science-pack"
+],
+"p": [
+"cryogenic-science-pack"
+]
+},
+"decider-combinator": {
+"i": [
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"decider-combinator"
+]
+},
+"decider-combinator-recycling": {
+"i": [
+"decider-combinator"
+],
+"p": [
+"copper-cable",
+"electronic-circuit"
+]
+},
+"deconstruction-planner-recycling": {
+"i": [
+"deconstruction-planner"
+],
+"p": [
+"deconstruction-planner"
+]
+},
+"defender-capsule": {
+"i": [
+"iron-gear-wheel",
+"electronic-circuit",
+"piercing-rounds-magazine"
+],
+"p": [
+"defender-capsule"
+]
+},
+"defender-capsule-recycling": {
+"i": [
+"defender-capsule"
+],
+"p": [
+"piercing-rounds-magazine",
+"electronic-circuit",
+"iron-gear-wheel"
+]
+},
+"depleted-uranium-fuel-cell-recycling": {
+"i": [
+"depleted-uranium-fuel-cell"
+],
+"p": [
+"depleted-uranium-fuel-cell"
+]
+},
+"destroyer-capsule": {
+"i": [
+"steel-plate",
+"processing-unit",
+"distractor-capsule"
+],
+"p": [
+"destroyer-capsule"
+]
+},
+"destroyer-capsule-recycling": {
+"i": [
+"destroyer-capsule"
+],
+"p": [
+"distractor-capsule",
+"steel-plate",
+"processing-unit"
+]
+},
+"discharge-defense-equipment": {
+"i": [
+"steel-plate",
+"processing-unit",
+"laser-turret"
+],
+"p": [
+"discharge-defense-equipment"
+]
+},
+"discharge-defense-equipment-recycling": {
+"i": [
+"discharge-defense-equipment"
+],
+"p": [
+"processing-unit",
+"steel-plate",
+"laser-turret"
+]
+},
+"display-panel": {
+"i": [
+"iron-plate",
+"electronic-circuit"
+],
+"p": [
+"display-panel"
+]
+},
+"display-panel-recycling": {
+"i": [
+"display-panel"
+],
+"p": [
+"iron-plate",
+"electronic-circuit"
+]
+},
+"distractor-capsule": {
+"i": [
+"advanced-circuit",
+"defender-capsule"
+],
+"p": [
+"distractor-capsule"
+]
+},
+"distractor-capsule-recycling": {
+"i": [
+"distractor-capsule"
+],
+"p": [
+"defender-capsule",
+"advanced-circuit"
+]
+},
+"efficiency-module": {
+"i": [
+"electronic-circuit",
+"advanced-circuit"
+],
+"p": [
+"efficiency-module"
+]
+},
+"efficiency-module-2": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"efficiency-module"
+],
+"p": [
+"efficiency-module-2"
+]
+},
+"efficiency-module-2-recycling": {
+"i": [
+"efficiency-module-2"
+],
+"p": [
+"efficiency-module",
+"advanced-circuit",
+"processing-unit"
+]
+},
+"efficiency-module-3": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"spoilage",
+"efficiency-module-2"
+],
+"p": [
+"efficiency-module-3"
+]
+},
+"efficiency-module-3-recycling": {
+"i": [
+"efficiency-module-3"
+],
+"p": [
+"efficiency-module-2",
+"advanced-circuit",
+"processing-unit",
+"spoilage"
+]
+},
+"efficiency-module-recycling": {
+"i": [
+"efficiency-module"
+],
+"p": [
+"advanced-circuit",
+"electronic-circuit"
+]
+},
+"electric-energy-interface-equipment-recycling": {
+"i": [
+"electric-energy-interface-equipment"
+],
+"p": [
+"electric-energy-interface-equipment"
+]
+},
+"electric-energy-interface-recycling": {
+"i": [
+"electric-energy-interface"
+],
+"p": [
+"electric-energy-interface"
+]
+},
+"electric-engine-unit": {
+"i": [
+"electronic-circuit",
+"engine-unit",
+"lubricant"
+],
+"p": [
+"electric-engine-unit"
+]
+},
+"electric-engine-unit-recycling": {
+"i": [
+"electric-engine-unit"
+],
+"p": [
+"engine-unit",
+"electronic-circuit"
+]
+},
+"electric-furnace": {
+"i": [
+"steel-plate",
+"advanced-circuit",
+"stone-brick"
+],
+"p": [
+"electric-furnace"
+]
+},
+"electric-furnace-recycling": {
+"i": [
+"electric-furnace"
+],
+"p": [
+"steel-plate",
+"advanced-circuit",
+"stone-brick"
+]
+},
+"electric-mining-drill": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit"
+],
+"p": [
+"electric-mining-drill"
+]
+},
+"electric-mining-drill-recycling": {
+"i": [
+"electric-mining-drill"
+],
+"p": [
+"electronic-circuit",
+"iron-gear-wheel",
+"iron-plate"
+]
+},
+"electrolyte": {
+"i": [
+"stone",
+"heavy-oil",
+"holmium-solution"
+],
+"p": [
+"electrolyte"
+]
+},
+"electromagnetic-plant": {
+"i": [
+"steel-plate",
+"processing-unit",
+"holmium-plate",
+"refined-concrete"
+],
+"p": [
+"electromagnetic-plant"
+]
+},
+"electromagnetic-plant-recycling": {
+"i": [
+"electromagnetic-plant"
+],
+"p": [
+"holmium-plate",
+"steel-plate",
+"processing-unit",
+"refined-concrete"
+]
+},
+"electromagnetic-science-pack": {
+"i": [
+"supercapacitor",
+"accumulator",
+"electrolyte",
+"holmium-solution"
+],
+"p": [
+"electromagnetic-science-pack"
+]
+},
+"electromagnetic-science-pack-recycling": {
+"i": [
+"electromagnetic-science-pack"
+],
+"p": [
+"electromagnetic-science-pack"
+]
+},
+"electronic-circuit": {
+"i": [
+"iron-plate",
+"copper-cable"
+],
+"p": [
+"electronic-circuit"
+]
+},
+"electronic-circuit-recycling": {
+"i": [
+"electronic-circuit"
+],
+"p": [
+"iron-plate",
+"copper-cable"
+]
+},
+"empty-crude-oil-barrel": {
+"i": [
+"crude-oil-barrel"
+],
+"p": [
+"barrel",
+"crude-oil"
+]
+},
+"empty-fluoroketone-cold-barrel": {
+"i": [
+"fluoroketone-cold-barrel"
+],
+"p": [
+"barrel",
+"fluoroketone-cold"
+]
+},
+"empty-fluoroketone-hot-barrel": {
+"i": [
+"fluoroketone-hot-barrel"
+],
+"p": [
+"barrel",
+"fluoroketone-hot"
+]
+},
+"empty-heavy-oil-barrel": {
+"i": [
+"heavy-oil-barrel"
+],
+"p": [
+"barrel",
+"heavy-oil"
+]
+},
+"empty-light-oil-barrel": {
+"i": [
+"light-oil-barrel"
+],
+"p": [
+"barrel",
+"light-oil"
+]
+},
+"empty-lubricant-barrel": {
+"i": [
+"lubricant-barrel"
+],
+"p": [
+"barrel",
+"lubricant"
+]
+},
+"empty-module-slot-recycling": {
+"i": [
+"empty-module-slot"
+],
+"p": [
+"empty-module-slot"
+]
+},
+"empty-petroleum-gas-barrel": {
+"i": [
+"petroleum-gas-barrel"
+],
+"p": [
+"barrel",
+"petroleum-gas"
+]
+},
+"empty-sulfuric-acid-barrel": {
+"i": [
+"sulfuric-acid-barrel"
+],
+"p": [
+"barrel",
+"sulfuric-acid"
+]
+},
+"empty-water-barrel": {
+"i": [
+"water-barrel"
+],
+"p": [
+"barrel",
+"water"
+]
+},
+"energy-shield-equipment": {
+"i": [
+"steel-plate",
+"advanced-circuit"
+],
+"p": [
+"energy-shield-equipment"
+]
+},
+"energy-shield-equipment-recycling": {
+"i": [
+"energy-shield-equipment"
+],
+"p": [
+"advanced-circuit",
+"steel-plate"
+]
+},
+"energy-shield-mk2-equipment": {
+"i": [
+"processing-unit",
+"low-density-structure",
+"energy-shield-equipment"
+],
+"p": [
+"energy-shield-mk2-equipment"
+]
+},
+"energy-shield-mk2-equipment-recycling": {
+"i": [
+"energy-shield-mk2-equipment"
+],
+"p": [
+"energy-shield-equipment",
+"processing-unit",
+"low-density-structure"
+]
+},
+"engine-unit": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"pipe"
+],
+"p": [
+"engine-unit"
+]
+},
+"engine-unit-recycling": {
+"i": [
+"engine-unit"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"pipe"
+]
+},
+"exoskeleton-equipment": {
+"i": [
+"steel-plate",
+"processing-unit",
+"electric-engine-unit"
+],
+"p": [
+"exoskeleton-equipment"
+]
+},
+"exoskeleton-equipment-recycling": {
+"i": [
+"exoskeleton-equipment"
+],
+"p": [
+"processing-unit",
+"electric-engine-unit",
+"steel-plate"
+]
+},
+"explosive-cannon-shell": {
+"i": [
+"steel-plate",
+"plastic-bar",
+"explosives"
+],
+"p": [
+"explosive-cannon-shell"
+]
+},
+"explosive-cannon-shell-recycling": {
+"i": [
+"explosive-cannon-shell"
+],
+"p": [
+"steel-plate",
+"plastic-bar",
+"explosives"
+]
+},
+"explosive-rocket": {
+"i": [
+"explosives",
+"rocket"
+],
+"p": [
+"explosive-rocket"
+]
+},
+"explosive-rocket-recycling": {
+"i": [
+"explosive-rocket"
+],
+"p": [
+"rocket",
+"explosives"
+]
+},
+"explosive-uranium-cannon-shell": {
+"i": [
+"uranium-238",
+"explosive-cannon-shell"
+],
+"p": [
+"explosive-uranium-cannon-shell"
+]
+},
+"explosive-uranium-cannon-shell-recycling": {
+"i": [
+"explosive-uranium-cannon-shell"
+],
+"p": [
+"explosive-cannon-shell",
+"uranium-238"
+]
+},
+"explosives": {
+"i": [
+"coal",
+"sulfur",
+"water"
+],
+"p": [
+"explosives"
+]
+},
+"explosives-recycling": {
+"i": [
+"explosives"
+],
+"p": [
+"explosives"
+]
+},
+"express-loader": {
+"i": [
+"express-transport-belt",
+"fast-loader"
+],
+"p": [
+"express-loader"
+]
+},
+"express-loader-recycling": {
+"i": [
+"express-loader"
+],
+"p": [
+"express-transport-belt",
+"fast-loader"
+]
+},
+"express-splitter": {
+"i": [
+"iron-gear-wheel",
+"advanced-circuit",
+"fast-splitter",
+"lubricant"
+],
+"p": [
+"express-splitter"
+]
+},
+"express-splitter-recycling": {
+"i": [
+"express-splitter"
+],
+"p": [
+"fast-splitter",
+"iron-gear-wheel",
+"advanced-circuit"
+]
+},
+"express-transport-belt": {
+"i": [
+"iron-gear-wheel",
+"fast-transport-belt",
+"lubricant"
+],
+"p": [
+"express-transport-belt"
+]
+},
+"express-transport-belt-recycling": {
+"i": [
+"express-transport-belt"
+],
+"p": [
+"iron-gear-wheel",
+"fast-transport-belt"
+]
+},
+"express-underground-belt": {
+"i": [
+"iron-gear-wheel",
+"fast-underground-belt",
+"lubricant"
+],
+"p": [
+"express-underground-belt"
+]
+},
+"express-underground-belt-recycling": {
+"i": [
+"express-underground-belt"
+],
+"p": [
+"iron-gear-wheel",
+"fast-underground-belt"
+]
+},
+"fast-inserter": {
+"i": [
+"iron-plate",
+"electronic-circuit",
+"inserter"
+],
+"p": [
+"fast-inserter"
+]
+},
+"fast-inserter-recycling": {
+"i": [
+"fast-inserter"
+],
+"p": [
+"electronic-circuit",
+"iron-plate",
+"inserter"
+]
+},
+"fast-loader": {
+"i": [
+"fast-transport-belt",
+"loader"
+],
+"p": [
+"fast-loader"
+]
+},
+"fast-loader-recycling": {
+"i": [
+"fast-loader"
+],
+"p": [
+"fast-transport-belt",
+"loader"
+]
+},
+"fast-splitter": {
+"i": [
+"iron-gear-wheel",
+"electronic-circuit",
+"splitter"
+],
+"p": [
+"fast-splitter"
+]
+},
+"fast-splitter-recycling": {
+"i": [
+"fast-splitter"
+],
+"p": [
+"splitter",
+"iron-gear-wheel",
+"electronic-circuit"
+]
+},
+"fast-transport-belt": {
+"i": [
+"iron-gear-wheel",
+"transport-belt"
+],
+"p": [
+"fast-transport-belt"
+]
+},
+"fast-transport-belt-recycling": {
+"i": [
+"fast-transport-belt"
+],
+"p": [
+"iron-gear-wheel",
+"transport-belt"
+]
+},
+"fast-underground-belt": {
+"i": [
+"iron-gear-wheel",
+"underground-belt"
+],
+"p": [
+"fast-underground-belt"
+]
+},
+"fast-underground-belt-recycling": {
+"i": [
+"fast-underground-belt"
+],
+"p": [
+"iron-gear-wheel",
+"underground-belt"
+]
+},
+"firearm-magazine": {
+"i": [
+"iron-plate"
+],
+"p": [
+"firearm-magazine"
+]
+},
+"firearm-magazine-recycling": {
+"i": [
+"firearm-magazine"
+],
+"p": [
+"iron-plate"
+]
+},
+"fish-breeding": {
+"i": [
+"raw-fish",
+"nutrients",
+"water"
+],
+"p": [
+"raw-fish"
+]
+},
+"fission-reactor-equipment": {
+"i": [
+"processing-unit",
+"low-density-structure",
+"uranium-fuel-cell"
+],
+"p": [
+"fission-reactor-equipment"
+]
+},
+"fission-reactor-equipment-recycling": {
+"i": [
+"fission-reactor-equipment"
+],
+"p": [
+"processing-unit",
+"low-density-structure",
+"uranium-fuel-cell"
+]
+},
+"flamethrower": {
+"i": [
+"steel-plate",
+"iron-gear-wheel"
+],
+"p": [
+"flamethrower"
+]
+},
+"flamethrower-ammo": {
+"i": [
+"steel-plate",
+"crude-oil"
+],
+"p": [
+"flamethrower-ammo"
+]
+},
+"flamethrower-ammo-recycling": {
+"i": [
+"flamethrower-ammo"
+],
+"p": [
+"flamethrower-ammo"
+]
+},
+"flamethrower-recycling": {
+"i": [
+"flamethrower"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel"
+]
+},
+"flamethrower-turret": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"engine-unit",
+"pipe"
+],
+"p": [
+"flamethrower-turret"
+]
+},
+"flamethrower-turret-recycling": {
+"i": [
+"flamethrower-turret"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"pipe",
+"engine-unit"
+]
+},
+"fluid-wagon": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"storage-tank",
+"pipe"
+],
+"p": [
+"fluid-wagon"
+]
+},
+"fluid-wagon-recycling": {
+"i": [
+"fluid-wagon"
+],
+"p": [
+"iron-gear-wheel",
+"steel-plate",
+"pipe",
+"storage-tank"
+]
+},
+"fluoroketone": {
+"i": [
+"solid-fuel",
+"lithium",
+"fluorine",
+"ammonia"
+],
+"p": [
+"fluoroketone-hot"
+]
+},
+"fluoroketone-cold-barrel": {
+"i": [
+"barrel",
+"fluoroketone-cold"
+],
+"p": [
+"fluoroketone-cold-barrel"
+]
+},
+"fluoroketone-cold-barrel-recycling": {
+"i": [
+"fluoroketone-cold-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"fluoroketone-cooling": {
+"i": [
+"fluoroketone-hot"
+],
+"p": [
+"fluoroketone-cold"
+]
+},
+"fluoroketone-hot-barrel": {
+"i": [
+"barrel",
+"fluoroketone-hot"
+],
+"p": [
+"fluoroketone-hot-barrel"
+]
+},
+"fluoroketone-hot-barrel-recycling": {
+"i": [
+"fluoroketone-hot-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"flying-robot-frame": {
+"i": [
+"steel-plate",
+"battery",
+"electronic-circuit",
+"electric-engine-unit"
+],
+"p": [
+"flying-robot-frame"
+]
+},
+"flying-robot-frame-recycling": {
+"i": [
+"flying-robot-frame"
+],
+"p": [
+"electric-engine-unit",
+"battery",
+"steel-plate",
+"electronic-circuit"
+]
+},
+"foundation": {
+"i": [
+"stone",
+"tungsten-plate",
+"carbon-fiber",
+"lithium-plate",
+"fluoroketone-cold"
+],
+"p": [
+"foundation"
+]
+},
+"foundation-recycling": {
+"i": [
+"foundation"
+],
+"p": [
+"tungsten-plate",
+"lithium-plate",
+"carbon-fiber",
+"stone"
+]
+},
+"foundry": {
+"i": [
+"steel-plate",
+"electronic-circuit",
+"tungsten-carbide",
+"refined-concrete",
+"lubricant"
+],
+"p": [
+"foundry"
+]
+},
+"foundry-recycling": {
+"i": [
+"foundry"
+],
+"p": [
+"tungsten-carbide",
+"steel-plate",
+"electronic-circuit",
+"refined-concrete"
+]
+},
+"fusion-generator": {
+"i": [
+"tungsten-plate",
+"superconductor",
+"quantum-processor"
+],
+"p": [
+"fusion-generator"
+]
+},
+"fusion-generator-recycling": {
+"i": [
+"fusion-generator"
+],
+"p": [
+"tungsten-plate",
+"superconductor",
+"quantum-processor"
+]
+},
+"fusion-power-cell": {
+"i": [
+"holmium-plate",
+"lithium-plate",
+"ammonia"
+],
+"p": [
+"fusion-power-cell"
+]
+},
+"fusion-power-cell-recycling": {
+"i": [
+"fusion-power-cell"
+],
+"p": [
+"fusion-power-cell"
+]
+},
+"fusion-reactor": {
+"i": [
+"tungsten-plate",
+"superconductor",
+"quantum-processor"
+],
+"p": [
+"fusion-reactor"
+]
+},
+"fusion-reactor-equipment": {
+"i": [
+"tungsten-plate",
+"supercapacitor",
+"carbon-fiber",
+"quantum-processor",
+"fusion-power-cell",
+"fission-reactor-equipment"
+],
+"p": [
+"fusion-reactor-equipment"
+]
+},
+"fusion-reactor-equipment-recycling": {
+"i": [
+"fusion-reactor-equipment"
+],
+"p": [
+"fission-reactor-equipment",
+"fusion-power-cell",
+"tungsten-plate",
+"carbon-fiber",
+"supercapacitor",
+"quantum-processor"
+]
+},
+"fusion-reactor-recycling": {
+"i": [
+"fusion-reactor"
+],
+"p": [
+"tungsten-plate",
+"superconductor",
+"quantum-processor"
+]
+},
+"gate": {
+"i": [
+"steel-plate",
+"electronic-circuit",
+"stone-wall"
+],
+"p": [
+"gate"
+]
+},
+"gate-recycling": {
+"i": [
+"gate"
+],
+"p": [
+"stone-wall",
+"steel-plate",
+"electronic-circuit"
+]
+},
+"grenade": {
+"i": [
+"coal",
+"iron-plate"
+],
+"p": [
+"grenade"
+]
+},
+"grenade-recycling": {
+"i": [
+"grenade"
+],
+"p": [
+"iron-plate",
+"coal"
+]
+},
+"gun-turret": {
+"i": [
+"iron-plate",
+"copper-plate",
+"iron-gear-wheel"
+],
+"p": [
+"gun-turret"
+]
+},
+"gun-turret-recycling": {
+"i": [
+"gun-turret"
+],
+"p": [
+"iron-gear-wheel",
+"copper-plate",
+"iron-plate"
+]
+},
+"hazard-concrete": {
+"i": [
+"concrete"
+],
+"p": [
+"hazard-concrete"
+]
+},
+"hazard-concrete-recycling": {
+"i": [
+"hazard-concrete"
+],
+"p": [
+"stone-brick",
+"iron-ore"
+]
+},
+"heat-exchanger": {
+"i": [
+"copper-plate",
+"steel-plate",
+"pipe"
+],
+"p": [
+"heat-exchanger"
+]
+},
+"heat-exchanger-recycling": {
+"i": [
+"heat-exchanger"
+],
+"p": [
+"steel-plate",
+"copper-plate",
+"pipe"
+]
+},
+"heat-interface": {
+"i": [
+"electronic-circuit",
+"heat-pipe"
+],
+"p": [
+"heat-interface"
+]
+},
+"heat-interface-recycling": {
+"i": [
+"heat-interface"
+],
+"p": [
+"heat-pipe",
+"electronic-circuit"
+]
+},
+"heat-pipe": {
+"i": [
+"copper-plate",
+"steel-plate"
+],
+"p": [
+"heat-pipe"
+]
+},
+"heat-pipe-recycling": {
+"i": [
+"heat-pipe"
+],
+"p": [
+"steel-plate",
+"copper-plate"
+]
+},
+"heating-tower": {
+"i": [
+"concrete",
+"boiler",
+"heat-pipe"
+],
+"p": [
+"heating-tower"
+]
+},
+"heating-tower-recycling": {
+"i": [
+"heating-tower"
+],
+"p": [
+"boiler",
+"heat-pipe",
+"concrete"
+]
+},
+"heavy-armor": {
+"i": [
+"copper-plate",
+"steel-plate"
+],
+"p": [
+"heavy-armor"
+]
+},
+"heavy-armor-recycling": {
+"i": [
+"heavy-armor"
+],
+"p": [
+"copper-plate",
+"steel-plate"
+]
+},
+"heavy-oil-barrel": {
+"i": [
+"barrel",
+"heavy-oil"
+],
+"p": [
+"heavy-oil-barrel"
+]
+},
+"heavy-oil-barrel-recycling": {
+"i": [
+"heavy-oil-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"heavy-oil-cracking": {
+"i": [
+"water",
+"heavy-oil"
+],
+"p": [
+"light-oil"
+]
+},
+"holmium-ore-recycling": {
+"i": [
+"holmium-ore"
+],
+"p": [
+"holmium-ore"
+]
+},
+"holmium-plate": {
+"i": [
+"holmium-solution"
+],
+"p": [
+"holmium-plate"
+]
+},
+"holmium-plate-recycling": {
+"i": [
+"holmium-plate"
+],
+"p": [
+"holmium-plate"
+]
+},
+"holmium-solution": {
+"i": [
+"stone",
+"holmium-ore",
+"water"
+],
+"p": [
+"holmium-solution"
+]
+},
+"ice-melting": {
+"i": [
+"ice"
+],
+"p": [
+"water"
+]
+},
+"ice-platform": {
+"i": [
+"ice",
+"ammonia"
+],
+"p": [
+"ice-platform"
+]
+},
+"ice-platform-recycling": {
+"i": [
+"ice-platform"
+],
+"p": [
+"ice"
+]
+},
+"ice-recycling": {
+"i": [
+"ice"
+],
+"p": [
+"ice"
+]
+},
+"infinity-cargo-wagon-recycling": {
+"i": [
+"infinity-cargo-wagon"
+],
+"p": [
+"infinity-cargo-wagon"
+]
+},
+"infinity-chest": {
+"i": [
+"electronic-circuit",
+"steel-chest"
+],
+"p": [
+"infinity-chest"
+]
+},
+"infinity-chest-recycling": {
+"i": [
+"infinity-chest"
+],
+"p": [
+"steel-chest",
+"electronic-circuit"
+]
+},
+"infinity-pipe": {
+"i": [
+"electronic-circuit",
+"pipe"
+],
+"p": [
+"infinity-pipe"
+]
+},
+"infinity-pipe-recycling": {
+"i": [
+"infinity-pipe"
+],
+"p": [
+"pipe",
+"electronic-circuit"
+]
+},
+"inserter": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit"
+],
+"p": [
+"inserter"
+]
+},
+"inserter-recycling": {
+"i": [
+"inserter"
+],
+"p": [
+"electronic-circuit",
+"iron-gear-wheel",
+"iron-plate"
+]
+},
+"iron-bacteria": {
+"i": [
+"jelly"
+],
+"p": [
+"iron-bacteria",
+"spoilage"
+]
+},
+"iron-bacteria-cultivation": {
+"i": [
+"iron-bacteria",
+"bioflux"
+],
+"p": [
+"iron-bacteria"
+]
+},
+"iron-bacteria-recycling": {
+"i": [
+"iron-bacteria"
+],
+"p": [
+"iron-bacteria"
+]
+},
+"iron-chest": {
+"i": [
+"iron-plate"
+],
+"p": [
+"iron-chest"
+]
+},
+"iron-chest-recycling": {
+"i": [
+"iron-chest"
+],
+"p": [
+"iron-plate"
+]
+},
+"iron-gear-wheel": {
+"i": [
+"iron-plate"
+],
+"p": [
+"iron-gear-wheel"
+]
+},
+"iron-gear-wheel-recycling": {
+"i": [
+"iron-gear-wheel"
+],
+"p": [
+"iron-plate"
+]
+},
+"iron-ore-melting": {
+"i": [
+"iron-ore",
+"calcite"
+],
+"p": [
+"molten-iron"
+]
+},
+"iron-ore-recycling": {
+"i": [
+"iron-ore"
+],
+"p": [
+"iron-ore"
+]
+},
+"iron-plate": {
+"i": [
+"iron-ore"
+],
+"p": [
+"iron-plate"
+]
+},
+"iron-plate-recycling": {
+"i": [
+"iron-plate"
+],
+"p": [
+"iron-plate"
+]
+},
+"iron-stick": {
+"i": [
+"iron-plate"
+],
+"p": [
+"iron-stick"
+]
+},
+"iron-stick-recycling": {
+"i": [
+"iron-stick"
+],
+"p": [
+"iron-plate"
+]
+},
+"item-unknown-recycling": {
+"i": [
+"item-unknown"
+],
+"p": [
+"item-unknown"
+]
+},
+"jelly-recycling": {
+"i": [
+"jelly"
+],
+"p": [
+"jelly"
+]
+},
+"jellynut-processing": {
+"i": [
+"jellynut"
+],
+"p": [
+"jellynut-seed",
+"jelly"
+]
+},
+"jellynut-recycling": {
+"i": [
+"jellynut"
+],
+"p": [
+"jellynut"
+]
+},
+"jellynut-seed-recycling": {
+"i": [
+"jellynut-seed"
+],
+"p": [
+"jellynut-seed"
+]
+},
+"kovarex-enrichment-process": {
+"i": [
+"uranium-235",
+"uranium-238"
+],
+"p": [
+"uranium-235",
+"uranium-238"
+]
+},
+"lab": {
+"i": [
+"iron-gear-wheel",
+"electronic-circuit",
+"transport-belt"
+],
+"p": [
+"lab"
+]
+},
+"lab-recycling": {
+"i": [
+"lab"
+],
+"p": [
+"electronic-circuit",
+"iron-gear-wheel",
+"transport-belt"
+]
+},
+"land-mine": {
+"i": [
+"steel-plate",
+"explosives"
+],
+"p": [
+"land-mine"
+]
+},
+"land-mine-recycling": {
+"i": [
+"land-mine"
+],
+"p": [
+"steel-plate",
+"explosives"
+]
+},
+"landfill": {
+"i": [
+"stone"
+],
+"p": [
+"landfill"
+]
+},
+"landfill-recycling": {
+"i": [
+"landfill"
+],
+"p": [
+"landfill"
+]
+},
+"landing-pad-unloading-bay": {
+"i": [
+"processing-unit",
+"electric-engine-unit",
+"steel-chest",
+"cargo-bay"
+],
+"p": [
+"landing-pad-unloading-bay"
+]
+},
+"landing-pad-unloading-bay-recycling": {
+"i": [
+"landing-pad-unloading-bay"
+],
+"p": [
+"cargo-bay",
+"steel-chest",
+"electric-engine-unit",
+"processing-unit"
+]
+},
+"lane-splitter-recycling": {
+"i": [
+"lane-splitter"
+],
+"p": [
+"lane-splitter"
+]
+},
+"laser-turret": {
+"i": [
+"steel-plate",
+"battery",
+"electronic-circuit"
+],
+"p": [
+"laser-turret"
+]
+},
+"laser-turret-recycling": {
+"i": [
+"laser-turret"
+],
+"p": [
+"steel-plate",
+"electronic-circuit",
+"battery"
+]
+},
+"light-armor": {
+"i": [
+"iron-plate"
+],
+"p": [
+"light-armor"
+]
+},
+"light-armor-recycling": {
+"i": [
+"light-armor"
+],
+"p": [
+"iron-plate"
+]
+},
+"light-oil-barrel": {
+"i": [
+"barrel",
+"light-oil"
+],
+"p": [
+"light-oil-barrel"
+]
+},
+"light-oil-barrel-recycling": {
+"i": [
+"light-oil-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"light-oil-cracking": {
+"i": [
+"water",
+"light-oil"
+],
+"p": [
+"petroleum-gas"
+]
+},
+"lightning-collector": {
+"i": [
+"supercapacitor",
+"accumulator",
+"lightning-rod",
+"electrolyte"
+],
+"p": [
+"lightning-collector"
+]
+},
+"lightning-collector-recycling": {
+"i": [
+"lightning-collector"
+],
+"p": [
+"lightning-rod",
+"supercapacitor",
+"accumulator"
+]
+},
+"lightning-rod": {
+"i": [
+"steel-plate",
+"copper-cable",
+"stone-brick"
+],
+"p": [
+"lightning-rod"
+]
+},
+"lightning-rod-recycling": {
+"i": [
+"lightning-rod"
+],
+"p": [
+"copper-cable",
+"steel-plate",
+"stone-brick"
+]
+},
+"linked-belt-recycling": {
+"i": [
+"linked-belt"
+],
+"p": [
+"linked-belt"
+]
+},
+"linked-chest-recycling": {
+"i": [
+"linked-chest"
+],
+"p": [
+"linked-chest"
+]
+},
+"lithium": {
+"i": [
+"holmium-plate",
+"lithium-brine",
+"ammonia"
+],
+"p": [
+"lithium"
+]
+},
+"lithium-plate": {
+"i": [
+"lithium"
+],
+"p": [
+"lithium-plate"
+]
+},
+"lithium-plate-recycling": {
+"i": [
+"lithium-plate"
+],
+"p": [
+"lithium-plate"
+]
+},
+"lithium-recycling": {
+"i": [
+"lithium"
+],
+"p": [
+"lithium"
+]
+},
+"loader": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"transport-belt",
+"inserter"
+],
+"p": [
+"loader"
+]
+},
+"loader-recycling": {
+"i": [
+"loader"
+],
+"p": [
+"inserter",
+"electronic-circuit",
+"iron-gear-wheel",
+"iron-plate",
+"transport-belt"
+]
+},
+"locomotive": {
+"i": [
+"steel-plate",
+"electronic-circuit",
+"engine-unit"
+],
+"p": [
+"locomotive"
+]
+},
+"locomotive-recycling": {
+"i": [
+"locomotive"
+],
+"p": [
+"engine-unit",
+"electronic-circuit",
+"steel-plate"
+]
+},
+"logistic-robot": {
+"i": [
+"advanced-circuit",
+"flying-robot-frame"
+],
+"p": [
+"logistic-robot"
+]
+},
+"logistic-robot-recycling": {
+"i": [
+"logistic-robot"
+],
+"p": [
+"flying-robot-frame",
+"advanced-circuit"
+]
+},
+"logistic-science-pack": {
+"i": [
+"transport-belt",
+"inserter"
+],
+"p": [
+"logistic-science-pack"
+]
+},
+"logistic-science-pack-recycling": {
+"i": [
+"logistic-science-pack"
+],
+"p": [
+"logistic-science-pack"
+]
+},
+"long-handed-inserter": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"inserter"
+],
+"p": [
+"long-handed-inserter"
+]
+},
+"long-handed-inserter-recycling": {
+"i": [
+"long-handed-inserter"
+],
+"p": [
+"iron-gear-wheel",
+"iron-plate",
+"inserter"
+]
+},
+"low-density-structure": {
+"i": [
+"copper-plate",
+"steel-plate",
+"plastic-bar"
+],
+"p": [
+"low-density-structure"
+]
+},
+"low-density-structure-recycling": {
+"i": [
+"low-density-structure"
+],
+"p": [
+"steel-plate",
+"copper-plate",
+"plastic-bar"
+]
+},
+"lubricant": {
+"i": [
+"heavy-oil"
+],
+"p": [
+"lubricant"
+]
+},
+"lubricant-barrel": {
+"i": [
+"barrel",
+"lubricant"
+],
+"p": [
+"lubricant-barrel"
+]
+},
+"lubricant-barrel-recycling": {
+"i": [
+"lubricant-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"mech-armor": {
+"i": [
+"processing-unit",
+"holmium-plate",
+"superconductor",
+"supercapacitor",
+"power-armor-mk2"
+],
+"p": [
+"mech-armor"
+]
+},
+"mech-armor-recycling": {
+"i": [
+"mech-armor"
+],
+"p": [
+"power-armor-mk2",
+"holmium-plate",
+"processing-unit",
+"superconductor",
+"supercapacitor"
+]
+},
+"medium-electric-pole": {
+"i": [
+"steel-plate",
+"iron-stick",
+"copper-cable"
+],
+"p": [
+"medium-electric-pole"
+]
+},
+"medium-electric-pole-recycling": {
+"i": [
+"medium-electric-pole"
+],
+"p": [
+"iron-stick",
+"steel-plate",
+"copper-cable"
+]
+},
+"metallic-asteroid-chunk-recycling": {
+"i": [
+"metallic-asteroid-chunk"
+],
+"p": [
+"metallic-asteroid-chunk"
+]
+},
+"metallic-asteroid-crushing": {
+"i": [
+"metallic-asteroid-chunk"
+],
+"p": [
+"iron-ore",
+"metallic-asteroid-chunk"
+]
+},
+"metallic-asteroid-reprocessing": {
+"i": [
+"metallic-asteroid-chunk"
+],
+"p": [
+"metallic-asteroid-chunk",
+"carbonic-asteroid-chunk",
+"oxide-asteroid-chunk"
+]
+},
+"metallurgic-science-pack": {
+"i": [
+"tungsten-carbide",
+"tungsten-plate",
+"molten-copper"
+],
+"p": [
+"metallurgic-science-pack"
+]
+},
+"metallurgic-science-pack-recycling": {
+"i": [
+"metallurgic-science-pack"
+],
+"p": [
+"metallurgic-science-pack"
+]
+},
+"military-science-pack": {
+"i": [
+"piercing-rounds-magazine",
+"grenade",
+"stone-wall"
+],
+"p": [
+"military-science-pack"
+]
+},
+"military-science-pack-recycling": {
+"i": [
+"military-science-pack"
+],
+"p": [
+"military-science-pack"
+]
+},
+"modular-armor": {
+"i": [
+"steel-plate",
+"advanced-circuit"
+],
+"p": [
+"modular-armor"
+]
+},
+"modular-armor-recycling": {
+"i": [
+"modular-armor"
+],
+"p": [
+"advanced-circuit",
+"steel-plate"
+]
+},
+"molten-copper-from-lava": {
+"i": [
+"calcite",
+"lava"
+],
+"p": [
+"stone",
+"molten-copper"
+]
+},
+"molten-iron-from-lava": {
+"i": [
+"calcite",
+"lava"
+],
+"p": [
+"stone",
+"molten-iron"
+]
+},
+"night-vision-equipment": {
+"i": [
+"steel-plate",
+"advanced-circuit"
+],
+"p": [
+"night-vision-equipment"
+]
+},
+"night-vision-equipment-recycling": {
+"i": [
+"night-vision-equipment"
+],
+"p": [
+"advanced-circuit",
+"steel-plate"
+]
+},
+"nuclear-fuel": {
+"i": [
+"rocket-fuel",
+"uranium-235"
+],
+"p": [
+"nuclear-fuel"
+]
+},
+"nuclear-fuel-recycling": {
+"i": [
+"nuclear-fuel"
+],
+"p": [
+"uranium-235",
+"rocket-fuel"
+]
+},
+"nuclear-fuel-reprocessing": {
+"i": [
+"depleted-uranium-fuel-cell"
+],
+"p": [
+"uranium-238"
+]
+},
+"nuclear-reactor": {
+"i": [
+"copper-plate",
+"steel-plate",
+"advanced-circuit",
+"concrete"
+],
+"p": [
+"nuclear-reactor"
+]
+},
+"nuclear-reactor-recycling": {
+"i": [
+"nuclear-reactor"
+],
+"p": [
+"concrete",
+"steel-plate",
+"advanced-circuit",
+"copper-plate"
+]
+},
+"nutrients-from-bioflux": {
+"i": [
+"bioflux"
+],
+"p": [
+"nutrients"
+]
+},
+"nutrients-from-biter-egg": {
+"i": [
+"biter-egg"
+],
+"p": [
+"nutrients"
+]
+},
+"nutrients-from-fish": {
+"i": [
+"raw-fish"
+],
+"p": [
+"nutrients"
+]
+},
+"nutrients-from-spoilage": {
+"i": [
+"spoilage"
+],
+"p": [
+"nutrients"
+]
+},
+"nutrients-from-yumako-mash": {
+"i": [
+"yumako-mash"
+],
+"p": [
+"nutrients"
+]
+},
+"nutrients-recycling": {
+"i": [
+"nutrients"
+],
+"p": [
+"spoilage"
+]
+},
+"offshore-pump": {
+"i": [
+"iron-gear-wheel",
+"pipe"
+],
+"p": [
+"offshore-pump"
+]
+},
+"offshore-pump-recycling": {
+"i": [
+"offshore-pump"
+],
+"p": [
+"pipe",
+"iron-gear-wheel"
+]
+},
+"oil-refinery": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"pipe",
+"stone-brick"
+],
+"p": [
+"oil-refinery"
+]
+},
+"oil-refinery-recycling": {
+"i": [
+"oil-refinery"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"stone-brick",
+"electronic-circuit",
+"pipe"
+]
+},
+"one-way-valve-recycling": {
+"i": [
+"one-way-valve"
+],
+"p": [
+"one-way-valve"
+]
+},
+"overflow-valve-recycling": {
+"i": [
+"overflow-valve"
+],
+"p": [
+"overflow-valve"
+]
+},
+"overgrowth-jellynut-soil": {
+"i": [
+"jellynut-seed",
+"spoilage",
+"biter-egg",
+"artificial-jellynut-soil",
+"water"
+],
+"p": [
+"overgrowth-jellynut-soil"
+]
+},
+"overgrowth-jellynut-soil-recycling": {
+"i": [
+"overgrowth-jellynut-soil"
+],
+"p": [
+"artificial-jellynut-soil",
+"jellynut-seed",
+"biter-egg",
+"spoilage"
+]
+},
+"overgrowth-yumako-soil": {
+"i": [
+"yumako-seed",
+"spoilage",
+"biter-egg",
+"artificial-yumako-soil",
+"water"
+],
+"p": [
+"overgrowth-yumako-soil"
+]
+},
+"overgrowth-yumako-soil-recycling": {
+"i": [
+"overgrowth-yumako-soil"
+],
+"p": [
+"artificial-yumako-soil",
+"yumako-seed",
+"biter-egg",
+"spoilage"
+]
+},
+"oxide-asteroid-chunk-recycling": {
+"i": [
+"oxide-asteroid-chunk"
+],
+"p": [
+"oxide-asteroid-chunk"
+]
+},
+"oxide-asteroid-crushing": {
+"i": [
+"oxide-asteroid-chunk"
+],
+"p": [
+"ice",
+"oxide-asteroid-chunk"
+]
+},
+"oxide-asteroid-reprocessing": {
+"i": [
+"oxide-asteroid-chunk"
+],
+"p": [
+"oxide-asteroid-chunk",
+"metallic-asteroid-chunk",
+"carbonic-asteroid-chunk"
+]
+},
+"parameter-0": {
+"i": {},
+"p": {}
+},
+"parameter-1": {
+"i": {},
+"p": {}
+},
+"parameter-2": {
+"i": {},
+"p": {}
+},
+"parameter-3": {
+"i": {},
+"p": {}
+},
+"parameter-4": {
+"i": {},
+"p": {}
+},
+"parameter-5": {
+"i": {},
+"p": {}
+},
+"parameter-6": {
+"i": {},
+"p": {}
+},
+"parameter-7": {
+"i": {},
+"p": {}
+},
+"parameter-8": {
+"i": {},
+"p": {}
+},
+"parameter-9": {
+"i": {},
+"p": {}
+},
+"passive-provider-chest": {
+"i": [
+"electronic-circuit",
+"advanced-circuit",
+"steel-chest"
+],
+"p": [
+"passive-provider-chest"
+]
+},
+"passive-provider-chest-recycling": {
+"i": [
+"passive-provider-chest"
+],
+"p": [
+"steel-chest",
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"pentapod-egg": {
+"i": [
+"nutrients",
+"pentapod-egg",
+"water"
+],
+"p": [
+"pentapod-egg"
+]
+},
+"pentapod-egg-recycling": {
+"i": [
+"pentapod-egg"
+],
+"p": [
+"pentapod-egg"
+]
+},
+"personal-laser-defense-equipment": {
+"i": [
+"processing-unit",
+"low-density-structure",
+"laser-turret"
+],
+"p": [
+"personal-laser-defense-equipment"
+]
+},
+"personal-laser-defense-equipment-recycling": {
+"i": [
+"personal-laser-defense-equipment"
+],
+"p": [
+"processing-unit",
+"low-density-structure",
+"laser-turret"
+]
+},
+"personal-roboport-equipment": {
+"i": [
+"steel-plate",
+"battery",
+"iron-gear-wheel",
+"advanced-circuit"
+],
+"p": [
+"personal-roboport-equipment"
+]
+},
+"personal-roboport-equipment-recycling": {
+"i": [
+"personal-roboport-equipment"
+],
+"p": [
+"advanced-circuit",
+"iron-gear-wheel",
+"steel-plate",
+"battery"
+]
+},
+"personal-roboport-mk2-equipment": {
+"i": [
+"processing-unit",
+"superconductor",
+"personal-roboport-equipment"
+],
+"p": [
+"personal-roboport-mk2-equipment"
+]
+},
+"personal-roboport-mk2-equipment-recycling": {
+"i": [
+"personal-roboport-mk2-equipment"
+],
+"p": [
+"personal-roboport-equipment",
+"processing-unit",
+"superconductor"
+]
+},
+"petroleum-gas-barrel": {
+"i": [
+"barrel",
+"petroleum-gas"
+],
+"p": [
+"petroleum-gas-barrel"
+]
+},
+"petroleum-gas-barrel-recycling": {
+"i": [
+"petroleum-gas-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"piercing-rounds-magazine": {
+"i": [
+"copper-plate",
+"steel-plate",
+"firearm-magazine"
+],
+"p": [
+"piercing-rounds-magazine"
+]
+},
+"piercing-rounds-magazine-recycling": {
+"i": [
+"piercing-rounds-magazine"
+],
+"p": [
+"firearm-magazine",
+"steel-plate",
+"copper-plate"
+]
+},
+"piercing-shotgun-shell": {
+"i": [
+"copper-plate",
+"steel-plate",
+"shotgun-shell"
+],
+"p": [
+"piercing-shotgun-shell"
+]
+},
+"piercing-shotgun-shell-recycling": {
+"i": [
+"piercing-shotgun-shell"
+],
+"p": [
+"shotgun-shell",
+"copper-plate",
+"steel-plate"
+]
+},
+"pipe": {
+"i": [
+"iron-plate"
+],
+"p": [
+"pipe"
+]
+},
+"pipe-recycling": {
+"i": [
+"pipe"
+],
+"p": [
+"iron-plate"
+]
+},
+"pipe-to-ground": {
+"i": [
+"iron-plate",
+"pipe"
+],
+"p": [
+"pipe-to-ground"
+]
+},
+"pipe-to-ground-recycling": {
+"i": [
+"pipe-to-ground"
+],
+"p": [
+"pipe",
+"iron-plate"
+]
+},
+"pistol": {
+"i": [
+"iron-plate",
+"copper-plate"
+],
+"p": [
+"pistol"
+]
+},
+"pistol-recycling": {
+"i": [
+"pistol"
+],
+"p": [
+"pistol"
+]
+},
+"plastic-bar": {
+"i": [
+"coal",
+"petroleum-gas"
+],
+"p": [
+"plastic-bar"
+]
+},
+"plastic-bar-recycling": {
+"i": [
+"plastic-bar"
+],
+"p": [
+"plastic-bar"
+]
+},
+"poison-capsule": {
+"i": [
+"coal",
+"steel-plate",
+"electronic-circuit"
+],
+"p": [
+"poison-capsule"
+]
+},
+"poison-capsule-recycling": {
+"i": [
+"poison-capsule"
+],
+"p": [
+"steel-plate",
+"electronic-circuit",
+"coal"
+]
+},
+"power-armor": {
+"i": [
+"steel-plate",
+"processing-unit",
+"electric-engine-unit"
+],
+"p": [
+"power-armor"
+]
+},
+"power-armor-mk2": {
+"i": [
+"processing-unit",
+"electric-engine-unit",
+"low-density-structure",
+"speed-module",
+"efficiency-module"
+],
+"p": [
+"power-armor-mk2"
+]
+},
+"power-armor-mk2-recycling": {
+"i": [
+"power-armor-mk2"
+],
+"p": [
+"efficiency-module",
+"speed-module",
+"processing-unit",
+"electric-engine-unit",
+"low-density-structure"
+]
+},
+"power-armor-recycling": {
+"i": [
+"power-armor"
+],
+"p": [
+"processing-unit",
+"electric-engine-unit",
+"steel-plate"
+]
+},
+"power-switch": {
+"i": [
+"iron-plate",
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"power-switch"
+]
+},
+"power-switch-recycling": {
+"i": [
+"power-switch"
+],
+"p": [
+"iron-plate",
+"copper-cable",
+"electronic-circuit"
+]
+},
+"processing-unit": {
+"i": [
+"electronic-circuit",
+"advanced-circuit",
+"sulfuric-acid"
+],
+"p": [
+"processing-unit"
+]
+},
+"processing-unit-recycling": {
+"i": [
+"processing-unit"
+],
+"p": [
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"production-science-pack": {
+"i": [
+"rail",
+"electric-furnace",
+"productivity-module"
+],
+"p": [
+"production-science-pack"
+]
+},
+"production-science-pack-recycling": {
+"i": [
+"production-science-pack"
+],
+"p": [
+"production-science-pack"
+]
+},
+"productivity-module": {
+"i": [
+"electronic-circuit",
+"advanced-circuit"
+],
+"p": [
+"productivity-module"
+]
+},
+"productivity-module-2": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"productivity-module"
+],
+"p": [
+"productivity-module-2"
+]
+},
+"productivity-module-2-recycling": {
+"i": [
+"productivity-module-2"
+],
+"p": [
+"productivity-module",
+"advanced-circuit",
+"processing-unit"
+]
+},
+"productivity-module-3": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"biter-egg",
+"productivity-module-2"
+],
+"p": [
+"productivity-module-3"
+]
+},
+"productivity-module-3-recycling": {
+"i": [
+"productivity-module-3"
+],
+"p": [
+"productivity-module-2",
+"advanced-circuit",
+"processing-unit",
+"biter-egg"
+]
+},
+"productivity-module-recycling": {
+"i": [
+"productivity-module"
+],
+"p": [
+"advanced-circuit",
+"electronic-circuit"
+]
+},
+"programmable-speaker": {
+"i": [
+"iron-plate",
+"iron-stick",
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"programmable-speaker"
+]
+},
+"programmable-speaker-recycling": {
+"i": [
+"programmable-speaker"
+],
+"p": [
+"iron-plate",
+"iron-stick",
+"copper-cable",
+"electronic-circuit"
+]
+},
+"promethium-asteroid-chunk-recycling": {
+"i": [
+"promethium-asteroid-chunk"
+],
+"p": [
+"promethium-asteroid-chunk"
+]
+},
+"promethium-science-pack": {
+"i": [
+"biter-egg",
+"quantum-processor",
+"promethium-asteroid-chunk"
+],
+"p": [
+"promethium-science-pack"
+]
+},
+"promethium-science-pack-recycling": {
+"i": [
+"promethium-science-pack"
+],
+"p": [
+"promethium-science-pack"
+]
+},
+"proxy-container-recycling": {
+"i": [
+"proxy-container"
+],
+"p": [
+"proxy-container"
+]
+},
+"pump": {
+"i": [
+"steel-plate",
+"engine-unit",
+"pipe"
+],
+"p": [
+"pump"
+]
+},
+"pump-recycling": {
+"i": [
+"pump"
+],
+"p": [
+"engine-unit",
+"steel-plate",
+"pipe"
+]
+},
+"pumpjack": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"pipe"
+],
+"p": [
+"pumpjack"
+]
+},
+"pumpjack-recycling": {
+"i": [
+"pumpjack"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"electronic-circuit",
+"pipe"
+]
+},
+"quality-module": {
+"i": [
+"electronic-circuit",
+"advanced-circuit"
+],
+"p": [
+"quality-module"
+]
+},
+"quality-module-2": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"quality-module"
+],
+"p": [
+"quality-module-2"
+]
+},
+"quality-module-2-recycling": {
+"i": [
+"quality-module-2"
+],
+"p": [
+"quality-module",
+"advanced-circuit",
+"processing-unit"
+]
+},
+"quality-module-3": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"superconductor",
+"quality-module-2"
+],
+"p": [
+"quality-module-3"
+]
+},
+"quality-module-3-recycling": {
+"i": [
+"quality-module-3"
+],
+"p": [
+"quality-module-2",
+"advanced-circuit",
+"processing-unit",
+"superconductor"
+]
+},
+"quality-module-recycling": {
+"i": [
+"quality-module"
+],
+"p": [
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"quantum-processor": {
+"i": [
+"processing-unit",
+"tungsten-carbide",
+"superconductor",
+"carbon-fiber",
+"lithium-plate",
+"fluoroketone-cold"
+],
+"p": [
+"quantum-processor",
+"fluoroketone-hot"
+]
+},
+"quantum-processor-recycling": {
+"i": [
+"quantum-processor"
+],
+"p": [
+"tungsten-carbide",
+"processing-unit",
+"superconductor",
+"carbon-fiber",
+"lithium-plate"
+]
+},
+"radar": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit"
+],
+"p": [
+"radar"
+]
+},
+"radar-recycling": {
+"i": [
+"radar"
+],
+"p": [
+"electronic-circuit",
+"iron-gear-wheel",
+"iron-plate"
+]
+},
+"rail": {
+"i": [
+"stone",
+"steel-plate",
+"iron-stick"
+],
+"p": [
+"rail"
+]
+},
+"rail-chain-signal": {
+"i": [
+"iron-plate",
+"electronic-circuit"
+],
+"p": [
+"rail-chain-signal"
+]
+},
+"rail-chain-signal-recycling": {
+"i": [
+"rail-chain-signal"
+],
+"p": [
+"electronic-circuit",
+"iron-plate"
+]
+},
+"rail-ramp": {
+"i": [
+"steel-plate",
+"rail",
+"refined-concrete"
+],
+"p": [
+"rail-ramp"
+]
+},
+"rail-ramp-recycling": {
+"i": [
+"rail-ramp"
+],
+"p": [
+"refined-concrete",
+"rail",
+"steel-plate"
+]
+},
+"rail-recycling": {
+"i": [
+"rail"
+],
+"p": [
+"stone",
+"iron-stick",
+"steel-plate"
+]
+},
+"rail-signal": {
+"i": [
+"iron-plate",
+"electronic-circuit"
+],
+"p": [
+"rail-signal"
+]
+},
+"rail-signal-recycling": {
+"i": [
+"rail-signal"
+],
+"p": [
+"electronic-circuit",
+"iron-plate"
+]
+},
+"rail-support": {
+"i": [
+"steel-plate",
+"refined-concrete"
+],
+"p": [
+"rail-support"
+]
+},
+"rail-support-recycling": {
+"i": [
+"rail-support"
+],
+"p": [
+"refined-concrete",
+"steel-plate"
+]
+},
+"railgun": {
+"i": [
+"tungsten-plate",
+"superconductor",
+"quantum-processor",
+"fluoroketone-cold"
+],
+"p": [
+"railgun"
+]
+},
+"railgun-ammo": {
+"i": [
+"steel-plate",
+"explosives",
+"copper-cable"
+],
+"p": [
+"railgun-ammo"
+]
+},
+"railgun-ammo-recycling": {
+"i": [
+"railgun-ammo"
+],
+"p": [
+"steel-plate",
+"copper-cable",
+"explosives"
+]
+},
+"railgun-recycling": {
+"i": [
+"railgun"
+],
+"p": [
+"tungsten-plate",
+"superconductor",
+"quantum-processor"
+]
+},
+"railgun-turret": {
+"i": [
+"tungsten-plate",
+"superconductor",
+"carbon-fiber",
+"quantum-processor",
+"fluoroketone-cold"
+],
+"p": [
+"railgun-turret"
+]
+},
+"railgun-turret-recycling": {
+"i": [
+"railgun-turret"
+],
+"p": [
+"quantum-processor",
+"tungsten-plate",
+"superconductor",
+"carbon-fiber"
+]
+},
+"raw-fish-recycling": {
+"i": [
+"raw-fish"
+],
+"p": [
+"raw-fish"
+]
+},
+"recipe-unknown": {
+"i": {},
+"p": {}
+},
+"recycler": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"processing-unit",
+"concrete"
+],
+"p": [
+"recycler"
+]
+},
+"recycler-recycling": {
+"i": [
+"recycler"
+],
+"p": [
+"processing-unit",
+"steel-plate",
+"iron-gear-wheel",
+"concrete"
+]
+},
+"refined-concrete": {
+"i": [
+"steel-plate",
+"iron-stick",
+"concrete",
+"water"
+],
+"p": [
+"refined-concrete"
+]
+},
+"refined-concrete-recycling": {
+"i": [
+"refined-concrete"
+],
+"p": [
+"concrete",
+"iron-stick",
+"steel-plate"
+]
+},
+"refined-hazard-concrete": {
+"i": [
+"refined-concrete"
+],
+"p": [
+"refined-hazard-concrete"
+]
+},
+"refined-hazard-concrete-recycling": {
+"i": [
+"refined-hazard-concrete"
+],
+"p": [
+"concrete",
+"iron-stick",
+"steel-plate"
+]
+},
+"repair-pack": {
+"i": [
+"iron-gear-wheel",
+"electronic-circuit"
+],
+"p": [
+"repair-pack"
+]
+},
+"repair-pack-recycling": {
+"i": [
+"repair-pack"
+],
+"p": [
+"electronic-circuit",
+"iron-gear-wheel"
+]
+},
+"requester-chest": {
+"i": [
+"electronic-circuit",
+"advanced-circuit",
+"steel-chest"
+],
+"p": [
+"requester-chest"
+]
+},
+"requester-chest-recycling": {
+"i": [
+"requester-chest"
+],
+"p": [
+"steel-chest",
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"roboport": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"advanced-circuit"
+],
+"p": [
+"roboport"
+]
+},
+"roboport-recycling": {
+"i": [
+"roboport"
+],
+"p": [
+"steel-plate",
+"iron-gear-wheel",
+"advanced-circuit"
+]
+},
+"rocket": {
+"i": [
+"iron-plate",
+"explosives"
+],
+"p": [
+"rocket"
+]
+},
+"rocket-fuel": {
+"i": [
+"solid-fuel",
+"light-oil"
+],
+"p": [
+"rocket-fuel"
+]
+},
+"rocket-fuel-from-jelly": {
+"i": [
+"bioflux",
+"jelly",
+"water"
+],
+"p": [
+"rocket-fuel"
+]
+},
+"rocket-fuel-recycling": {
+"i": [
+"rocket-fuel"
+],
+"p": [
+"solid-fuel"
+]
+},
+"rocket-launcher": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit"
+],
+"p": [
+"rocket-launcher"
+]
+},
+"rocket-launcher-recycling": {
+"i": [
+"rocket-launcher"
+],
+"p": [
+"iron-plate",
+"iron-gear-wheel",
+"electronic-circuit"
+]
+},
+"rocket-part": {
+"i": [
+"processing-unit",
+"low-density-structure",
+"rocket-fuel"
+],
+"p": [
+"rocket-part"
+]
+},
+"rocket-recycling": {
+"i": [
+"rocket"
+],
+"p": [
+"explosives",
+"iron-plate"
+]
+},
+"rocket-silo": {
+"i": [
+"steel-plate",
+"processing-unit",
+"electric-engine-unit",
+"pipe",
+"concrete"
+],
+"p": [
+"rocket-silo"
+]
+},
+"rocket-silo-recycling": {
+"i": [
+"rocket-silo"
+],
+"p": [
+"steel-plate",
+"concrete",
+"pipe",
+"processing-unit",
+"electric-engine-unit"
+]
+},
+"rocket-turret": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"processing-unit",
+"carbon-fiber",
+"rocket-launcher"
+],
+"p": [
+"rocket-turret"
+]
+},
+"rocket-turret-recycling": {
+"i": [
+"rocket-turret"
+],
+"p": [
+"rocket-launcher",
+"processing-unit",
+"carbon-fiber",
+"steel-plate",
+"iron-gear-wheel"
+]
+},
+"science-recycling": {
+"i": [
+"science"
+],
+"p": [
+"science"
+]
+},
+"scrap-recycling": {
+"i": [
+"scrap"
+],
+"p": [
+"iron-gear-wheel",
+"solid-fuel",
+"concrete",
+"ice",
+"steel-plate",
+"battery",
+"stone",
+"advanced-circuit",
+"copper-cable",
+"processing-unit",
+"low-density-structure",
+"holmium-ore"
+]
+},
+"selection-tool-recycling": {
+"i": [
+"selection-tool"
+],
+"p": [
+"selection-tool"
+]
+},
+"selector-combinator": {
+"i": [
+"advanced-circuit",
+"decider-combinator"
+],
+"p": [
+"selector-combinator"
+]
+},
+"selector-combinator-recycling": {
+"i": [
+"selector-combinator"
+],
+"p": [
+"advanced-circuit",
+"decider-combinator"
+]
+},
+"shotgun": {
+"i": [
+"wood",
+"iron-plate",
+"copper-plate",
+"iron-gear-wheel"
+],
+"p": [
+"shotgun"
+]
+},
+"shotgun-recycling": {
+"i": [
+"shotgun"
+],
+"p": [
+"iron-plate",
+"iron-gear-wheel",
+"copper-plate",
+"wood"
+]
+},
+"shotgun-shell": {
+"i": [
+"iron-plate",
+"copper-plate"
+],
+"p": [
+"shotgun-shell"
+]
+},
+"shotgun-shell-recycling": {
+"i": [
+"shotgun-shell"
+],
+"p": [
+"copper-plate",
+"iron-plate"
+]
+},
+"simple-coal-liquefaction": {
+"i": [
+"coal",
+"calcite",
+"sulfuric-acid"
+],
+"p": [
+"heavy-oil"
+]
+},
+"simple-entity-with-force-recycling": {
+"i": [
+"simple-entity-with-force"
+],
+"p": [
+"simple-entity-with-force"
+]
+},
+"simple-entity-with-owner-recycling": {
+"i": [
+"simple-entity-with-owner"
+],
+"p": [
+"simple-entity-with-owner"
+]
+},
+"slowdown-capsule": {
+"i": [
+"coal",
+"steel-plate",
+"electronic-circuit"
+],
+"p": [
+"slowdown-capsule"
+]
+},
+"slowdown-capsule-recycling": {
+"i": [
+"slowdown-capsule"
+],
+"p": [
+"steel-plate",
+"electronic-circuit",
+"coal"
+]
+},
+"small-electric-pole": {
+"i": [
+"wood",
+"copper-cable"
+],
+"p": [
+"small-electric-pole"
+]
+},
+"small-electric-pole-recycling": {
+"i": [
+"small-electric-pole"
+],
+"p": [
+"wood",
+"copper-cable"
+]
+},
+"small-lamp": {
+"i": [
+"iron-plate",
+"copper-cable",
+"electronic-circuit"
+],
+"p": [
+"small-lamp"
+]
+},
+"small-lamp-recycling": {
+"i": [
+"small-lamp"
+],
+"p": [
+"electronic-circuit",
+"copper-cable",
+"iron-plate"
+]
+},
+"solar-panel": {
+"i": [
+"copper-plate",
+"steel-plate",
+"electronic-circuit"
+],
+"p": [
+"solar-panel"
+]
+},
+"solar-panel-equipment": {
+"i": [
+"steel-plate",
+"advanced-circuit",
+"solar-panel"
+],
+"p": [
+"solar-panel-equipment"
+]
+},
+"solar-panel-equipment-recycling": {
+"i": [
+"solar-panel-equipment"
+],
+"p": [
+"solar-panel",
+"advanced-circuit",
+"steel-plate"
+]
+},
+"solar-panel-recycling": {
+"i": [
+"solar-panel"
+],
+"p": [
+"steel-plate",
+"electronic-circuit",
+"copper-plate"
+]
+},
+"solid-fuel-from-ammonia": {
+"i": [
+"ammonia",
+"crude-oil"
+],
+"p": [
+"solid-fuel"
+]
+},
+"solid-fuel-from-heavy-oil": {
+"i": [
+"heavy-oil"
+],
+"p": [
+"solid-fuel"
+]
+},
+"solid-fuel-from-light-oil": {
+"i": [
+"light-oil"
+],
+"p": [
+"solid-fuel"
+]
+},
+"solid-fuel-from-petroleum-gas": {
+"i": [
+"petroleum-gas"
+],
+"p": [
+"solid-fuel"
+]
+},
+"solid-fuel-recycling": {
+"i": [
+"solid-fuel"
+],
+"p": [
+"solid-fuel"
+]
+},
+"space-platform-foundation": {
+"i": [
+"steel-plate",
+"copper-cable"
+],
+"p": [
+"space-platform-foundation"
+]
+},
+"space-platform-foundation-recycling": {
+"i": [
+"space-platform-foundation"
+],
+"p": [
+"steel-plate",
+"copper-cable"
+]
+},
+"space-platform-hub-recycling": {
+"i": [
+"space-platform-hub"
+],
+"p": [
+"space-platform-hub"
+]
+},
+"space-platform-starter-pack": {
+"i": [
+"steel-plate",
+"processing-unit",
+"space-platform-foundation"
+],
+"p": [
+"space-platform-starter-pack"
+]
+},
+"space-platform-starter-pack-recycling": {
+"i": [
+"space-platform-starter-pack"
+],
+"p": [
+"space-platform-foundation",
+"steel-plate",
+"processing-unit"
+]
+},
+"space-science-pack": {
+"i": [
+"ice",
+"iron-plate",
+"carbon"
+],
+"p": [
+"space-science-pack"
+]
+},
+"space-science-pack-recycling": {
+"i": [
+"space-science-pack"
+],
+"p": [
+"space-science-pack"
+]
+},
+"speed-module": {
+"i": [
+"electronic-circuit",
+"advanced-circuit"
+],
+"p": [
+"speed-module"
+]
+},
+"speed-module-2": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"speed-module"
+],
+"p": [
+"speed-module-2"
+]
+},
+"speed-module-2-recycling": {
+"i": [
+"speed-module-2"
+],
+"p": [
+"speed-module",
+"advanced-circuit",
+"processing-unit"
+]
+},
+"speed-module-3": {
+"i": [
+"advanced-circuit",
+"processing-unit",
+"tungsten-carbide",
+"speed-module-2"
+],
+"p": [
+"speed-module-3"
+]
+},
+"speed-module-3-recycling": {
+"i": [
+"speed-module-3"
+],
+"p": [
+"speed-module-2",
+"advanced-circuit",
+"processing-unit",
+"tungsten-carbide"
+]
+},
+"speed-module-recycling": {
+"i": [
+"speed-module"
+],
+"p": [
+"advanced-circuit",
+"electronic-circuit"
+]
+},
+"spidertron": {
+"i": [
+"raw-fish",
+"fission-reactor-equipment",
+"exoskeleton-equipment",
+"radar",
+"rocket-turret"
+],
+"p": [
+"spidertron"
+]
+},
+"spidertron-recycling": {
+"i": [
+"spidertron"
+],
+"p": [
+"exoskeleton-equipment",
+"fission-reactor-equipment",
+"rocket-turret",
+"radar",
+"raw-fish"
+]
+},
+"splitter": {
+"i": [
+"iron-plate",
+"electronic-circuit",
+"transport-belt"
+],
+"p": [
+"splitter"
+]
+},
+"splitter-recycling": {
+"i": [
+"splitter"
+],
+"p": [
+"electronic-circuit",
+"iron-plate",
+"transport-belt"
+]
+},
+"spoilage-recycling": {
+"i": [
+"spoilage"
+],
+"p": [
+"spoilage"
+]
+},
+"stack-inserter": {
+"i": [
+"processing-unit",
+"jelly",
+"carbon-fiber",
+"bulk-inserter"
+],
+"p": [
+"stack-inserter"
+]
+},
+"stack-inserter-recycling": {
+"i": [
+"stack-inserter"
+],
+"p": [
+"bulk-inserter",
+"processing-unit",
+"carbon-fiber",
+"jelly"
+]
+},
+"steam-condensation": {
+"i": [
+"steam"
+],
+"p": [
+"water"
+]
+},
+"steam-engine": {
+"i": [
+"iron-plate",
+"iron-gear-wheel",
+"pipe"
+],
+"p": [
+"steam-engine"
+]
+},
+"steam-engine-recycling": {
+"i": [
+"steam-engine"
+],
+"p": [
+"iron-gear-wheel",
+"pipe",
+"iron-plate"
+]
+},
+"steam-turbine": {
+"i": [
+"copper-plate",
+"iron-gear-wheel",
+"pipe"
+],
+"p": [
+"steam-turbine"
+]
+},
+"steam-turbine-recycling": {
+"i": [
+"steam-turbine"
+],
+"p": [
+"iron-gear-wheel",
+"copper-plate",
+"pipe"
+]
+},
+"steel-chest": {
+"i": [
+"steel-plate"
+],
+"p": [
+"steel-chest"
+]
+},
+"steel-chest-recycling": {
+"i": [
+"steel-chest"
+],
+"p": [
+"steel-plate"
+]
+},
+"steel-furnace": {
+"i": [
+"steel-plate",
+"stone-brick"
+],
+"p": [
+"steel-furnace"
+]
+},
+"steel-furnace-recycling": {
+"i": [
+"steel-furnace"
+],
+"p": [
+"steel-plate",
+"stone-brick"
+]
+},
+"steel-plate": {
+"i": [
+"iron-plate"
+],
+"p": [
+"steel-plate"
+]
+},
+"steel-plate-recycling": {
+"i": [
+"steel-plate"
+],
+"p": [
+"steel-plate"
+]
+},
+"stone-brick": {
+"i": [
+"stone"
+],
+"p": [
+"stone-brick"
+]
+},
+"stone-brick-recycling": {
+"i": [
+"stone-brick"
+],
+"p": [
+"stone-brick"
+]
+},
+"stone-furnace": {
+"i": [
+"stone"
+],
+"p": [
+"stone-furnace"
+]
+},
+"stone-furnace-recycling": {
+"i": [
+"stone-furnace"
+],
+"p": [
+"stone"
+]
+},
+"stone-recycling": {
+"i": [
+"stone"
+],
+"p": [
+"stone"
+]
+},
+"stone-wall": {
+"i": [
+"stone-brick"
+],
+"p": [
+"stone-wall"
+]
+},
+"stone-wall-recycling": {
+"i": [
+"stone-wall"
+],
+"p": [
+"stone-brick"
+]
+},
+"storage-chest": {
+"i": [
+"electronic-circuit",
+"advanced-circuit",
+"steel-chest"
+],
+"p": [
+"storage-chest"
+]
+},
+"storage-chest-recycling": {
+"i": [
+"storage-chest"
+],
+"p": [
+"steel-chest",
+"electronic-circuit",
+"advanced-circuit"
+]
+},
+"storage-tank": {
+"i": [
+"iron-plate",
+"steel-plate"
+],
+"p": [
+"storage-tank"
+]
+},
+"storage-tank-recycling": {
+"i": [
+"storage-tank"
+],
+"p": [
+"iron-plate",
+"steel-plate"
+]
+},
+"submachine-gun": {
+"i": [
+"iron-plate",
+"copper-plate",
+"iron-gear-wheel"
+],
+"p": [
+"submachine-gun"
+]
+},
+"submachine-gun-recycling": {
+"i": [
+"submachine-gun"
+],
+"p": [
+"iron-gear-wheel",
+"copper-plate",
+"iron-plate"
+]
+},
+"substation": {
+"i": [
+"steel-plate",
+"copper-cable",
+"advanced-circuit"
+],
+"p": [
+"substation"
+]
+},
+"substation-recycling": {
+"i": [
+"substation"
+],
+"p": [
+"steel-plate",
+"advanced-circuit",
+"copper-cable"
+]
+},
+"sulfur": {
+"i": [
+"water",
+"petroleum-gas"
+],
+"p": [
+"sulfur"
+]
+},
+"sulfur-recycling": {
+"i": [
+"sulfur"
+],
+"p": [
+"sulfur"
+]
+},
+"sulfuric-acid": {
+"i": [
+"iron-plate",
+"sulfur",
+"water"
+],
+"p": [
+"sulfuric-acid"
+]
+},
+"sulfuric-acid-barrel": {
+"i": [
+"barrel",
+"sulfuric-acid"
+],
+"p": [
+"sulfuric-acid-barrel"
+]
+},
+"sulfuric-acid-barrel-recycling": {
+"i": [
+"sulfuric-acid-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"supercapacitor": {
+"i": [
+"battery",
+"electronic-circuit",
+"holmium-plate",
+"superconductor",
+"electrolyte"
+],
+"p": [
+"supercapacitor"
+]
+},
+"supercapacitor-recycling": {
+"i": [
+"supercapacitor"
+],
+"p": [
+"holmium-plate",
+"superconductor",
+"electronic-circuit",
+"battery"
+]
+},
+"superconductor": {
+"i": [
+"copper-plate",
+"plastic-bar",
+"holmium-plate",
+"light-oil"
+],
+"p": [
+"superconductor"
+]
+},
+"superconductor-recycling": {
+"i": [
+"superconductor"
+],
+"p": [
+"superconductor"
+]
+},
+"tank": {
+"i": [
+"steel-plate",
+"iron-gear-wheel",
+"advanced-circuit",
+"engine-unit"
+],
+"p": [
+"tank"
+]
+},
+"tank-recycling": {
+"i": [
+"tank"
+],
+"p": [
+"engine-unit",
+"steel-plate",
+"iron-gear-wheel",
+"advanced-circuit"
+]
+},
+"tesla-ammo": {
+"i": [
+"plastic-bar",
+"supercapacitor",
+"electrolyte"
+],
+"p": [
+"tesla-ammo"
+]
+},
+"tesla-ammo-recycling": {
+"i": [
+"tesla-ammo"
+],
+"p": [
+"supercapacitor",
+"plastic-bar"
+]
+},
+"tesla-turret": {
+"i": [
+"processing-unit",
+"superconductor",
+"supercapacitor",
+"teslagun",
+"electrolyte"
+],
+"p": [
+"tesla-turret"
+]
+},
+"tesla-turret-recycling": {
+"i": [
+"tesla-turret"
+],
+"p": [
+"teslagun",
+"supercapacitor",
+"processing-unit",
+"superconductor"
+]
+},
+"teslagun": {
+"i": [
+"plastic-bar",
+"holmium-plate",
+"superconductor",
+"electrolyte"
+],
+"p": [
+"teslagun"
+]
+},
+"teslagun-recycling": {
+"i": [
+"teslagun"
+],
+"p": [
+"holmium-plate",
+"superconductor",
+"plastic-bar"
+]
+},
+"thruster": {
+"i": [
+"steel-plate",
+"processing-unit",
+"electric-engine-unit"
+],
+"p": [
+"thruster"
+]
+},
+"thruster-fuel": {
+"i": [
+"carbon",
+"water"
+],
+"p": [
+"thruster-fuel"
+]
+},
+"thruster-oxidizer": {
+"i": [
+"iron-ore",
+"water"
+],
+"p": [
+"thruster-oxidizer"
+]
+},
+"thruster-recycling": {
+"i": [
+"thruster"
+],
+"p": [
+"steel-plate",
+"processing-unit",
+"electric-engine-unit"
+]
+},
+"toolbelt-equipment": {
+"i": [
+"advanced-circuit",
+"carbon-fiber"
+],
+"p": [
+"toolbelt-equipment"
+]
+},
+"toolbelt-equipment-recycling": {
+"i": [
+"toolbelt-equipment"
+],
+"p": [
+"advanced-circuit",
+"carbon-fiber"
+]
+},
+"top-up-valve-recycling": {
+"i": [
+"top-up-valve"
+],
+"p": [
+"top-up-valve"
+]
+},
+"train-stop": {
+"i": [
+"iron-plate",
+"steel-plate",
+"iron-stick",
+"electronic-circuit"
+],
+"p": [
+"train-stop"
+]
+},
+"train-stop-recycling": {
+"i": [
+"train-stop"
+],
+"p": [
+"electronic-circuit",
+"iron-plate",
+"iron-stick",
+"steel-plate"
+]
+},
+"transport-belt": {
+"i": [
+"iron-plate",
+"iron-gear-wheel"
+],
+"p": [
+"transport-belt"
+]
+},
+"transport-belt-recycling": {
+"i": [
+"transport-belt"
+],
+"p": [
+"iron-plate",
+"iron-gear-wheel"
+]
+},
+"tree-seed": {
+"i": [
+"wood"
+],
+"p": [
+"tree-seed"
+]
+},
+"tree-seed-recycling": {
+"i": [
+"tree-seed"
+],
+"p": [
+"tree-seed"
+]
+},
+"tungsten-carbide": {
+"i": [
+"carbon",
+"tungsten-ore",
+"sulfuric-acid"
+],
+"p": [
+"tungsten-carbide"
+]
+},
+"tungsten-carbide-recycling": {
+"i": [
+"tungsten-carbide"
+],
+"p": [
+"tungsten-carbide"
+]
+},
+"tungsten-ore-recycling": {
+"i": [
+"tungsten-ore"
+],
+"p": [
+"tungsten-ore"
+]
+},
+"tungsten-plate": {
+"i": [
+"tungsten-ore",
+"molten-iron"
+],
+"p": [
+"tungsten-plate"
+]
+},
+"tungsten-plate-recycling": {
+"i": [
+"tungsten-plate"
+],
+"p": [
+"tungsten-plate"
+]
+},
+"turbo-loader": {
+"i": [
+"turbo-transport-belt",
+"express-loader"
+],
+"p": [
+"turbo-loader"
+]
+},
+"turbo-loader-recycling": {
+"i": [
+"turbo-loader"
+],
+"p": [
+"turbo-transport-belt",
+"express-loader"
+]
+},
+"turbo-splitter": {
+"i": [
+"processing-unit",
+"tungsten-plate",
+"express-splitter",
+"lubricant"
+],
+"p": [
+"turbo-splitter"
+]
+},
+"turbo-splitter-recycling": {
+"i": [
+"turbo-splitter"
+],
+"p": [
+"express-splitter",
+"tungsten-plate",
+"processing-unit"
+]
+},
+"turbo-transport-belt": {
+"i": [
+"tungsten-plate",
+"express-transport-belt",
+"lubricant"
+],
+"p": [
+"turbo-transport-belt"
+]
+},
+"turbo-transport-belt-recycling": {
+"i": [
+"turbo-transport-belt"
+],
+"p": [
+"tungsten-plate",
+"express-transport-belt"
+]
+},
+"turbo-underground-belt": {
+"i": [
+"tungsten-plate",
+"express-underground-belt",
+"lubricant"
+],
+"p": [
+"turbo-underground-belt"
+]
+},
+"turbo-underground-belt-recycling": {
+"i": [
+"turbo-underground-belt"
+],
+"p": [
+"tungsten-plate",
+"express-underground-belt"
+]
+},
+"underground-belt": {
+"i": [
+"iron-plate",
+"transport-belt"
+],
+"p": [
+"underground-belt"
+]
+},
+"underground-belt-recycling": {
+"i": [
+"underground-belt"
+],
+"p": [
+"iron-plate",
+"transport-belt"
+]
+},
+"upgrade-planner-recycling": {
+"i": [
+"upgrade-planner"
+],
+"p": [
+"upgrade-planner"
+]
+},
+"uranium-235-recycling": {
+"i": [
+"uranium-235"
+],
+"p": [
+"uranium-235"
+]
+},
+"uranium-238-recycling": {
+"i": [
+"uranium-238"
+],
+"p": [
+"uranium-238"
+]
+},
+"uranium-cannon-shell": {
+"i": [
+"uranium-238",
+"cannon-shell"
+],
+"p": [
+"uranium-cannon-shell"
+]
+},
+"uranium-cannon-shell-recycling": {
+"i": [
+"uranium-cannon-shell"
+],
+"p": [
+"cannon-shell",
+"uranium-238"
+]
+},
+"uranium-fuel-cell": {
+"i": [
+"iron-plate",
+"uranium-235",
+"uranium-238"
+],
+"p": [
+"uranium-fuel-cell"
+]
+},
+"uranium-fuel-cell-recycling": {
+"i": [
+"uranium-fuel-cell"
+],
+"p": [
+"uranium-fuel-cell"
+]
+},
+"uranium-ore-recycling": {
+"i": [
+"uranium-ore"
+],
+"p": [
+"uranium-ore"
+]
+},
+"uranium-processing": {
+"i": [
+"uranium-ore"
+],
+"p": [
+"uranium-235",
+"uranium-238"
+]
+},
+"uranium-rounds-magazine": {
+"i": [
+"uranium-238",
+"piercing-rounds-magazine"
+],
+"p": [
+"uranium-rounds-magazine"
+]
+},
+"uranium-rounds-magazine-recycling": {
+"i": [
+"uranium-rounds-magazine"
+],
+"p": [
+"piercing-rounds-magazine",
+"uranium-238"
+]
+},
+"utility-science-pack": {
+"i": [
+"processing-unit",
+"flying-robot-frame",
+"low-density-structure"
+],
+"p": [
+"utility-science-pack"
+]
+},
+"utility-science-pack-recycling": {
+"i": [
+"utility-science-pack"
+],
+"p": [
+"utility-science-pack"
+]
+},
+"water-barrel": {
+"i": [
+"barrel",
+"water"
+],
+"p": [
+"water-barrel"
+]
+},
+"water-barrel-recycling": {
+"i": [
+"water-barrel"
+],
+"p": [
+"barrel"
+]
+},
+"wood-recycling": {
+"i": [
+"wood"
+],
+"p": [
+"wood"
+]
+},
+"wooden-chest": {
+"i": [
+"wood"
+],
+"p": [
+"wooden-chest"
+]
+},
+"wooden-chest-recycling": {
+"i": [
+"wooden-chest"
+],
+"p": [
+"wood"
+]
+},
+"yumako-mash-recycling": {
+"i": [
+"yumako-mash"
+],
+"p": [
+"yumako-mash"
+]
+},
+"yumako-processing": {
+"i": [
+"yumako"
+],
+"p": [
+"yumako-seed",
+"yumako-mash"
+]
+},
+"yumako-recycling": {
+"i": [
+"yumako"
+],
+"p": [
+"yumako"
+]
+},
+"yumako-seed-recycling": {
+"i": [
+"yumako-seed"
+],
+"p": [
+"yumako-seed"
+]
+}
+}

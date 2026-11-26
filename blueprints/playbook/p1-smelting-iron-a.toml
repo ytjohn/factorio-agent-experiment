@@ -1,0 +1,151 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [1, 1] (scripts/split_phase.py).
+name = "p1-smelting-iron-a"
+title = "Nilaus Nauvis Base - Phase 1, block p1-smelting-iron-a: production, 160 stone-furnace"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "production"
+place = [1, 1]   # [column from the bus, row] in the phase base
+neighbours = { north = "p1-mall", east = "p1-approach-b", south = "p1-smelting-iron-b", west = "p1-bus-c" }
+recipes = {  }
+description = """
+A production block. In: coal, iron-ore, iron-plate, steel-plate. Out: iron-plate, steel-plate.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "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"
+
+[[ports]]
+name = "iron-plate-out"
+x = 2.5
+y = 8.5
+flow = "west"
+dir = "out"
+carries = ["iron-plate"]
+to = "p1-bus-c"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-in"
+x = 47.5
+y = 8.5
+flow = "west"
+dir = "in"
+carries = ["iron-ore"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "coal-in"
+x = 47.5
+y = 9.5
+flow = "west"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "iron-plate-out-2"
+x = 2.5
+y = 19.5
+flow = "west"
+dir = "out"
+carries = ["iron-plate"]
+to = "p1-bus-c"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-in-2"
+x = 47.5
+y = 19.5
+flow = "west"
+dir = "in"
+carries = ["iron-ore"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "coal-in-2"
+x = 47.5
+y = 20.5
+flow = "west"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "iron-plate+steel-plate-out"
+x = 2.5
+y = 30.5
+flow = "west"
+dir = "out"
+carries = ["iron-plate", "steel-plate"]
+to = "p1-bus-c"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-in-3"
+x = 47.5
+y = 30.5
+flow = "west"
+dir = "in"
+carries = ["iron-ore"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "coal-in-3"
+x = 47.5
+y = 31.5
+flow = "west"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "iron-plate+steel-plate-out-2"
+x = 2.5
+y = 41.5
+flow = "west"
+dir = "out"
+carries = ["iron-plate", "steel-plate"]
+to = "p1-bus-c"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-in-4"
+x = 47.5
+y = 41.5
+flow = "west"
+dir = "in"
+carries = ["iron-ore"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "coal-in-4"
+x = 47.5
+y = 42.5
+flow = "west"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-b"
+note = "underground-belt exit: arrives flowing west"
+
+[[ports]]
+name = "iron-plate+steel-plate-in"
+x = 22.5
+y = 46.5
+flow = "west"
+dir = "in"
+carries = ["iron-plate", "steel-plate"]
+from = "cell ['outside']"
+note = "arrives flowing west"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

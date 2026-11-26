@@ -1,0 +1,41 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [1, -2] (scripts/split_phase.py).
+name = "p1-labs"
+title = "Nilaus Nauvis Base - Phase 1, block p1-labs: production, 13 lab"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "production"
+place = [1, -2]   # [column from the bus, row] in the phase base
+neighbours = { south = "p1-science" }
+recipes = {  }
+description = """
+A production block. In: automation-science-pack, logistic-science-pack, military-science-pack, stone-wall. Out: nothing by belt.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "0eNqdmt1um0AUhF/F4qqVTMT+wvoyD1D1vqoqHK8SJMAW4KhR5HcvcdrEVTzh7FxZMWF85iy738jHz9m2PcbD0PRTtnnOmil22ebivXXW1tvYzu99q4+Pzbi6rce4ylffH15e1eqLWq9y/XX+v9hPzdTEMdv8eH794+lXf+y2ccg2ap31dRdnlS7ummOXxzbeTUNzlx/2bZxvPuzH+eZ9/1LD72xjzY1bZ0/Zxt+402n9QU+/6bX7/j5/qPtd3OVNP8Zhmq9/1LMXeuts1wzzx58v2yvq5k19Gup+POyHKZ97MF3RdZ/XaeVK/nMl9+643l65Xf29vbx+u09tmLnQW2xYmd4wUGeVrlRdVwrprQdKqkiXAvaUEi6jKoCAZhfyrLi4kop49gMo1aZLQdsufQmglk/XQhbfH/yxq9s2b+vu8NkaKKBTsefZWXF5VQN7/ioNDuCCrlhLKtaKeHhAd7UmtJBvQzyISIugA/Qo5YMyQIAmxFlxeUEJRsBaCUooC7QITiAtQ4ACeTRiUoDAYHhSyEISQQrlQK0MKpBvBhVIi0AF9JjKChAhDM8KUZYzPCtAfrI8KypJxZZhBeiuZViBfDOsQFoMK5BHMStA7LE8K4JoQRlWoFoJVmiQHC3BCqTlGFYAj07KCg2SiKNZoUVpzhGs0CDpOIIV0DfBCqhFsAJ6TGSFBiHC0azQolDnaFZoEKE8zYqz4mLFnmAF6q4nWAF9E6yAWgQroEcpKzSIPZ5mxVlxeUEJVsBaGVaA6OgZVgCtkmAF8liKWQGSSMmzQpTmSoYVIOmUDCuQb4YVSIthBfKYygoQIkqeFaJQV9KsMCBCVTQrjOi70IphBehuRbAC+iZYAbUYViCPUlYYEHsqmhVG9DVoRbAC1kqwwoDoWBGsQFqBYAXyGKSsMCCJBJoVRpTmAsEKA5JOIFgBfROsgFoEK6DHRFYYECICzQojCnWBZ4VHMzweFqKvQ1VB0AL1VxUMLqB1hhdQjAAGtikmBpqnFjwyStmyMsyA1TLQgFNphhpIjJlxQ5viKbdFI1p+zG1lY25mzm3QFJiZdGPrBDuwGAMPaPN9K2yb+6UjuXitTF2XogFitWx9aYJYjX55QRPEyob0FzNvEZ0t+jUBM/DGYsROwT0k6IHFmJ0CbXrpmWWQQkmfWUb2fBD0wNUGQgxEVMUMvrGYIsSQTcNsBRRXmJG3RUHKMFsBVsZsBViZTzw79T9FFAguZt/HeVMM98N+fl1s3WtCm54OLzfuj9PhOGVX5asUeZ8sn8yS8r+G/Fxnj3EYz9ed18GG4GxRel+a0+kP8DwPow=="
+
+[[ports]]
+name = "military-science-pack+stone-wall-in"
+x = 45.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["military-science-pack", "stone-wall"]
+from = "p1-science"
+note = "underground-belt exit: arrives flowing north"
+
+[[ports]]
+name = "automation-science-pack+logistic-science-pack-in"
+x = 46.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["automation-science-pack", "logistic-science-pack"]
+from = "p1-science"
+note = "underground-belt exit: arrives flowing north"
+
+[power]
+x = 0
+y = 41
+note = "the big-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

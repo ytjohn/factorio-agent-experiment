@@ -1,0 +1,121 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [2, 2] (scripts/split_phase.py).
+name = "p1-approach-d"
+title = "Nilaus Nauvis Base - Phase 1, block p1-approach-d: approach"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "approach"
+place = [2, 2]   # [column from the bus, row] in the phase base
+neighbours = { north = "p1-approach-b", south = "p1-approach-f", west = "p1-smelting-iron-b" }
+recipes = {  }
+description = """
+Ore belts from the mines arriving at the smelting blocks (outside the base's columns): their route depends on where the ore is; build them to reach the smelting block's ports. In: coal. Out: coal, iron-ore.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "0eNqdmt1u2kAQhV8F+aqVoNqZXXt3uewDVL2vqookVmsJDDImahTx7jVuS6OyI+bMFQqBj7M/43N27NfqYXtqD0PXj9X6terGdlet37y3rLabh3Y7vfdpc3rujouPm2O7WC0+/7i80uIdLxf8fvpY24/d2LXHav3l9fcfL9/60+6hHao1Lat+s2sv4O77qt22j+PQPa4O+207ffOwP07f3PeX3/9ZrfOyeqnW7nxe3nD4ytm1T91pdw/FH+oZNr2WcP6KO/VP7fB92E+vq2m04y0qvEEtq/HlcPla1x9OY1Ughyt5HDb98bAfxjtcX5ZYw6BQBjUwqC6DIgxqyqAEzP7fhUzz7D91w7Ts83+J7y9GViv28s8UuOTgqVCCybAx49uNuT+NwmQQq0XXmGivBjcYWF9MEQPXyGXJzeRc2snUGLZytmxl+ld9x8O2G8fpzdsdMfPJlcuOElwOWTed2bBrs+pyyg7eArk8eiaYJE0kM1z+RALK4yjB0xivFlFVjaMkVbj9kOCIjBsQCZ7ICR+gpCrjKEGVx22FBK/2hKMEt/aMD1BS5XGUpAoPWhQFVG24fFHSua5v8CFLOiOOSgLKEsHYWYzLZ8NPkckjg7PEeqfL9QSbJ+ncMxjcREn2sObSGpfIAc6SWs01HCa15AYmsxAAgqEShVgScCcSVWV4I7Hg2rVTp00WMkRN+HRLKMZR0sBwBxJV4XlLVIUf9llqG+B5i4U4Ukd82iVVCUdJqvC8NaPuXyAa/KwhjbchRf2kqzyNONwlWEhhDX7mYCGFNQFf1+b/xUglMG4D83Dvg/E8plSMe8Kt4vLSJ2QzNRpiVhDzVaWCGPGjCwsxN+JHFxZibjQYR9IsdsRbXhxVYIOp6BTjR3qlYksLzJuOEjHCedbr8mxMeNteSbb0xjjrDpfJwTFcKTvh6U1LNtRk1mzEhEe7W8lFsKEmdYprS+mQpXRSow70XgipyVB9pNsSyVAjf9h3B47HRc+axct4WrydjiIY9z8vxNCMh0YvxO5sqK6gGi5eXfNw74PxQ5UXEnPGD1VeSMwZj4lelT8z3kjwqsSc8baCF6IdOTwm+iSx8Bs6XhWVyOEdbx91ZPzo5bM0/mC4aganvFns8LwYnG4O8BOYzzpyxG/rBipPrqVBHth0Z9dZOuTBFAPI8ORCIOWjC3iHXI1my1bXPbBDhHfJSwtdRONtcvWU4A0SNRovUDUav4UbhEBClNSRNniJgXtbEIyd2FBatcQi4/NuQXJeNpVQ8dGir8vquR2O88frhnPIuQ4uNk305/Mv7TwmdA=="
+
+[[ports]]
+name = "coal-out"
+x = 4.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["coal"]
+to = "p1-approach-b"
+note = "underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "iron-ore-out"
+x = 2.5
+y = 8.5
+flow = "west"
+dir = "out"
+carries = ["iron-ore"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "coal-out-2"
+x = 2.5
+y = 9.5
+flow = "west"
+dir = "out"
+carries = ["coal"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "coal-out-3"
+x = 2.5
+y = 20.5
+flow = "west"
+dir = "out"
+carries = ["coal"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-out-2"
+x = 2.5
+y = 19.5
+flow = "west"
+dir = "out"
+carries = ["iron-ore"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-out-3"
+x = 2.5
+y = 30.5
+flow = "west"
+dir = "out"
+carries = ["iron-ore"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "coal-out-4"
+x = 2.5
+y = 31.5
+flow = "west"
+dir = "out"
+carries = ["coal"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "coal-out-5"
+x = 2.5
+y = 42.5
+flow = "west"
+dir = "out"
+carries = ["coal"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "iron-ore-out-4"
+x = 2.5
+y = 41.5
+flow = "west"
+dir = "out"
+carries = ["iron-ore"]
+to = "p1-smelting-iron-b"
+note = "underground-belt entrance: leaves flowing west"
+
+[[ports]]
+name = "coal-in"
+x = 4.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-f"
+note = "underground-belt exit: arrives flowing north"
+
+[power]
+x = 2.5
+y = 2.5
+note = "the medium-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

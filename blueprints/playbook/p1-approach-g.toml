@@ -1,0 +1,31 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [-2, 4] (scripts/split_phase.py).
+name = "p1-approach-g"
+title = "Nilaus Nauvis Base - Phase 1, block p1-approach-g: approach"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "approach"
+place = [-2, 4]   # [column from the bus, row] in the phase base
+neighbours = { north = "p1-approach-e" }
+recipes = {  }
+description = """
+Ore belts from the mines arriving at the smelting blocks (outside the base's columns): their route depends on where the ore is; build them to reach the smelting block's ports. In: nothing by belt. Out: coal.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "0eNqFjt2KwjAQhV8lzJULiWhtWprLfYBl72WRVgcdSNKQH7GUvPumCiKssFeHOXPOx5lh0AmdJxtBzUARDagXj4PuB9TF++rTlQL77AMywb4vi27ZSlSc1R8lhzZSJAyg9vPjmA42mQE9qC0H2xtcyHQWqPEYPR2FGzWWphtDaY52GXADVZf0BGqTM/8Dqp6gZE/oz34sKsrA+IYj1/JOqtYyc4iTW3pkXYrwBr17og2eKJl/Z7Yv+PzD4Yo+3N+yqbq662S9aZum3eX8C+qyc1Q="
+
+[[ports]]
+name = "coal-out"
+x = 45.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["coal"]
+to = "p1-approach-e"
+note = "underground-belt entrance: leaves flowing north"
+
+[power]
+x = 41
+y = 0
+note = "the big-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"

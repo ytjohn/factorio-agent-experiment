@@ -1,0 +1,101 @@
+# Cut from Nilaus's City Blocks book, 'Nauvis Base - Phase 1', cell [-2, 3] (scripts/split_phase.py).
+name = "p1-approach-e"
+title = "Nilaus Nauvis Base - Phase 1, block p1-approach-e: approach"
+size = [50, 50]
+block = true   # coordinates from the city block's corner (scripts/blocks.py): place with block=
+author = "Nilaus"
+verified = false
+phase = 1
+kind = "approach"
+place = [-2, 3]   # [column from the bus, row] in the phase base
+neighbours = { north = "p1-approach-c", east = "p1-smelting-stone", south = "p1-approach-g" }
+recipes = {  }
+description = """
+Ore belts from the mines arriving at the smelting blocks (outside the base's columns): their route depends on where the ore is; build them to reach the smelting block's ports. In: coal. Out: coal, stone.
+Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
+string = "0eNqdmt1q20AQhV/F7FULdtHO/ml92QcovS+lOMmSCmxZ6Cc0BL97ZTUxod2pZs+VsWx9mvHO6JxZ+UXdHafU9U07qv2LasZ0Uvt3x7bqeLhLx/nYl8P01Aybz4chbXabrz+vr3rzYUfbjfk4fy+1YzM2aVD7by9/3jz/aKfTXerVXm9VezilK7l53KVjuh/75n7XnY9pPrM7D/OZ5/YawC+1t/O3n9W+uly2/4DoBprah9Q/9uf5dTcHOGY47pNbSPTJXbZqfO6u5zVtN40qgzY39Ck9NNNpNczwDp/h2Rtv7A/t0J37cS1Qkye5cpLNk/yNNHTHZhznYxnGQvB5QiiPxeVJtZxEr6R6WciHpp8XZvnYZrhRzjUlXF3JwbYIrOVgXwSm8sWSgQ3ShuF9G56nkelDbUvggY17veO1Ky9BXeWrWftyVmRQQdKl/v/h1OU1FUVLH5Glj6I7MFXIykdg5UkDK8/c54kAlmZYprxjWRYgQGyOSKcwGkRAp2hGGQmQI5ZVAywuxwjkyCiuqQAWo7lGAzlyLEBd2BwNkGPNsCzACgwLsF4syyN3Tl3LVNOE8qyJEQ8DWDPNiJkB7BgXl63KWVqkalaXezshmcqFeMl/nQyZsFf2mkBaWx628AdBWkpG9oh90Ih/sAG5VGZdBZcCmpG4kRSQJWLshQOakYvLaYDFxQXIEhuXkTtxNh4rYei3SOx6nTvAjBG3tQCYMbKSbnQBWFPGTrkaYHEZR6A+GJavABa3NaMldVK9UQQr4Kmo8ryACNg0cpJq8YBpI/83uc6RHVA7TkT2AFkWMzDWEGPTPTDWEGPTPaIfQZJxAIYcqkVkRFtkMRNAlsUMbAMQM3YEYBuAmNEqIMoTRRkDOmQqERnRIVnMgCoZkbUPsXwckZFrQLGEZA2NI1E23tbAGCWM2yBW3iBWvgZEzmhREg4oGBkZEDkhOSAFY2QP82pA9YRhR6ASReQIbX9n2Os/TwT2AQ1jgiMwcBnGBEdA+AxjfCLyAJYxPhHYtDCMIEcPsBhBjoBRNMxOXQRaxjI7dREYsiwzQOsK0CxLHAyofGs4GFD61nIwoPat42BA8VvPwRxyp7bS572VR/95sVzi8n2rnlI/LJ87T9HG6GwVvA/mcvkNooRWSw=="
+
+[[ports]]
+name = "coal-out"
+x = 45.5
+y = 2.5
+flow = "north"
+dir = "out"
+carries = ["coal"]
+to = "p1-approach-c"
+note = "underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "stone-out"
+x = 47.5
+y = 8.5
+flow = "east"
+dir = "out"
+carries = ["stone"]
+to = "p1-smelting-stone"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "coal-out-2"
+x = 47.5
+y = 9.5
+flow = "east"
+dir = "out"
+carries = ["coal"]
+to = "p1-smelting-stone"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "stone-out-2"
+x = 47.5
+y = 19.5
+flow = "east"
+dir = "out"
+carries = ["stone"]
+to = "p1-smelting-stone"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "coal-out-3"
+x = 47.5
+y = 20.5
+flow = "east"
+dir = "out"
+carries = ["coal"]
+to = "p1-smelting-stone"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "stone-out-3"
+x = 47.5
+y = 30.5
+flow = "east"
+dir = "out"
+carries = ["stone"]
+to = "p1-smelting-stone"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "stone-out-4"
+x = 47.5
+y = 31.5
+flow = "east"
+dir = "out"
+carries = ["stone"]
+to = "p1-smelting-stone"
+note = "underground-belt entrance: leaves flowing east"
+
+[[ports]]
+name = "coal-in"
+x = 45.5
+y = 47.5
+flow = "north"
+dir = "in"
+carries = ["coal"]
+from = "p1-approach-g"
+note = "underground-belt exit: arrives flowing north"
+
+[power]
+x = 41
+y = 0
+note = "the big-electric-pole nearest the block's north-west corner: a pole within reach of it powers the block"
