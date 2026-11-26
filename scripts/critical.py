@@ -272,12 +272,13 @@ CHECKS = [
      "fix": "Run coal to the boiler row: coal drills -> belt along the boilers -> an inserter into each boiler "
             "(or a coal drill -> chest -> inserter per boiler). Then the fuel keeper is free, and the base keeps "
             "power between sessions. Until then the power goes out whenever the keeper stops."},
+    # The user, after session 33: burner drills aren't needed for a restart (hand-feeding the boilers powers the
+    # grid and the drills come back); the failure is a pole gap that cuts the coal drills off while power is on.
     {"id": "power_restart", "after": "M0",
-     "what": "power can restart on its own: the boilers' coal doesn't depend only on electric drills, and every coal "
-             "drill feeding them has power",
-     "fix": "Keep a few burner mining drills on the boiler coal line (they need no power, so after an outage the "
-            "coal comes back and the boilers restart). If an electric coal drill there has no power, find the gap in "
-            "its pole line (fac_entities around it) and close it: the boilers live on what those drills mine."},
+     "what": "every electric coal drill feeding the boilers has power (a pole gap there starves the boilers)",
+     "fix": "Find the gap in the pole line to those drills (fac_entities around the positions listed) and close it: "
+            "the boilers live on what they mine. If the power is already out, hand-feed coal into the boilers to "
+            "restart the grid; the drills come back with it."},
     {"id": "power_capacity", "after": "M0",
      "what": "no machine is on low power (steam supply covers demand)",
      "fix": "Add boilers and steam engines at 1 boiler : 2 engines next to the existing ones, fuelled the same way "
@@ -310,7 +311,7 @@ CHECKS = [
             "standing before the pickup, so the output never stops. Electric machines don't stop for want of fuel "
             "between sessions, but their coal is burned at the boilers instead: more electric machines means more "
             "boiler coal (the coal patch empties faster) and more steam engines. Check power_capacity and the "
-            "boiler coal supply before switching more over, and leave burner drills on the boiler coal (power_restart)."},
+            "boiler coal supply before switching more over."},
     {"id": "mall", "after": "M1", "level": "advisory",
      "what": "a mall: an assembler for each construction item (gears, inserters, belts, small poles) filling a chest",
      "fix": "Build a small mall beside the main iron and copper plates: one assembler per item (iron-gear-wheel, "
@@ -360,13 +361,10 @@ def check(d: Driver, missions: list) -> list:
             r = d.lua(RESTART_LUA) or {}
             if not (r.get("burner") or r.get("electric")):
                 continue                     # no drill feeds the boilers yet: power_fuel says so
-            only_electric = not r.get("burner")
             bits = [f"{r.get('burner', 0)} burner and {r.get('electric', 0)} electric coal drills feed the boilers"]
             if r.get("unpowered"):
                 bits.append(f"{r['unpowered']} of the electric ones have NO POWER (a pole gap?)")
-            if only_electric:
-                bits.append("no burner drill: after an outage the coal can't come back on its own")
-            row.update(ok=not only_electric and not r.get("unpowered"), measured="; ".join(bits),
+            row.update(ok=not r.get("unpowered"), measured="; ".join(bits),
                        examples=r.get("unpowered_examples"))
         elif c["id"] == "power_capacity":
             row.update(ok=not f.get("low_power"), measured=f"{f.get('low_power', 0)} machines on low power")

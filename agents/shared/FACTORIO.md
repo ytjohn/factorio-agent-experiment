@@ -290,6 +290,10 @@ The work now:
     the body's inventory covers in one job; the body is free while they craft;
     `fac_workshop_collect{area}` sweeps the output. 16 assemblers out-craft 12 bodies. Hands are its
     job, not a fault: it is never reviewed. Its output is the bill of materials for the next block.
+    **Putting parts in a chest doesn't change what they are.** A workshop chest is still the workshop's
+    output: bodies put parts into it and take them out to build (place) a block. No inserter takes from
+    it, nothing goes from it onto a belt, and no part from it goes into a machine or a science area
+    (session 33: an inserter unloaded the workshop's parts chest onto the science block's circuit belt).
   - A **mall** is the same made automatic: each assembler fed from a plate belt, an output inserter
     into its own chest nothing unloads (`kind: "mall"`; judged like production). The `mall` advisory
     says which items still have no assembler.

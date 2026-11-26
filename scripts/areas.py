@@ -772,8 +772,10 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
         parts.append(f"{a['leaks']} inserters put its output onto a belt or out of the area: a {kind}'s output goes into "
                      "chests for bodies building blocks, never onto a belt.")
     if kind == "workshop":
-        parts.append("Hand-fed by design (fac_workshop_load, fac_workshop_collect): its output is the parts for the next "
-                     "block, so the measure is blocks built from it.")
+        parts.append("Hand-fed by design (fac_workshop_load, fac_workshop_collect). Its output is everything it makes, "
+                     "including the chests it is collected into: bodies put parts in those chests and take them out only "
+                     "to build blocks. Nothing unloads a workshop chest onto a belt or into a machine, and no part goes "
+                     "to a science area.")
     if ms and st["status"] not in ("unattended", "assisted") and ms.get("full_output", 0) * 2 >= sum(ms.values()):
         parts.append("Most machines are full: what takes the output is the limit, not this area.")
     unatt = sum(1 for h in hs if h.get("status") == "unattended")

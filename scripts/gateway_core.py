@@ -1876,7 +1876,9 @@ def _workshop_area(g, c, name: str) -> dict:
 
 @_job("workshop_load", "Workshop (hand-fed assemblers making construction items): set `recipe` on the workshop's "
       "assemblers and fill as many as this body's inventory covers with ingredients for `crafts` crafts each, in one "
-      "job. The assemblers then work while the body does other things; fac_workshop_collect gathers the output.",
+      "job. The assemblers then work while the body does other things; fac_workshop_collect gathers the output. The "
+      "output (in the body or a workshop chest) is for building blocks only: never onto a belt, into a machine or "
+      "into science.",
       {"area": {"type": "string", "description": "the workshop area"}, "recipe": {"type": "string"},
        "crafts": {"type": "integer", "description": "crafts per assembler (e.g. 20)"},
        "machines": {"type": "integer", "description": "at most this many assemblers (default: all that fit)"}},
