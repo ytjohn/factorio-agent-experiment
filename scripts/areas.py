@@ -552,7 +552,9 @@ for n,boxes in pairs(helpers.json_to_table([==[QUERY]==])) do
     for _,i in pairs(s.find_entities_filtered{area={{b[1]-3,b[2]-3},{b[3]+3,b[4]+3}},type='inserter',force='player'}) do
       local k=i.position.x..','..i.position.y
       if not seen[k] then seen[k]=true
-        if inside(boxes,i.pickup_position) and not inside(boxes,i.drop_position) then c=c+1 end
+        local t=i.drop_target
+        local onbelt=t and t.valid and (t.type=='transport-belt' or t.type=='underground-belt' or t.type=='splitter')
+        if inside(boxes,i.pickup_position) and (onbelt or not inside(boxes,i.drop_position)) then c=c+1 end
       end
     end
   end
@@ -563,7 +565,8 @@ rcon.print(helpers.table_to_json(out))
 
 
 def _leaks(d, data: dict, names: list) -> dict:
-    """Inserters taking from inside a mall's or workshop's boxes and dropping outside them: its output feeding a line."""
+    """Inserters taking from inside a mall's or workshop's boxes and dropping outside them or onto any belt: its output
+    feeding a line (session 33: a workshop parts chest unloaded onto a belt to the science block, inside the block)."""
     if not names:
         return {}
     q = {n: data["areas"][n]["boxes"] for n in names}
@@ -766,8 +769,8 @@ def assess(a: dict, current: dict | None = None, session: float | None = None) -
                      + ". A science area makes its own gears, inserters and belts from plates; the mall and the workshop "
                      "make items for building blocks, not for feeding science.")
     if a.get("leaks"):
-        parts.append(f"{a['leaks']} inserters carry its output out of the area: a {kind}'s output goes into chests for "
-                     "bodies building blocks, not onto a production line.")
+        parts.append(f"{a['leaks']} inserters put its output onto a belt or out of the area: a {kind}'s output goes into "
+                     "chests for bodies building blocks, never onto a belt.")
     if kind == "workshop":
         parts.append("Hand-fed by design (fac_workshop_load, fac_workshop_collect): its output is the parts for the next "
                      "block, so the measure is blocks built from it.")

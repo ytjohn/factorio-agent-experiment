@@ -50,6 +50,7 @@ refused = the game or a gateway rule said no; internal = a harness bug), and job
 | Session 30 | `fe0e350` / `f5e0f76` | or-glm-flash | claude-sonnet-5-5 | 431 | $1.45 | 5 / 1 |
 | Session 31 | `9649c02` / `72b8176` | or-glm-flash | claude-sonnet-5-5 | 492 | $1.73 | 6 / 2 |
 | Session 32 | `390d9c2` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 521 | $1.78 | 6 / 1 |
+| Session 33 | `f668e48` / `164b6e0` | or-glm-flash | claude-sonnet-5-5 | 543 | $1.81 | 5 / 2 |
 
 Notes counts include good calls under judgement; read the session for which way each went.
 Harness: git commit (+ files changed since it) / hash of the tool schemas a lead is sent, recorded
@@ -933,6 +934,33 @@ at session start in `docs/session-runs.jsonl` (from session 18; earlier sessions
 **Harness issues:**
 
 - A workshop's status reads idle at the end of a window after its batches finish; its measure should be parts collected per session, not the last window's rate.
+
+## Session 33
+
+2026-11-25 18:16 to 19:02. Rules on refuse; brief: power was out, restore it first, then supply the NN83 science block. Before the session the user moved the copper onto the right lane at the block's copper input and it made its first red science. Power came back: the starter coal patch was mined out, a pole gap had cut the electric coal drills off (the user found it, told the reviewer, and replaced the pole near (-25,-15.5)), and lead-a's 166-tile drill belt now feeds the 3 boilers (power_fuel passes on drill coal alone after it cut a hand-filled chest loop). lead-b finished NN83 and NN82 (all ghosts but one pole) and traced the copper feed clean (a splitter tap at the user's request); the iron route north is mapped but blocked by legacy belts; circuits not in. At the end: copper 94/min, iron 75/min, red 3.1/min (red-science-2), green 0; NN83's 27 assemblers wait on iron and circuits. No block refusals.
+
+**Setup:** Commit f668e48 (rules refuse, session brief), no uncommitted harness changes; 82 lead tools. Cost lead-a $0.64, lead-b $0.61, reviewer $0.56.
+
+**Harness:** commit `f668e48eea`; 82 lead tools (50070 chars, `164b6e079f0c`); prompts lead-a `7945b8b`, lead-b `f080fcd`, reviewer `f47e19f`
+
+| agent | model | thinking | calls | cost | max ctx | tools | tool errors | error kinds | jobs failed |
+|---|---|---|---|---|---|---|---|---|---|
+| lead-a | otari/or-glm-flash | high | 266 | $0.64 | 80k | 327 | 10 | refused 10 | 30 |
+| lead-b | otari/or-glm-flash | high | 264 | $0.61 | 80k | 309 | 17 | refused 11 bad_args 6 | 67 |
+| reviewer | anthropic/claude-sonnet-5-5 | low | 13 | $0.56 | 65k | 17 | 0 |  | 0 |
+
+**Model judgement:**
+
+- Power came first, as the brief said; the cause (a pole gap to the electric coal drills) was found by the user, not the leads. The boilers' coal came only from electric drills, so power could not restart on its own once it went out.
+- lead-a laid a belt from the workshop's parts chest, through an unfiltered inserter, to the science block's circuit input: workshop output feeding science, which the user stopped in chat. The leak check missed it (inserter, chest and belt start all inside the workshop's block).
+- The construction-items flag fired as meant: 30 gears carried into red-science by hand.
+- No block refusals: both leads built in their own blocks or repaired the starter.
+- Turn sizes held: lead-a 266 turns / 327 calls (median 204, largest 3.8k), lead-b 264 / 309 (median 192, largest 7.9k).
+
+**Harness issues:**
+
+- Fixed after the session: power_restart (critical) checks that the boiler coal doesn't come only from electric drills and that those drills have power; the leak check counts any inserter putting a workshop's or mall's output onto a belt; the electrify advisory says electric machines burn their coal at the boilers.
+- User interventions: the copper lane (before the session), the pole near (-25,-15.5), and three chat messages (the coal drills' pole, the workshop isn't for science, its chest is for bodies).
 
 ## Unlabelled transcripts
 

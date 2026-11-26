@@ -212,6 +212,55 @@ rcon.print(helpers.table_to_json(o))
 
 
 # Ordered: the first open one is the one to fix first.
+# The drills that put coal on the boilers' feed: traced upstream from every boiler's feeding inserter (belts, through
+# undergrounds and splitters, up to 400 tiles), plus drills dropping straight into a boiler or into a chest a boiler
+# inserter takes from. Session 33: a pole gap left all 9 electric coal drills unpowered; the boilers went out and
+# could not restart, because the drills that fuel them need the power they make.
+RESTART_LUA = """
+local s=game.surfaces[1]
+local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
+local BELT={['transport-belt']=1,['underground-belt']=1,splitter=1}
+local function k(e) return e.unit_number end
+local dropping={}   -- belt/chest/boiler unit -> drills dropping into it
+for _,d in pairs(s.find_entities_filtered{force='player', type='mining-drill'}) do
+  local t=d.drop_target local m=d.mining_target
+  if t and t.valid and m and m.valid and m.name=='coal' then
+    dropping[k(t)]=dropping[k(t)] or {} table.insert(dropping[k(t)], d) end
+end
+local found={} local seen={} local n=0
+local function take(u) for _,d in pairs(dropping[u] or {}) do found[k(d)]=d end end
+for _,b in pairs(s.find_entities_filtered{force='player', type='boiler'}) do
+  take(k(b))
+  for _,i in pairs(s.find_entities_filtered{force='player', type='inserter', area={{b.position.x-3,b.position.y-3},{b.position.x+3,b.position.y+3}}}) do
+    if i.drop_target==b and i.pickup_target and i.pickup_target.valid then
+      local q={i.pickup_target}
+      while #q>0 and n<400 do
+        local e=table.remove(q,1)
+        if e and e.valid and not seen[k(e)] then seen[k(e)]=true n=n+1 take(k(e))
+          if BELT[e.type] then
+            for _,u in pairs(e.belt_neighbours.inputs or {}) do q[#q+1]=u end
+            if e.type=='underground-belt' and e.belt_to_ground_type=='output' and e.underground_belt_neighbour then q[#q+1]=e.underground_belt_neighbour end
+          end
+          for _,j in pairs(s.find_entities_filtered{force='player', type='inserter', position=e.position, radius=1.6}) do
+            if j.drop_target==e and j.pickup_target and j.pickup_target.valid then q[#q+1]=j.pickup_target end
+          end
+        end
+      end
+    end
+  end
+end
+local o={burner=0, electric=0, unpowered=0, unpowered_examples={}}
+for _,d in pairs(found) do
+  if d.burner then o.burner=o.burner+1 else
+    o.electric=o.electric+1
+    local st=names[d.status]
+    if st=='no_power' or st=='low_power' then o.unpowered=o.unpowered+1
+      if #o.unpowered_examples<4 then o.unpowered_examples[#o.unpowered_examples+1]={x=d.position.x,y=d.position.y,status=st} end end
+  end
+end
+rcon.print(helpers.table_to_json(o))
+"""
+
 CHECKS = [
     {"id": "research_queued", "after": "M0",
      "what": "the labs have research to do (something is being researched)",
@@ -223,6 +272,12 @@ CHECKS = [
      "fix": "Run coal to the boiler row: coal drills -> belt along the boilers -> an inserter into each boiler "
             "(or a coal drill -> chest -> inserter per boiler). Then the fuel keeper is free, and the base keeps "
             "power between sessions. Until then the power goes out whenever the keeper stops."},
+    {"id": "power_restart", "after": "M0",
+     "what": "power can restart on its own: the boilers' coal doesn't depend only on electric drills, and every coal "
+             "drill feeding them has power",
+     "fix": "Keep a few burner mining drills on the boiler coal line (they need no power, so after an outage the "
+            "coal comes back and the boilers restart). If an electric coal drill there has no power, find the gap in "
+            "its pole line (fac_entities around it) and close it: the boilers live on what those drills mine."},
     {"id": "power_capacity", "after": "M0",
      "what": "no machine is on low power (steam supply covers demand)",
      "fix": "Add boilers and steam engines at 1 boiler : 2 engines next to the existing ones, fuelled the same way "
@@ -252,8 +307,10 @@ CHECKS = [
      "what": "no burner mining drills or burner inserters left (electric ones replace them)",
      "fix": "Run power poles to them and put an electric mining drill / inserter in each one's place (same "
             "direction, same output), then pick the burner one up. Do it a row at a time with the replacement "
-            "standing before the pickup, so the output never stops. Electric ones need no coal and run between "
-            "sessions on their own."},
+            "standing before the pickup, so the output never stops. Electric machines don't stop for want of fuel "
+            "between sessions, but their coal is burned at the boilers instead: more electric machines means more "
+            "boiler coal (the coal patch empties faster) and more steam engines. Check power_capacity and the "
+            "boiler coal supply before switching more over, and leave burner drills on the boiler coal (power_restart)."},
     {"id": "mall", "after": "M1", "level": "advisory",
      "what": "a mall: an assembler for each construction item (gears, inserters, belts, small poles) filling a chest",
      "fix": "Build a small mall beside the main iron and copper plates: one assembler per item (iron-gear-wheel, "
@@ -299,6 +356,18 @@ def check(d: Driver, missions: list) -> list:
                 continue
             row.update(ok=b["automated"] == b["total"], measured=f"{b['automated']}/{b['total']} boilers fed automatically ({_sources(b.get('by_source'))})",
                        examples=b.get("manual_examples"))
+        elif c["id"] == "power_restart":
+            r = d.lua(RESTART_LUA) or {}
+            if not (r.get("burner") or r.get("electric")):
+                continue                     # no drill feeds the boilers yet: power_fuel says so
+            only_electric = not r.get("burner")
+            bits = [f"{r.get('burner', 0)} burner and {r.get('electric', 0)} electric coal drills feed the boilers"]
+            if r.get("unpowered"):
+                bits.append(f"{r['unpowered']} of the electric ones have NO POWER (a pole gap?)")
+            if only_electric:
+                bits.append("no burner drill: after an outage the coal can't come back on its own")
+            row.update(ok=not only_electric and not r.get("unpowered"), measured="; ".join(bits),
+                       examples=r.get("unpowered_examples"))
         elif c["id"] == "power_capacity":
             row.update(ok=not f.get("low_power"), measured=f"{f.get('low_power', 0)} machines on low power")
         elif c["id"] == "research_queued":

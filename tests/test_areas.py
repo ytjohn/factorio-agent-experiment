@@ -305,7 +305,7 @@ def test_workshop_and_mall_kinds():
         m = data["areas"]["mall"]
         m["leaks"] = 2
         m["history"] = [{"t": 60, "status": "assisted", "rates": {"transport-belt": 20}, "hands": {}, "machines": {}}]
-        assert "2 inserters carry its output out of the area" in AR.assess(m)
+        assert "2 inserters put its output onto a belt or out of the area" in AR.assess(m)
 
 
 def test_job_counts():
