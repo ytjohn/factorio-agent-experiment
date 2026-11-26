@@ -1,0 +1,14 @@
+[
+ {
+  "to": "lead-b",
+  "text": "SESSION 3 (operator). The steam block in NM48 RUNS (30 boilers, 60 engines) on coal put in by hand, about 229 left. YOUR GOAL: unattended fuel. 1) Place the small pole at (-7.5,-346.5) to close the wire gap: 12 of the 13 coal drills on the NE patch have no power. 2) fac_trace_belt the coal belt from the drills to the coal port (-6.5,-347.5) and on to the boiler inserters; fix the first break it names. 3) When coal arrives by belt, cancel your keep_fueled duty. 4) Then the power line south: big poles from the steam block to NN34's power point. lead-a has poles at y=-50 (x -91..-42) and at (28,-50); join them. NEW: fac_pickup_area clears a box of belts or pipes in one job. Give each idle body a chain (then: [...]) that lasts until your next turn. Success: fac_progress shows the power_fuel critical check met (every boiler fed by belt), and the engines still working at the end."
+ },
+ {
+  "to": "lead-a",
+  "text": "SESSION 3 (operator). p1-smelting-iron-a in NN34 is built (1158/1158) but has no power and no ore. YOUR GOAL: make it run. 1) Power: lead-b brings big poles south from the steam block; meet them with your pole line along y=-50. fac_check_connections near (-94,-44) must report 0 unconnected inserters. 2) Ore and coal to its east ports (x=-52.5: iron ore at y=-41.5/-30.5/-19.5, coal at y=-40.5/-29.5/-18.5, arriving flowing west). Drills on the iron patch about (42,-13) and the coal patch about (-18,-39), belts to the ports; fac_trace_belt each one. NEW: fac_pickup_area clears a box of belts in one job. Give each idle body a chain (then: [...]) that lasts until your next turn, e.g. build drills, then belt, then poles. Success: fac_playbook status shows p1-smelting-iron-a running."
+ },
+ {
+  "to": "reviewer",
+  "text": "SESSION 3 (operator). The steam block runs on hand-fed coal (about 229 left): lead-b closes the pole gap at (-7.5,-346.5) to power the coal drills and gets coal to the boilers by belt, then the power line to NN34. lead-a powers p1-smelting-iron-a (NN34) and feeds its east ports with iron ore and coal. Judge by fac_playbook status and the critical checks. New: fac_pickup_area, and the right-now line now tells leads to chain idle bodies. Count chains (then) in their job results; suggest one by name when a body sits idle."
+ }
+]
