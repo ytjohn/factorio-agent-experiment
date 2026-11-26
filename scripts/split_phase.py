@@ -291,12 +291,19 @@ def split(bp: dict) -> dict:
     items = flow.label(ents)
     # belts that start at a block's edge with nothing feeding them: inputs from outside the blueprint (ore, coal)
     for t, (e, _) in flow.tiles.items():
-        if flow.prv.get(t) or (e["name"] in UGS and e.get("type") == "input"):
+        if flow.prv.get(t):
             continue
+        if e["name"] in UGS and e.get("type") == "input" and any(n in flow.tiles for n in flow.nxt[t]) is False:
+            continue                                       # an entrance with no exit: not a feed
         c = cell_of(*t)
         rx, ry = t[0] - c[0] * 50, t[1] - c[1] * 50
         if min(rx, ry, 50 - rx, 50 - ry) > 4:
             continue
+        dx, dy = V[e.get("direction", 0)]
+        bx, by = rx - dx, ry - dy                          # the tile behind it: a feed comes from the street
+        if 2 <= bx <= 48 and 2 <= by <= 48 and e["name"] not in UGS:
+            continue                                       # starts inside the block (an output line), not an input
+
         p = {"x": t[0], "y": t[1], "dir": "in", "flow": DN[e.get("direction", 0)], "from": ["outside"], "note_extra": "fed from outside the base (mines)",
              "entity": e["name"]}
         if not items.get(t):                               # name it by what the furnaces it feeds put out
@@ -323,6 +330,10 @@ def split(bp: dict) -> dict:
                         frontier.append(n)
             p["carries"] = sorted(got or []) or p.get("carries_guess", [])
             p.update(flow.carries((p["x"], p["y"])))
+    raw = {"iron-ore", "copper-ore", "stone", "coal", "uranium-ore", "crude-oil", "water"}
+    for c in list(ports):                                  # an outside feed brings raw resources, nothing else
+        ports[c] = [p for p in ports[c] if p.get("from") != ["outside"]
+                    or any(i in raw or i.startswith("or coal") for i in p["carries"])]
     out = {}
     for c, es in cells.items():
         k = kind_of(es, c[0], cols)

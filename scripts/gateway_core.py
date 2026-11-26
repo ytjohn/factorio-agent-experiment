@@ -28,6 +28,7 @@ import planner as PN
 import critical as CR
 import belt_trace as BT
 import areas as AR
+import playbook as PB
 import blocks as BK
 import workshop as WS
 import world as W
@@ -2046,6 +2047,33 @@ def _check_connections(g, c, a):
     "assemblers…): size, what goes in and out where (ports), power point, bill of materials.")
 def _templates(g, c, a):
     return TP.templates()
+
+
+@_t("playbook", "read", "THE PLAN for this world: Nilaus's Nauvis base, block by block. next = your next step as a "
+    "brief (the city block, the template, its ports in world coordinates and what each carries, the bill of "
+    "materials, the commands in order, and the check that says it is done); status = every step and its state "
+    "(not started, building, built not running, running); take = claim a step so the other lead skips it; "
+    "brief = one step's brief by template name.",
+    {"action": {"type": "string", "enum": ["next", "status", "take", "brief", "anchor"]},
+     "template": {"type": "string", "description": "take/brief: the step's template, e.g. p1-smelting-iron-a"},
+     "block": {"type": "string", "description": "anchor (operator only): the block where the bus's row 0 goes"}},
+    ["action"])
+def _playbook(g, c, a):
+    act = a["action"]
+    try:
+        if act == "anchor":
+            if c != "operator":
+                raise ToolError("not_allowed", "the operator sets the playbook's anchor")
+            return PB.set_anchor(g.dir, a.get("block") or "", c)
+        if act == "status":
+            return PB.status(g.d, g.dir)
+        if act == "take":
+            return PB.take(g.dir, c, a.get("template") or "")
+        if act == "brief":
+            return PB.brief(g.d, g.dir, a.get("template") or "")
+        return PB.next_step(g.d, g.dir, c)
+    except ValueError as exc:
+        raise ToolError("bad_args", str(exc))
 
 
 @_job("place_template", "Lay out a template (fac_templates) as ghosts: a city-block template (Nilaus's blocks) at "

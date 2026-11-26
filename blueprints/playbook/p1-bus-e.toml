@@ -11,7 +11,7 @@ place = [0, 3]   # [column from the bus, row] in the phase base
 neighbours = { north = "p1-bus-d", west = "p1-smelting-stone" }
 recipes = {  }
 description = """
-A section of the main bus: plates and intermediates pass through north, with underground taps east and west into the blocks beside it. In: stone, stone-brick. Out: coal, stone, stone-brick.
+A section of the main bus: plates and intermediates pass through north, with underground taps east and west into the blocks beside it. In: coal, stone, stone-brick. Out: coal, stone, stone-brick.
 Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
 string = "0eNqlmd1u2kAQhV8F7VUrmcqzv14u+wBV76uqgmSVWgKDjB0VId69hqgoUj3JnMmVhY2/ZZdzZufYZ7PZjuXQt91gVmfTDmVnVq/OVWa73pTtdO7benxuj4uv62NZLBfff1+PtPhUVwv3efpa6YZ2aMvRrH6cXz6cfnXjblN6s6LKdOtduYLbp2XZloehbx+Wh/22THce9sfpzn13Hf+PWeXKnMyqvlyq/zgW4XjiQe4O2pXHdty9x7Jfwg02Hedw/o4bu8fSP/X76biclm2YQeVXrMoMp8P1vrY7jIOZQQcA7QhCRwQdIXQC19entxe4ufOGft0dD/t+eG95/Twp4yQ3T6JajLr/MRyKcBQzP7L4BCODcjgqMCiPT5BDBRzFTRBxwL8S0NwM8Nj2k6BvV/3dDvtxYPxASf6j2XHmuHJjeIgrt0lAuFbumQhx5QZKEFfupgbiyq2VIa7cZ1RDYLnryELgKAcTBJZbjiDPWbnnCDKdlZuOINe5GqhzFN8vdOy+7wipqPYjI1lkJPpI8XYOGSp9aCi5fy1UcFzA9/Jmftd0EUclBpXwvZxDNTiKm2BGYkZ9Q+XZWKDoEDOTMBQd4rXCz7KsgkUMyylYXIpSNInEdNRe0SUS01L7qGAx3atXKJ6Y9tUrJE+MfXxWsBj/BIXsidF9UOjeMroPCt1bRvdBoXvL6D4odG8Z3QeF7i2j+6DQvWV0HxS6t4zug0L3ltF9UOjeMrqPCt1bRvdRoXvH6D5aRcy9UvH+JTo4584MNAf2cNAVggOcdIXgCEddITjBWVcIbuCwKwRnOO3KwKnG466QTHgsFZItnqSFZIcnXiHZ45FXSA6aaPpWceKfSUc8XgsnkTRZVFdhU6NJ2LoFy3gYlS1YU2sStW7BGlI88ZfNAugnserTKLpLx3SqjcfTrKdZUlC+NfNM89VE7WuiF+LPyjyX/ni7HqLNPufg6xRjcpfLXzMGaVU="
 
@@ -64,6 +64,16 @@ dir = "in"
 carries = ["stone"]
 from = "p1-smelting-stone"
 note = "underground-belt exit: arrives flowing east"
+
+[[ports]]
+name = "coal-in"
+x = 36.5
+y = 2.5
+flow = "north"
+dir = "in"
+carries = ["coal"]
+from = "cell ['outside']"
+note = "underground-belt: arrives flowing north"
 
 [power]
 x = 2.5

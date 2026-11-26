@@ -98,7 +98,7 @@ AGENT_LIB = LIB / "agents"          # templates the leads saved from their own w
 def _file(name: str) -> Path | None:
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,40}", name or ""):
         return None
-    for f in (LIB / f"{name}.toml", AGENT_LIB / f"{name}.toml"):
+    for f in (LIB / f"{name}.toml", LIB / "playbook" / f"{name}.toml", AGENT_LIB / f"{name}.toml"):
         if f.exists():
             return f
     return None

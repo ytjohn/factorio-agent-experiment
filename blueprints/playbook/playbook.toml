@@ -1,0 +1,37 @@
+# The playbook: Nilaus's Nauvis base (the book's "Nauvis Base - Phase 1/2"), block by block, in build order.
+# Each step is a block template in this directory (scripts/split_phase.py cut them); its `place` ([column from
+# the bus, row]) and the world's anchor (state/<world>/playbook.json: the block where place [0, 0] goes) give
+# the city block it is built in. Neighbouring blocks connect by themselves: every belt between two blocks is an
+# underground pair under the street with one end in each template.
+#
+# Order: what a block consumes is built before it, so each block runs as soon as it is finished: smelting
+# and the bus first, then what eats plates, then what eats those.
+# The ore approach templates (p1-approach-*) are Nilaus's routes from his mines; ours depend on where the ore
+# is, so the smelting steps say "feed the ore ports" instead.
+
+[[phase]]
+n = 1
+title = "Phase 1: plates, green circuits, red/green/military science into 13 labs, a mall"
+done_when = "every step's block is built to its template with nothing foreign in it, and runs unattended"
+steps = [
+  { template = "p1-smelting-iron-a", feed = "iron ore and coal from a patch to the ore ports (drills and belts: your design, the one part of the base that isn't a template)" },
+  { template = "p1-smelting-copper", feed = "copper ore and coal from a patch to the ore ports (drills and belts: your design)" },
+  { template = "p1-bus-c" },
+  { template = "p1-bus-b" },
+  { template = "p1-green-circuits" },
+  { template = "p1-bus-a" },
+  { template = "p1-science" },
+  { template = "p1-labs" },
+  { template = "p1-smelting-iron-b", feed = "iron ore and coal to the ore ports" },
+  { template = "p1-bus-d" },
+  { template = "p1-smelting-stone", feed = "stone and coal to the ore ports" },
+  { template = "p1-bus-e", feed = "coal from a patch to the bus's coal input (grenades, the science block)" },
+  { template = "p1-mall" },
+]
+
+[[phase]]
+n = 2
+title = "Phase 2: oil, red circuits, blue science, robots, rocket parts and the silo"
+done_when = "a rocket launched"
+note = "Phase 2 replaces some Phase 1 blocks (steel furnaces, fast belts): the steps say which"
+steps = []   # written when Phase 1 is done (its research gates are in docs/missions.toml)

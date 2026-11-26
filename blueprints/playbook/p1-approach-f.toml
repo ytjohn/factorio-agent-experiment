@@ -11,7 +11,7 @@ place = [2, 3]   # [column from the bus, row] in the phase base
 neighbours = { north = "p1-approach-d" }
 recipes = {  }
 description = """
-Ore belts from the mines arriving at the smelting blocks (outside the base's columns): their route depends on where the ore is; build them to reach the smelting block's ports. In: nothing by belt. Out: coal.
+Ore belts from the mines arriving at the smelting blocks (outside the base's columns): their route depends on where the ore is; build them to reach the smelting block's ports. In: coal. Out: coal.
 Every belt crossing the block's edge goes under the street as an underground pair; the ports are its two ends. Needs power (poles inside; the [power] point)."""
 string = "0eNqVz8tqwzAQBdBfEbNqQC6OX0Fa5gNC9yEUOxnSAUkWeoQao3+v7EIIJFC6umike8TMMKiI1pEJIGeggBrkw4yD6gdUeXbo44082/ceWcE+vpbcsreKs3qTn6EJFAg9yOP8e5g+TdQDOpBbDqbXuMB0LVDhOTg6F3ZUmJt29Lk5muX/b5CCwwSyTIk/OdXd0XihqP+iqvd2xXK+4uo7F80F3dWNOYu8bXimmgeKQ5jsUiNjY4AXcvOfhcsVFimdONzQ+fWm7SrRCNE25a7rdnVKP60MipY="
 
@@ -24,6 +24,16 @@ dir = "out"
 carries = ["coal"]
 to = "p1-approach-d"
 note = "underground-belt entrance: leaves flowing north"
+
+[[ports]]
+name = "coal-in"
+x = 4.5
+y = 2.5
+flow = "north"
+dir = "in"
+carries = ["coal"]
+from = "cell ['outside']"
+note = "underground-belt: arrives flowing north"
 
 [power]
 x = 2.5

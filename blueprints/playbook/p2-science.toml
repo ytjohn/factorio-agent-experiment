@@ -135,16 +135,6 @@ carries = ["electronic-circuit"]
 from = "p2-bus-d"
 note = "fast-underground-belt exit: arrives flowing east"
 
-[[ports]]
-name = "iron-plate+steel-plate-in-3"
-x = 3.5
-y = 34.5
-flow = "east"
-dir = "in"
-carries = ["iron-plate", "steel-plate"]
-from = "cell ['outside']"
-note = "arrives flowing east"
-
 [power]
 x = 2.5
 y = 2.5
