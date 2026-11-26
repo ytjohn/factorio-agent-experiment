@@ -813,7 +813,17 @@ class Gateway:
                                    "bus": sorted(b for b, k in bs["kinds"].items() if k == "bus")}
         except Exception:
             pass
-        return {**extra, "bodies": bodies, "pool": pool, "power": world.get("power"), "players": world.get("players") or [],
+        power = dict(world.get("power") or {})
+        if power:
+            # until a steam engine has run once, "no fuel" is a block still being built, not power out (sa-2 s1)
+            pf = self.dir / "power.json"
+            ever = pf.exists()
+            if not ever and power.get("engines_working"):
+                pf.write_text(json.dumps({"first_on": time.time()}))
+                ever = True
+            if not ever:
+                power["first_build"] = True
+        return {**extra, "bodies": bodies, "pool": pool, "power": power or None, "players": world.get("players") or [],
                 "critical_open": [{"id": r["id"], "measured": r.get("measured", "")} for r in crit.get("open") or []],
                 "science_per_min": {k.replace("-science-pack", ""): v for k, v in rates.items() if "science-pack" in k},
                 "my_plan": plans.get(controller),
@@ -1187,7 +1197,9 @@ local s=game.surfaces[1] local b=s.find_entities_filtered{force='player', type='
 local nf=0 for _,e in pairs(b) do if e.status==defines.entity_status.no_fuel then nf=nf+1 end end
 local pl={} for _,p in pairs(game.connected_players) do
   pl[#pl+1]={name=p.name, x=p.character and math.floor(p.position.x) or nil, y=p.character and math.floor(p.position.y) or nil} end
-rcon.print(helpers.table_to_json({power={boilers=#b, boilers_no_fuel=nf}, players=pl}))
+local ew=0 for _,e in pairs(s.find_entities_filtered{force='player', type='generator'}) do
+  if e.status==defines.entity_status.working then ew=ew+1 end end
+rcon.print(helpers.table_to_json({power={boilers=#b, boilers_no_fuel=nf, engines_working=ew}, players=pl}))
 """
 
 

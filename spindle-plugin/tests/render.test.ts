@@ -77,6 +77,9 @@ describe("renderRightNow", () => {
     const out = renderRightNow(base, now, end, 30);
     expect(out.startsWith("[right now: 10:12, session minute 14 of 30 (16 left).")).toBe(true);
     expect(out).toContain("Power: OUT, 3/3 boilers without fuel.");
+    const first = renderRightNow({ ...base, power: { boilers: 7, boilers_no_fuel: 7, first_build: true } }, now, end, 30);
+    expect(first).toContain("Power: not on yet: the first steam block is being built (7 boilers placed");
+    expect(first).not.toContain("OUT");
     expect(out).toContain("Critical open: power_fuel");
     expect(out).toContain("agent_7 IDLE 6m");
     expect(out).toContain("Unassigned: agent_8");

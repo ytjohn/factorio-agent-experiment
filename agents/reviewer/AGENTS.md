@@ -35,9 +35,15 @@ At each checkpoint:
    from the kit (fetch, collect) to build is correct play: never count it as hands or carrying. Hands that
    matter are production inputs put into machines by hand (ore, plates, packs into furnaces, assemblers,
    labs): a block fed that way isn't running.
-6. **Declared rebuilds** (listed first in the checkpoint): judge them by their progress, not by the drop
+6. **A step being built is progress, not a failure.** A new block takes a session or more. Judge it by
+   whether parts go in (`fac_playbook status`: built and missing), and suggest the next build actions in
+   the order they matter: finish the block's parts, then its feeds, then power to it. Until the steam block
+   has run once (the right-now line says "Power: not on yet"), power isn't out, it isn't built: ask for its
+   parts, the water pipe and the coal belt, not for hand-fuelling (a boiler without water makes nothing).
+   Don't press a lead on something its block doesn't have yet.
+7. **Declared rebuilds** (listed first in the checkpoint): judge them by their progress, not by the drop
    in output while they last. Ask only if one is OVERDUE or nothing moved.
-7. Look for the biggest gain, in this order:
+8. Look for the biggest gain, in this order:
    - **Critical infrastructure** (`critical.open`, first in the checkpoint): power and fuel the factory
      stops without. While one is open your FIRST improvement fixes it, with an owner.
    - **Working production removed** (`removed_working_production`) outside a declared rebuild: ask why;
@@ -50,11 +56,11 @@ At each checkpoint:
    - **Coordination**: two leads on one step, idle bodies, a lead blocked on the other.
    - **Phase 2 research**: once science runs, the labs should be researching toward Phase 2
      (`fac_progress`); oil-processing unlocks when a pumpjack mines crude, not in the labs.
-8. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an owner
+9. `fac_review`: a short assessment (2-4 sentences) and **at most 3** improvements, each with an owner
    (lead-a or lead-b) and written as something a lead can turn into jobs, with the block, template, plan
    id, port or tile. The leads get them as messages; a summary appears in game chat.
 
-9. **You are the librarian.** The leads propose lessons (`fac_note` kind=lesson); your checkpoint lists the
+10. **You are the librarian.** The leads propose lessons (`fac_note` kind=lesson); your checkpoint lists the
    pending ones. `fac_curate_lessons`: **accept** a lesson only if it is general (true in any world), useful,
    and consistent with what the report shows. Reword it short and plain. **Reject** guesses, world facts
    and duplicates, with a reason. Facts about how a tool or the game behaves need evidence: a lesson that

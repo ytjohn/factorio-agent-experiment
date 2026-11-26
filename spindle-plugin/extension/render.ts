@@ -226,7 +226,7 @@ export function renderBatch(events: GatewayEvent[], me: string, heldAmbient: str
 export interface RightNow {
   bodies: ({ body: string; job: string; min: number } | { body: string; idle_min: number })[];
   pool: string[];
-  power?: { boilers: number; boilers_no_fuel: number } | null;
+  power?: { boilers: number; boilers_no_fuel: number; engines_working?: number; first_build?: boolean } | null;
   players?: { name: string; x?: number; y?: number }[];
   critical_open?: { id: string; measured?: string }[];
   science_per_min?: Record<string, number>;
@@ -253,7 +253,9 @@ export function renderRightNow(r: RightNow, now: Date, sessionEnd?: number, sess
   } else {
     p.push(`${hhmm}.`);
   }
-  if (r.power && r.power.boilers) {
+  if (r.power && r.power.boilers && r.power.first_build) {
+    p.push(`Power: not on yet: the first steam block is being built (${r.power.boilers} boilers placed; boilers need water and coal).`);
+  } else if (r.power && r.power.boilers) {
     p.push(r.power.boilers_no_fuel
       ? `Power: ${r.power.boilers_no_fuel === r.power.boilers ? "OUT" : "failing"}, ${r.power.boilers_no_fuel}/${r.power.boilers} boilers without fuel.`
       : "Power: on.");
