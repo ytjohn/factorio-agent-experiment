@@ -11,3 +11,13 @@ in a note and the reviewer will retire it.
 - **L39** Never lift an electric pole to clear a lane: it powers the inserters around it, and they stall silently (waiting for source or space, not no_power). If a pole must move, place the replacement within reach first.
 - **L44** A belt that side-loads into a perpendicular line feeds THAT line's direction, not yours. Placement errors name only the first blocking tile: check the whole span before placing again.
 - **L50** A jam can show up machines downstream of its cause: an unfiltered taker on a mixed belt passes junk onward. Trace downstream when a belt jams.
+- **L51** Inserter direction names the side it picks up from: dir 8 (south) picks from larger y. Write down pickup and drop sides before rotating, and trace the belt after.
+- **L52** Check fac_recipe for the exact ingredient item before priming an assembler: logistic science uses plain inserters, not fast inserters.
+- **L53** At the kit depot fac_collect/fac_fetch can fail with 'no chest' beside the chests; use fac_extract with entity=steel-chest, inventory=chest.
+- **L54** fac_refuel only takes drills and furnaces; fuel a boiler with fac_insert entity=boiler inventory=fuel.
+- **L55** A crash-site spaceship wreck is unmineable: belts can't clear it. Cross it with fac_place_underground (entrance/exit ≤5 tiles apart, placed on plain belt or empty tile — not on an existing underground end).
+- **L56** Never walk a body into a dense template (rows of 3x5 steam engines): it can become unpathable and stuck inside holding your whole bill of materials, unable to reach any ghost. Approach big blocks from the street and build in batches so bodies stay outside the footprint.
+- **L57** fac_place_pipe fails partway and leaves several separate fluid systems; re-running it onto those tiles never joins them. Clear every pipe/pipe-to-ground in the corridor first (fac_pickup each), then lay one run end to end.
+- **L58** Check whether a 'missing' template part already exists before chaining a place: a placement refused with 'Cannot place entity' when the entity already stands on the tile means someone built it while you worked — just skip that step instead of aborting the chain.
+- **L59** place_pole_line lays SMALL poles only and fails on missing smalls even when you hold big poles; for a long trunk use explicit place_many with big poles every ~28 tiles instead.
+- **L60** A goto that is already at its destination completes instantly and does not run its then-chain: start the chain with the real work tool.

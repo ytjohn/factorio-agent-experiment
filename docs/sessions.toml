@@ -735,7 +735,7 @@ harness_issues = [
 name = "sa-2 session 3"
 from = "2026-11-26T15:37"
 to = "2026-11-26T16:22"
-summary = "FIRST PLATES. The steam block runs on belt coal (power_fuel 30/30 boilers fed by belt, measured mid-session; 170 coal left in them at the end, 20 coal drills backed up behind a full belt). lead-b took p1-smelting-copper (NN14, on the reviewer's suggestion) and built it to 1129/1132 with nothing foreign; with lead-a's copper drills and belts, 21 furnaces work: copper 114.6/min (P1a wants 200). p1-smelting-iron-a (NN34) is still built, not running: its west rows lack power and its 9 iron drills are unpowered. 2 of 14 steps running? No: 1 running (steam), copper 'building' with 3 parts missing."
+summary = "FIRST PLATES. The steam block runs on belt coal (power_fuel 30/30 boilers fed by belt, measured mid-session; 170 coal left in them at the end, 20 coal drills backed up behind a full belt). lead-b took p1-smelting-copper (NN14, on the reviewer's suggestion) and built it to 1129/1132 with nothing foreign; with lead-a's copper drills and belts, 21 furnaces work: copper 114.6/min (P1a wants 200). p1-smelting-iron-a (NN34) is still built, not running: its west rows lack power and its 9 iron drills are unpowered. 1 of 14 steps running (steam); copper is building, 3 parts missing."
 harness = "Commit 4d7ea0b (pickup_area, chain prompts) + sa2-session-3 brief. Cost lead-a $0.65, lead-b $0 (local), reviewer $0.36."
 judgement = [
   "Still no chains (0 chain wakes) after the right-now prompt and the fac_wait wording: GLM Flash and Qwen Flash-Next don't take up then: from instructions; bodies 26-37% busy, 147 goto jobs.",
@@ -745,5 +745,5 @@ judgement = [
 harness_issues = [
   "Fixed after (d9e74d6): place_pole_line only laid small poles, and the kit ran out of them; critical checks never ran on the playbook ladder.",
   "Fixed after (this commit): a kit retry fetched only the first shortfall; a job running short again failed raw.",
-  "scoop (63 jobs) and fetch: bodies carrying ore/plates by hand? To check: the reviewer counts that as hands.",
+  "scoop: 63 jobs taking items off belts by hand (lead-a, e.g. 12 at (-194,-43) by NN14): hands, not a feed.",
 ]

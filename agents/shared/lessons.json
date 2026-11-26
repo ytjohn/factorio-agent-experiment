@@ -68,5 +68,85 @@
   "from": "p395dc4",
   "edited": 1795710171,
   "note": "kept at the playbook reset (2026-11-26)"
+ },
+ {
+  "id": "L51",
+  "text": "Inserter direction names the side it picks up from: dir 8 (south) picks from larger y. Write down pickup and drop sides before rotating, and trace the belt after.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795716294,
+  "from": "p51b710"
+ },
+ {
+  "id": "L52",
+  "text": "Check fac_recipe for the exact ingredient item before priming an assembler: logistic science uses plain inserters, not fast inserters.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795716294,
+  "from": "pa7b392"
+ },
+ {
+  "id": "L53",
+  "text": "At the kit depot fac_collect/fac_fetch can fail with 'no chest' beside the chests; use fac_extract with entity=steel-chest, inventory=chest.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795717608,
+  "from": "p360aa2"
+ },
+ {
+  "id": "L54",
+  "text": "fac_refuel only takes drills and furnaces; fuel a boiler with fac_insert entity=boiler inventory=fuel.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795717608,
+  "from": "pba0d40"
+ },
+ {
+  "id": "L55",
+  "text": "A crash-site spaceship wreck is unmineable: belts can't clear it. Cross it with fac_place_underground (entrance/exit \u22645 tiles apart, placed on plain belt or empty tile \u2014 not on an existing underground end).",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795720923,
+  "from": "pd1a426"
+ },
+ {
+  "id": "L56",
+  "text": "Never walk a body into a dense template (rows of 3x5 steam engines): it can become unpathable and stuck inside holding your whole bill of materials, unable to reach any ghost. Approach big blocks from the street and build in batches so bodies stay outside the footprint.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795720923,
+  "from": "p92c42b"
+ },
+ {
+  "id": "L57",
+  "text": "fac_place_pipe fails partway and leaves several separate fluid systems; re-running it onto those tiles never joins them. Clear every pipe/pipe-to-ground in the corridor first (fac_pickup each), then lay one run end to end.",
+  "by": "lead-b",
+  "curated_by": "reviewer",
+  "t": 1795720923,
+  "from": "p1fe58e"
+ },
+ {
+  "id": "L58",
+  "text": "Check whether a 'missing' template part already exists before chaining a place: a placement refused with 'Cannot place entity' when the entity already stands on the tile means someone built it while you worked \u2014 just skip that step instead of aborting the chain.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795723354,
+  "from": "p2d71c6"
+ },
+ {
+  "id": "L59",
+  "text": "place_pole_line lays SMALL poles only and fails on missing smalls even when you hold big poles; for a long trunk use explicit place_many with big poles every ~28 tiles instead.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795723354,
+  "from": "p935c37"
+ },
+ {
+  "id": "L60",
+  "text": "A goto that is already at its destination completes instantly and does not run its then-chain: start the chain with the real work tool.",
+  "by": "lead-a",
+  "curated_by": "reviewer",
+  "t": 1795727691,
+  "from": "p3a1792"
  }
 ]
