@@ -21,12 +21,12 @@ local s=game.surfaces[1] local out={}
 local function inv(e,i) local ok,v=pcall(function() local x=e.get_inventory(i) if not x then return nil end
   local o={} for _,it in pairs(x.get_contents()) do o[it.name]=(o[it.name] or 0)+it.count end return o end) if ok then return v end end
 local names={} for k,v in pairs(defines.entity_status) do names[v]=k end
-for _,e in pairs(s.find_entities_filtered{force='player',name={'burner-mining-drill','stone-furnace','wooden-chest','iron-chest'}}) do
+for _,e in pairs(s.find_entities_filtered{force='player',name={'burner-mining-drill','stone-furnace','wooden-chest','iron-chest','steel-chest'}}) do
   local r={name=e.name, position=e.position, status=e.status and names[e.status] or nil}
   if e.type=='mining-drill' then r.fuel=inv(e,defines.inventory.fuel)
     r.mining=e.mining_target and e.mining_target.name or nil
     local dp=e.drop_position local t=nil
-    for _,c in pairs(s.find_entities_filtered{position=dp, radius=1.5, force='player', name={'stone-furnace','wooden-chest','iron-chest','burner-mining-drill'}}) do
+    for _,c in pairs(s.find_entities_filtered{position=dp, radius=1.5, force='player', name={'stone-furnace','wooden-chest','iron-chest','steel-chest','burner-mining-drill'}}) do
       if c ~= e then
       local hw,hh=c.prototype.tile_width/2,c.prototype.tile_height/2
       if math.abs(dp.x-c.position.x)<=hw and math.abs(dp.y-c.position.y)<=hh then t=c end end end
@@ -437,7 +437,7 @@ local s=game.surfaces[1] local out={}
 for _,e in pairs(s.find_entities_filtered{force='player',name='burner-mining-drill'}) do
   if e.mining_target and e.mining_target.name=='coal' then
     local n=e.get_fuel_inventory().get_item_count('coal') if n>15 then out[#out+1]={kind='drill-fuel',position=e.position,coal=n-10} end end end
-for _,e in pairs(s.find_entities_filtered{force='player',name={'wooden-chest','iron-chest'}}) do
+for _,e in pairs(s.find_entities_filtered{force='player',name={'wooden-chest','iron-chest','steel-chest'}}) do
   local n=e.get_inventory(defines.inventory.chest).get_item_count('coal')
   if n>0 then out[#out+1]={kind='chest',position=e.position,coal=n} end end
 rcon.print(helpers.table_to_json(out))
