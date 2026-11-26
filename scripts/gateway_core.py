@@ -1827,7 +1827,8 @@ def _blocks(g, c, a):
 @_t("block_designate", "instant", "Reviewer or operator: mark city blocks as the bus (belts, undergrounds, splitters, "
     "poles and pipes only: a main bus between production blocks) or free them again. Operator also: rules "
     "off/warn/refuse.",
-    {"blocks": {"type": "array", "items": {"type": "string"}}, "kind": {"type": "string", "enum": ["bus", "free"]},
+    {"blocks": {"type": "array", "items": {"type": "string"}}, "kind": {"type": "string", "enum": ["bus", "kit", "free"],
+     "description": "kit (operator only): the depot of build-material chests; hands there are expected"},
      "rules": {"type": "string", "enum": ["off", "warn", "refuse"]}})
 def _block_designate(g, c, a):
     if c not in g.reviewers and c != "operator":
@@ -1835,6 +1836,8 @@ def _block_designate(g, c, a):
     out = {}
     try:
         if a.get("blocks"):
+            if a.get("kind") == "kit" and c != "operator":
+                raise ToolError("not_allowed", "the operator sets the kit depot")
             out = BK.set_kind(g.dir, a["blocks"], a.get("kind") or "bus", c, AR.load(g.dir))
         if a.get("rules"):
             if c != "operator":

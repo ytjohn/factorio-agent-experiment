@@ -34,7 +34,11 @@ unattended at its target rate?", measured, not reported:
 
 Replacement: define a new area with stage commissioning and replaces=<old>, built beside the old one
 (which keeps running). When the new one runs unattended at a checkpoint, switch over: the old one is
-retired.
+retired. A replacement that hasn't run unattended after COMMISSION_SESSIONS finished sessions is reviewed
+itself (COMMISSIONING OVERDUE): keep building it (repair: one more session) or abandon it (replace: it is
+retired and the old area's review comes back). Sessions 33-38: five replacements sat in commissioning for
+35-64 checkpoints with zero output, because defining one ended the old area's reviews. One live replacement
+per product; replacing a replacement takes the operator.
 
 State: state/<world>/areas.json. Recorded at each checkpoint (record), snapshot reset at session start.
 """
@@ -49,6 +53,7 @@ import blocks as BK
 WORKING_SHARE = 0.8
 STALLED_SHARE = 0.25
 REVIEW_AFTER = 2
+COMMISSION_SESSIONS = 2     # finished sessions a replacement gets to run unattended before its own review
 MIN_WINDOW_S = 120
 HISTORY_KEEP = 80
 STAGES = ("active", "commissioning", "retired")   # and "archived": retired with nothing left standing
@@ -166,6 +171,8 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
         for b in blocks:
             if bs["kinds"].get(b) == "bus":
                 raise ValueError(f"{b} is the bus (belts only): pick a free block beside it (fac_blocks)")
+            if bs["kinds"].get(b) == "kit":
+                raise ValueError(f"{b} is the kit depot (the build materials' chests), not a production area")
             if bs["kinds"].get(b) == "starter" and bs["enforce"] != "off":
                 raise ValueError(f"{b} is in the starter district: a new area goes in a free block (fac_blocks), "
                                  "so the starter keeps running until it is replaced")
@@ -217,6 +224,18 @@ def define(state_dir: Path, by: str, name: str, title: str | None, products: dic
     if replaces:
         if replaces not in data["areas"] or replaces == name:
             raise ValueError(f"replaces: no area {replaces!r}")
+        target = data["areas"][replaces]
+        if by != "operator" and (target.get("replaces") or target.get("was")):
+            raise ValueError(f"{replaces} is itself a replacement ({target.get('replaces') or target.get('was')} "
+                             "came first): replacing a replacement takes the operator. Make this one run, or ask "
+                             "the operator (fac_message) with what went wrong twice")
+        rival = [o["name"] for o in data["areas"].values()
+                 if o.get("stage") == "commissioning" and o["name"] != name
+                 and set(o.get("products") or {}) & set(products or a.get("products") or {})]
+        if rival:
+            raise ValueError(f"{', '.join(rival)} already replaces something making the same product and isn't "
+                             "running yet: one replacement per product at a time. Finish it (or abandon it at its "
+                             "review) first")
         a["replaces"] = replaces
     if (replaces or boxes is not None) and a.get("replaces") in data["areas"] \
             and boxes_overlap(a["boxes"], data["areas"][a["replaces"]].get("boxes")):
@@ -243,6 +262,21 @@ def decide(state_dir: Path, by: str, name: str, choice: str, why: str) -> dict:
         raise ValueError(f"no area {name!r}")
     session = session_start(state_dir)
     at_review = review_due(a, session)
+    if a.get("stage") == "commissioning":
+        a.setdefault("decisions", []).append({"t": round(time.time()), "by": by, "choice": choice, "why": why[:400],
+                                              "at_review": at_review, "session": session})
+        if choice == "replace":                    # abandon this replacement
+            a.update(stage="retired", retired={"t": round(time.time()), "by": by, "for": None, "abandoned": True,
+                                                "was_replacing": a.get("replaces")})
+            save(state_dir, data)
+            return {"area": name, "abandoned": True, "next": (
+                f"{name} is retired (its parts may be picked up without counting as removals). "
+                f"{a.get('replaces')} is back to its own review: repair it, or replace it with one design that "
+                "will run (a playbook template where one fits)")}
+        save(state_dir, data)
+        return {"area": name, "keep_building": True, "next": (
+            "keep building: it must run unattended at a checkpoint by the end of next session, or the review "
+            "comes back")}
     if choice == "replace" and a.get("mode") == "replace" and not a.get("replaced_by"):
         raise ValueError(
             f"{name} is already replace, and no area replaces it yet. The next step is the replacement itself: "
@@ -665,12 +699,30 @@ def _replace_stale(a: dict, current_session: float | None) -> bool:
     return (s != current_session) if s else last["t"] < current_session
 
 
+def commissioning_overdue(a: dict, current_session: float | None = None) -> bool:
+    """A replacement that has had COMMISSION_SESSIONS finished sessions (since it was defined, or since a 'keep
+    building' decision: then one) without running unattended at a checkpoint."""
+    if a.get("stage") != "commissioning":
+        return False
+    last_dec = max((x["t"] for x in a.get("decisions") or []), default=0)
+    sessions, ran = set(), False
+    for h in a.get("history") or []:
+        if h.get("t", 0) < last_dec:
+            continue
+        ran = ran or h.get("running") == "unattended"
+        if h.get("session") and h.get("session") != current_session:
+            sessions.add(h["session"])
+    return not ran and len(sessions) >= (1 if last_dec else COMMISSION_SESSIONS)
+
+
 def review_due(a: dict, current_session: float | None = None) -> bool:
     """Not for an area being replaced (mode replace, a replacement defined): repairs there keep it running
     while the new section is built, however many sessions that takes (the user: a new area takes time to
     build). A replace with nothing defined for a whole session is reviewed again."""
     if a.get("kind") == "workshop":
         return False
+    if a.get("stage") == "commissioning":
+        return commissioning_overdue(a, current_session)
     if a.get("stage", "active") == "active" and a.get("mode") == "replace":
         return _replace_stale(a, current_session) and (a.get("history") or [{}])[-1].get("status") != "unattended"
     return a.get("stage", "active") == "active" \
@@ -696,7 +748,16 @@ STALE_TEXT = ("REDESIGN REVIEW DUE, REPLACE NOT STARTED: replace was chosen a se
               "Define the replacement now (fac_area define, stage commissioning, replaces={name}){alt}.")
 
 
+COMMISSION_TEXT = ("COMMISSIONING OVERDUE: {name} replaces {old} and hasn't run unattended at a checkpoint in "
+                   "{n} sessions. The owner decides (fac_area decide {name}): repair = keep building it, naming what "
+                   "will make it run (one more session), or replace = abandon it (it is retired; {old}'s own review "
+                   "comes back). No new replacement for the same product until this one runs or is abandoned.")
+
+
 def review_text(a: dict) -> str:
+    if a.get("stage") == "commissioning":
+        return COMMISSION_TEXT.format(name=a["name"], old=a.get("replaces"),
+                                      n=1 if a.get("decisions") else COMMISSION_SESSIONS)
     if a.get("mode") == "replace":
         alt = "" if repair_closed(a) else ", or choose repair (fac_area decide) and name what will make it run with no hands"
         return STALE_TEXT.format(name=a["name"], alt=alt)
@@ -711,6 +772,8 @@ OVERLAP_TEXT = ("OVERLAPS {old}: its boxes cover {old}'s own machines, so it mea
 def _flag(a: dict, session: float | None) -> str:
     """The short tail for the right-now line."""
     if review_due(a, session):
+        if a.get("stage") == "commissioning":
+            return " COMMISSIONING OVERDUE (keep building or abandon)"
         if a.get("mode") == "replace":
             return " REDESIGN REVIEW DUE (replace not started: define the replacement)"
         return " REDESIGN REVIEW DUE" + (" (repair closed: replace)" if repair_closed(a) else "")

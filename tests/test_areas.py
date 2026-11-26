@@ -329,6 +329,46 @@ def test_job_counts():
     assert AR.job_counts(jobs, [[0, 0, 10, 10]], 5, AR.REPAIR) == {"place_belt": 1}
 
 
+def test_commissioning_deadline_and_abandon():
+    """Sessions 33-38: five replacements sat in commissioning for 35-64 checkpoints with zero output."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "session.json").write_text('{"started": 3000}')
+        AR.define(d, "op", "old", "Old", T, [[0, 0, 10, 10]], "lead-b", [], [], "active", None)
+        AR.define(d, "lead-b", "new", "New", T, [[20, 0, 30, 10]], "lead-b", [], [], None, "old")
+        data = AR.load(d)
+        a = data["areas"]["new"]
+        a["history"] = [{"t": 1100, "session": 1000, "status": "commissioning", "running": "stalled"}]
+        assert not AR.commissioning_overdue(a, 3000)          # one finished session
+        a["history"].append({"t": 2100, "session": 2000, "status": "commissioning", "running": "stalled"})
+        assert AR.commissioning_overdue(a, 3000) and AR.review_due(a, 3000)
+        assert "COMMISSIONING OVERDUE" in AR.review_text(a)
+        a["history"].append({"t": 2200, "session": 2000, "status": "commissioning", "running": "unattended"})
+        assert not AR.commissioning_overdue(a, 3000)          # it ran: no review
+        a["history"].pop()
+        AR.save(d, data)
+        r = AR.decide(d, "lead-b", "new", "replace", "never ran in two sessions; the old row is the better base")
+        assert r["abandoned"] and AR.load(d)["areas"]["new"]["stage"] == "retired"
+
+
+def test_one_replacement_per_product_and_no_replacing_a_replacement():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        AR.define(d, "op", "old", "Old", T, [[0, 0, 10, 10]], "lead-b", [], [], "active", None)
+        AR.define(d, "op", "old2", "Old 2", T, [[40, 0, 50, 10]], "lead-a", [], [], "active", None)
+        AR.define(d, "lead-b", "new", "New", T, [[20, 0, 30, 10]], "lead-b", [], [], None, "old")
+        try:
+            AR.define(d, "lead-a", "new2", "New 2", T, [[60, 0, 70, 10]], "lead-a", [], [], None, "old2")
+            raise AssertionError("a second replacement for the same product must be refused")
+        except ValueError as exc:
+            assert "one replacement per product" in str(exc)
+        try:
+            AR.define(d, "lead-a", "new3", "New 3", T, [[80, 0, 90, 10]], "lead-a", [], [], None, "new")
+            raise AssertionError("replacing a replacement must take the operator")
+        except ValueError as exc:
+            assert "operator" in str(exc)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

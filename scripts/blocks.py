@@ -39,7 +39,7 @@ MAX_AREA_BLOCKS = 4
 OFFSET = 135
 LETTERS = string.ascii_uppercase
 ENFORCE = ("off", "warn", "refuse")
-KINDS = ("starter", "bus")
+KINDS = ("starter", "bus", "kit")   # kit: the depot of build-material chests (hands there are the point)
 NAME_RE = re.compile(r"^([A-Z])([A-Z])([0-9])([0-9])$")
 
 LOGISTIC = ("transport-belt", "underground-belt", "splitter", "electric-pole", "substation", "pipe", "lamp",
@@ -149,7 +149,7 @@ def claims(areas_data: dict) -> dict:
 
 def set_kind(state_dir: Path, names: list, kind: str | None, by: str, areas_data: dict | None = None) -> dict:
     if kind not in KINDS + (None, "free"):
-        raise ValueError("kind: starter, bus or free")
+        raise ValueError("kind: starter, bus, kit or free")
     s = load(state_dir)
     names = normalize(names)
     cl = claims(areas_data or {})
@@ -230,6 +230,9 @@ def problems(s: dict, areas_data: dict, controller: str, items: list) -> list:
         if on_street(x, y):
             key, msg = ("street", b), (f"{name} at ({x:g},{y:g}) is on the street around {b}: streets carry only "
                                        f"{STREET_WORDS}; machines go inside a block (2+ tiles in from its edge)")
+        elif s["kinds"].get(b) == "kit":
+            key, msg = ("kit", b), (f"{b} is the kit depot: its chests hold the build materials; take from them, "
+                                    "build nothing there")
         elif s["kinds"].get(b) == "bus":
             key, msg = ("bus", b), (f"{b} is the bus: only {STREET_WORDS}. What takes from the bus stands in the "
                                     "production block beside it")
