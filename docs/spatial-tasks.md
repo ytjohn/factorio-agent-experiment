@@ -241,3 +241,16 @@ Harness loop with 3 looks, no rules: grid 17/24, JSON 16/24. Every combination p
   north lands on the near (left) lane; I need coal to enter from the south", then spent its other looks on
   corner mistakes and submitted a broken layout blind. Hence 6 looks, and placing over your own entity replaces
   it (a wrong-way belt took a remove and a place before).
+
+## Alert summary (2026-11-27, harness loop, 6 looks, no rules, x3)
+
+| model | grid | JSON | before alerts (grid / JSON) |
+|---|---|---|---|
+| GLM Flash | 18/24 | 20/24 | 15 / 15 |
+| local Qwen Flash-Next | 21/24 | 20/24 | (no loop run before; one shot 14 / 13) |
+
+- Power-drills, the task GLM misread without alerts, now passes 3/3 in every run.
+- Side-loading is still the wall: GLM 2/3 and 1/3, Qwen 1/3 and 0/3, almost always using every look. Lane
+  mistakes raise no alert, so the summary can't help there.
+- Two items to two ports went 1/3 and 0/3 for GLM before; now GLM 0/3 and 1/3, Qwen 2/3 and 3/3.
+- Three repeats per task: a single-task change of one run is within noise.
