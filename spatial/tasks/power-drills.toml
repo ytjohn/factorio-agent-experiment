@@ -1,0 +1,61 @@
+id = "power-drills"
+title = "Power a drill field"
+goal = "Power all six electric mining drills from the medium pole at (2.5,6.5), which is connected to a power source."
+area = [[0, 0], [18, 13]]
+ticks = 300
+allowed = { "medium-electric-pole" = 6, "big-electric-pole" = 2, "small-electric-pole" = 6 }
+
+[[resource]]
+name = "iron-ore"
+area = [[4, 2], [16, 12]]
+
+[[given]]
+name = "electric-energy-interface"
+position = [1, 9]
+[[given]]
+name = "medium-electric-pole"
+position = [2.5, 6.5]
+[[given]]
+name = "electric-mining-drill"
+position = [5.5, 3.5]
+direction = "north"
+[[given]]
+name = "electric-mining-drill"
+position = [9.5, 3.5]
+direction = "north"
+[[given]]
+name = "electric-mining-drill"
+position = [13.5, 3.5]
+direction = "north"
+[[given]]
+name = "electric-mining-drill"
+position = [5.5, 9.5]
+direction = "south"
+[[given]]
+name = "electric-mining-drill"
+position = [9.5, 9.5]
+direction = "south"
+[[given]]
+name = "electric-mining-drill"
+position = [13.5, 9.5]
+direction = "south"
+
+[[check]]
+kind = "powered"
+names = ["electric-mining-drill"]
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+placements = [{ name = "medium-electric-pole", position = [7.5, 6.5] },
+              { name = "medium-electric-pole", position = [11.5, 6.5] }]
+
+[[solutions]]
+name = "big-pole-only"
+expect = "fail"
+placements = [{ name = "big-electric-pole", position = [9, 6] }]
+
+[[solutions]]
+name = "too-far-to-wire"
+expect = "fail"
+placements = [{ name = "medium-electric-pole", position = [12.5, 6.5] }]

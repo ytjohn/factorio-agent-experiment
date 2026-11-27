@@ -1,0 +1,107 @@
+"""What the model sees: the task area as JSON or as a text grid (docs/spatial-tasks.md "What the model sees")."""
+
+from __future__ import annotations
+
+import json
+import math
+
+ARROW = {"north": "^", "east": ">", "south": "v", "west": "<"}
+RES = {"iron-ore": "i", "copper-ore": "c", "coal": "k", "stone": "s"}
+LETTER = {"underground-belt": "U", "splitter": "S", "inserter": "I", "burner-inserter": "I", "long-handed-inserter": "L",
+          "fast-inserter": "I", "burner-mining-drill": "D", "electric-mining-drill": "D", "stone-furnace": "F",
+          "wooden-chest": "C", "iron-chest": "C", "steel-chest": "C", "infinity-chest": "X",
+          "small-electric-pole": "P", "medium-electric-pole": "M", "big-electric-pole": "B", "substation": "Z",
+          "electric-energy-interface": "E", "big-rock": "#", "huge-rock": "#"}
+
+LEGEND = ("Legend: . empty   i iron ore  c copper ore  k coal  s stone (resources under nothing)   ~ water   # rock\n"
+          "        > v < ^ transport belt flowing that way   U underground belt end   S splitter   I inserter\n"
+          "        D mining drill   F furnace   C chest   X infinity chest (a source or a sink)\n"
+          "        P small pole  M medium pole  B big pole  Z substation   E power source (unlimited)\n"
+          "        Lower-case letters under a building are hidden; buildings over 1x1 fill their footprint.")
+
+CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 entity sits at a tile centre, x.5 y.5; "
+               "a 2x2 entity at a whole number (its centre is a tile corner); a 3x3 at x.5 y.5. Directions are north, east, "
+               "south, west. A belt's direction is the way items flow. An underground belt end has a direction (the "
+               "flow) and a type: input (where items go under) or output (where they come up). An inserter's direction "
+               "is the side it picks up from; it drops on the opposite side. A mining drill's direction is the side "
+               "it outputs to.")
+
+
+def _fmt(d: dict) -> str:
+    return ", ".join(f"{k} {v}" for k, v in sorted(d.items())) if d else "empty"
+
+
+def _p(p) -> str:
+    return f"({p['x']:g},{p['y']:g})"
+
+
+def _tile(p) -> str:
+    """The tile a pickup or drop point falls on, as its centre."""
+    return f"({math.floor(p['x']) + 0.5:g},{math.floor(p['y']) + 0.5:g})"
+
+
+def details(view: dict) -> list[str]:
+    out = []
+    for e in sorted(view["entities"], key=lambda e: (e["position"]["y"], e["position"]["x"])):
+        s = f"{_p(e['position'])} {e['name']}"
+        if e["type"] in ("transport-belt", "splitter", "inserter", "mining-drill") or e["type"] == "underground-belt":
+            s += f" facing {e['direction']}"
+        if e.get("ug"):
+            s += f", {e['ug']}" + ("" if e.get("paired") else " (NOT paired)")
+        if e["type"] == "inserter":
+            s += f", picks from tile {_tile(e['pickup'])}, drops onto tile {_tile(e['drop'])}"
+        if e["type"] == "mining-drill":
+            s += f", outputs onto tile {_tile(e['drop'])}"
+        if "left" in e and (e["left"] or e["right"]):
+            s += f", left lane: {_fmt(e['left'])}; right lane: {_fmt(e['right'])}"
+        for k in ("contents", "fuel", "input", "output"):
+            if e.get(k):
+                s += f", {k}: {_fmt(e[k])}"
+        if e.get("status") and e["type"] not in ("transport-belt", "underground-belt", "splitter", "electric-pole"):
+            s += f" [{e['status']}]"
+        if e.get("locked"):
+            s += " (given, can't be moved)"
+        out.append(s)
+    for g in view.get("ground", []):
+        out.append(f"({g['x']:.1f},{g['y']:.1f}) on the ground: {g['count']} {g['item']}")
+    return out
+
+
+def grid(view: dict, area: list) -> str:
+    (x0, y0), (x1, y1) = area
+    w, h = int(x1 - x0), int(y1 - y0)
+    cells = [["." for _ in range(w)] for _ in range(h)]
+
+    def put(x: float, y: float, ch: str) -> None:
+        cx, cy = math.floor(x) - x0, math.floor(y) - y0
+        if 0 <= cx < w and 0 <= cy < h:
+            cells[cy][cx] = ch
+
+    for name, x, y in view["resources"]:
+        put(x, y, RES.get(name, "r"))
+    for x, y in view.get("water", []):
+        put(x, y, "~")
+    for e in view["entities"]:
+        if e["type"] == "transport-belt":
+            put(e["position"]["x"], e["position"]["y"], ARROW.get(e["direction"], "?"))
+            continue
+        ch = LETTER.get(e["name"], "?")
+        l, t, r, b = e["box"]
+        for tx in range(math.floor(l + 0.01), math.ceil(r - 0.01)):
+            for ty in range(math.floor(t + 0.01), math.ceil(b - 0.01)):
+                put(tx + 0.5, ty + 0.5, ch)
+    head1 = "    " + "".join(str(abs(x) // 10 % 10) if x % 10 == 0 or x == x0 else " " for x in range(x0, x1))
+    head2 = "    " + "".join(str(abs(x) % 10) for x in range(x0, x1))
+    rows = [f"{y:>3} " + "".join(cells[y - y0]) for y in range(y0, y1)]
+    return "\n".join([head1, head2, *rows])
+
+
+def render(view: dict, area: list, kind: str = "grid") -> str:
+    if kind == "json":
+        ents = [{k: v for k, v in e.items() if k not in ("box",) and v not in (None, {}, [])} for e in view["entities"]]
+        res: dict = {}
+        for name, x, y in view["resources"]:
+            res.setdefault(name, []).append([x, y])
+        return json.dumps({"area": area, "entities": ents, "resource_tiles": res, "water_tiles": view.get("water", []),
+                           "on_ground": view.get("ground", [])}, separators=(",", ":"))
+    return "\n".join([grid(view, area), "", LEGEND, "", "Entities:", *details(view)])

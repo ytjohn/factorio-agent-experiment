@@ -1,0 +1,64 @@
+id = "belt-straight"
+title = "Drill to chest in a straight line"
+goal = "Get the iron ore the drill mines into the chest on the right."
+area = [[0, 0], [20, 8]]
+ticks = 1800
+allowed = { "transport-belt" = 20 }
+
+[[resource]]
+name = "iron-ore"
+area = [[0, 0], [4, 4]]
+
+[[given]]
+name = "burner-mining-drill"
+position = [2, 2]
+direction = "east"
+fuel = { coal = 50 }
+
+[[given]]
+name = "inserter"
+position = [15.5, 1.5]
+direction = "west"
+
+[[given]]
+name = "wooden-chest"
+position = [16.5, 1.5]
+
+[[given]]
+name = "small-electric-pole"
+position = [16.5, 3.5]
+
+[[given]]
+name = "electric-energy-interface"
+position = [18, 6]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [16.5, 1.5]
+item = "iron-ore"
+at_least = 5
+
+[[check]]
+kind = "nothing_on_ground"
+
+# The grader's own tests: the reference passes, the wrong ones fail.
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [14.5, 1.5] }]
+
+[[solutions]]
+name = "belts-backwards"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [14.5, 1.5], to = [3.5, 1.5] }]
+
+[[solutions]]
+name = "gap-at-the-drill"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [4.5, 1.5], to = [14.5, 1.5] }]
+
+[[solutions]]
+name = "wrong-row"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [14.5, 2.5] }]

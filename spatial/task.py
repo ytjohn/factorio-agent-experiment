@@ -1,0 +1,312 @@
+"""Spatial tasks: load a task, set it up on a fresh surface of a grader instance, apply a model's placements, run the
+game, read the checks, and show the area (JSON or a text grid). docs/spatial-tasks.md.
+
+    t = load("belt-straight")
+    with Instance() as g:
+        a = Attempt(g, t)
+        errs = a.place(t["solutions"][0]["placements"])
+        a.run()
+        print(a.grade())
+        a.close()
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import tomllib
+from pathlib import Path
+
+TASKS = Path(__file__).resolve().parent / "tasks"
+DIRS = {"north": 0, "east": 4, "south": 8, "west": 12}
+DIRNAME = {v: k for k, v in DIRS.items()}
+_ids = itertools.count(1)
+
+
+def load(task_id: str) -> dict:
+    t = tomllib.loads((TASKS / f"{task_id}.toml").read_text())
+    t.setdefault("given", [])
+    t.setdefault("resource", [])
+    t.setdefault("obstacle", [])
+    t.setdefault("check", [])
+    t.setdefault("solutions", [])
+    return t
+
+
+def all_tasks() -> list[str]:
+    return sorted(p.stem for p in TASKS.glob("*.toml"))
+
+
+def _lua_val(v) -> str:
+    return "helpers.json_to_table([==[" + json.dumps(v) + "]==])"
+
+
+SETUP_LUA = """
+local T={t}
+local s=game.create_surface(T.surface,{{width=T.w,height=T.h}})
+s.generate_with_lab_tiles=true s.always_day=true
+s.request_to_generate_chunks({{T.cx,T.cy}},T.r) s.force_generate_chunk_requests()
+for _,r in pairs(T.resources) do
+  for x=r.area[1][1],r.area[2][1]-1 do for y=r.area[1][2],r.area[2][2]-1 do
+    s.create_entity{{name=r.name,position={{x+0.5,y+0.5}},amount=r.amount or 1000000}} end end end
+for _,o in pairs(T.obstacles) do
+  if o.tile then local ts={{}} for x=o.area[1][1],o.area[2][1]-1 do for y=o.area[1][2],o.area[2][2]-1 do
+      ts[#ts+1]={{name=o.tile,position={{x,y}}}} end end s.set_tiles(ts)
+  else s.create_entity{{name=o.name,position=o.position}} end end
+local errs={{}}
+for i,g in pairs(T.given) do
+  local e=s.create_entity{{name=g.name,position=g.position,direction=g.dir,type=g.type,force='player',raise_built=false}}
+  if not e then errs[#errs+1]='given '..i..' '..g.name..' could not be created'
+  else
+    if g.fuel then for k,n in pairs(g.fuel) do e.insert{{name=k,count=n}} end end
+    if g.items then for k,n in pairs(g.items) do e.insert{{name=k,count=n}} end end
+    if g.recipe then e.set_recipe(g.recipe) end
+    if g.infinity then local j=1 for k,n in pairs(g.infinity) do
+        e.set_infinity_container_filter(j,{{name=k,count=n,mode='exactly'}}) j=j+1 end end
+    if g.locked~=false then e.minable_flag=false e.destructible=false end
+  end
+end
+rcon.print(helpers.table_to_json({{errors=errs}}))
+"""
+
+PLACE_LUA = """
+local s=game.surfaces[{surface}]
+local out={{}}
+for i,p in pairs({placements}) do
+  local spec={{name=p.name,position=p.position,direction=p.dir,force='player',type=p.type}}
+  local r={{i=i,name=p.name}}
+  if not prototypes.entity[p.name] then r.error='unknown entity '..tostring(p.name)
+  elseif not s.can_place_entity{{name=p.name,position=p.position,direction=p.dir,force='player'}} then
+    local hit={{}} local proto=prototypes.entity[p.name]
+    local bb=proto.collision_box local px,py=p.position[1],p.position[2]
+    for _,e in pairs(s.find_entities_filtered{{area={{{{px+bb.left_top.x+0.05,py+bb.left_top.y+0.05}},{{px+bb.right_bottom.x-0.05,py+bb.right_bottom.y-0.05}}}}}}) do
+      if e.type~='resource' then hit[#hit+1]=e.name end end
+    r.error='cannot place there'..(#hit>0 and (': '..table.concat(hit,', ')..' in the way') or '')
+  else
+    local e=s.create_entity(spec)
+    if e then r.position=e.position r.direction=e.direction r.unit=e.unit_number
+      if e.type=='underground-belt' then r.type=e.belt_to_ground_type r.paired=e.underground_belt_neighbour~=nil end
+    else r.error='cannot place there' end
+  end
+  out[#out+1]=r
+end
+rcon.print(helpers.table_to_json(out))
+"""
+
+REMOVE_LUA = """
+local s=game.surfaces[{surface}] local mine={units} local out={{}}
+for _,p in pairs({positions}) do
+  local done=false
+  for _,e in pairs(s.find_entities_filtered{{position=p,radius=0.6}}) do
+    if e.unit_number and mine[tostring(e.unit_number)] then out[#out+1]={{removed=e.name,position=e.position,unit=e.unit_number}} e.destroy() done=true break end end
+  if not done then out[#out+1]={{error='none of your placements at '..p[1]..','..p[2]}} end
+end
+rcon.print(helpers.table_to_json(out))
+"""
+
+VIEW_LUA = """
+local s=game.surfaces[{surface}] local A={area}
+local ST={{}} for k,v in pairs(defines.entity_status) do ST[v]=k end
+local function cont(inv) local t={{}} if inv then for _,it in pairs(inv.get_contents()) do t[it.name]=(t[it.name] or 0)+it.count end end return t end
+local function lane(l) local t={{}} for _,it in pairs(l.get_contents()) do t[it.name]=(t[it.name] or 0)+it.count end return t end
+local ents={{}} local res={{}} local ground={{}}
+for _,e in pairs(s.find_entities_filtered{{area=A}}) do
+  if e.type=='resource' then res[#res+1]={{e.name,e.position.x,e.position.y}}
+  elseif e.type=='item-entity' then ground[#ground+1]={{item=e.stack.name,count=e.stack.count,x=e.position.x,y=e.position.y}}
+  elseif e.type~='character' then
+    local bb=e.bounding_box
+    local o={{name=e.name,type=e.type,position=e.position,direction=e.direction,locked=not e.minable_flag,
+      box={{bb.left_top.x,bb.left_top.y,bb.right_bottom.x,bb.right_bottom.y}},status=e.status and ST[e.status] or nil}}
+    if e.type=='transport-belt' or e.type=='underground-belt' or e.type=='splitter' then
+      o.left=lane(e.get_transport_line(1)) o.right=lane(e.get_transport_line(2)) end
+    if e.type=='underground-belt' then o.ug=e.belt_to_ground_type o.paired=e.underground_belt_neighbour~=nil end
+    if e.type=='inserter' then o.pickup=e.pickup_position o.drop=e.drop_position
+      o.held=e.held_stack.valid_for_read and e.held_stack.name or nil end
+    if e.type=='mining-drill' then o.drop=e.drop_position end
+    if e.type=='container' or e.type=='infinity-container' then o.contents=cont(e.get_inventory(defines.inventory.chest)) end
+    if e.type=='furnace' then o.fuel=cont(e.get_fuel_inventory()) o.input=cont(e.get_inventory(defines.inventory.crafter_input))
+      o.output=cont(e.get_inventory(defines.inventory.crafter_output)) end
+    if e.type=='mining-drill' or e.type=='inserter' then local f=e.get_fuel_inventory() if f then o.fuel=cont(f) end end
+    ents[#ents+1]=o
+  end
+end
+local water={{}}
+for _,t in pairs(s.find_tiles_filtered{{area=A,name={{'water','deepwater'}}}}) do water[#water+1]={{t.position.x,t.position.y}} end
+rcon.print(helpers.table_to_json({{entities=ents,resources=res,ground=ground,water=water,tick=game.tick}}))
+"""
+
+CHECK_LUA = """
+local s=game.surfaces[{surface}] local A={area} local out={{}}
+local function at(p,name) local f={{position=p,radius=0.6}} if name then f.name=name end
+  local best,bd=nil,9 for _,e in pairs(s.find_entities_filtered(f)) do if e.type~='resource' and e.type~='item-entity' then
+    local d=math.abs(e.position.x-p[1])+math.abs(e.position.y-p[2]) if d<bd then best,bd=e,d end end end return best end
+local function lane(l) local t={{}} for _,it in pairs(l.get_contents()) do t[it.name]=(t[it.name] or 0)+it.count end return t end
+local ST={{}} for k,v in pairs(defines.entity_status) do ST[v]=k end
+for i,c in pairs({checks}) do
+  local r={{i=i,kind=c.kind}}
+  if c.kind=='items_in' then
+    local e=at(c.at,c.entity)
+    if not e then r.ok=false r.why='no '..tostring(c.entity)..' there'
+    else r.count=e.get_item_count(c.item) r.ok=r.count>=(c.at_least or 1) end
+  elseif c.kind=='lane_only' then
+    local e=at(c.at)
+    if not e or (e.type~='transport-belt' and e.type~='underground-belt' and e.type~='splitter') then r.ok=false r.why='no belt there'
+    else
+      local want={{}} for _,n in pairs(c.items) do want[n]=true end
+      r.left=lane(e.get_transport_line(1)) r.right=lane(e.get_transport_line(2))
+      local foreign,total={{}},0
+      for _,side in pairs({{'left','right'}}) do if not c.lane or c.lane==side then
+        for n,k in pairs(r[side]) do if want[n] then total=total+k else foreign[#foreign+1]=n end end end end
+      if c.lane then local other=c.lane=='left' and 'right' or 'left' for n,_ in pairs(r[other]) do if want[n] then foreign[#foreign+1]=n..' on the '..other..' lane' end end end
+      r.foreign=foreign r.total=total r.ok=(#foreign==0) and total>=(c.at_least or 1)
+    end
+  elseif c.kind=='lanes_split' then
+    local e=at(c.at)
+    if not e or (e.type~='transport-belt' and e.type~='underground-belt' and e.type~='splitter') then r.ok=false r.why='no belt there'
+    else
+      r.left=lane(e.get_transport_line(1)) r.right=lane(e.get_transport_line(2))
+      local function only(t,n) local any=false for k,_ in pairs(t) do if k~=n then return false end any=true end return any end
+      r.ok=(only(r.left,c.items[1]) and only(r.right,c.items[2])) or (only(r.left,c.items[2]) and only(r.right,c.items[1]))
+    end
+  elseif c.kind=='powered' or c.kind=='working' then
+    local f={{area=c.area or A}} if c.names then f.name=c.names end
+    local n,good,bad=0,0,{{}}
+    for _,e in pairs(s.find_entities_filtered(f)) do if e.status then n=n+1
+      local st=ST[e.status]
+      if (c.kind=='working' and st=='working') or (c.kind=='powered' and st~='no_power' and st~='low_power') then good=good+1
+      else bad[#bad+1]={{name=e.name,x=e.position.x,y=e.position.y,status=st}} end end end
+    r.of=n r.good=good r.bad=bad
+    r.ok=n>0 and good>=(c.at_least or n)
+  elseif c.kind=='nothing_on_ground' then
+    local n=0 for _,e in pairs(s.find_entities_filtered{{area=A,type='item-entity'}}) do n=n+e.stack.count end
+    r.on_ground=n r.ok=n==0
+  else r.ok=false r.why='unknown check kind' end
+  out[#out+1]=r
+end
+rcon.print(helpers.table_to_json(out))
+"""
+
+
+def _pos(p) -> list:
+    return [float(p[0]), float(p[1])] if isinstance(p, (list, tuple)) else [float(p["x"]), float(p["y"])]
+
+
+class Attempt:
+    """One attempt at a task on its own surface. place / remove / run / view / grade, then close."""
+
+    def __init__(self, g, task: dict):
+        self.g, self.t = g, task
+        self.surface = f"{task['id']}-{next(_ids)}"
+        (x0, y0), (x1, y1) = task["area"]
+        self.area = [[x0, y0], [x1, y1]]
+        self.mine: dict[int, dict] = {}          # unit -> placement record (the model's own entities)
+        self.errors: list[dict] = []
+        pad = 64
+        spec = {"surface": self.surface, "w": int(x1 - x0) + pad, "h": int(y1 - y0) + pad,
+                "cx": (x0 + x1) / 2, "cy": (y0 + y1) / 2, "r": 2,
+                "resources": task["resource"], "obstacles": task["obstacle"],
+                "given": [{**gv, "position": _pos(gv["position"]), "dir": DIRS.get(gv.get("direction"))}
+                          for gv in task["given"]]}
+        r = g.lua(SETUP_LUA.format(t=_lua_val(spec)))
+        if r and r.get("errors"):
+            raise RuntimeError(f"task {task['id']} setup: {r['errors']}")
+
+    # ------------------------------------------------------------------ the model's moves
+    def _counts(self) -> dict:
+        c: dict = {}
+        for p in self.mine.values():
+            c[p["name"]] = c.get(p["name"], 0) + 1
+        return c
+
+    def place(self, placements: list[dict]) -> list[dict]:
+        """Apply placements; returns one result per placement (position, or error). Refused ones count as errors."""
+        allowed = self.t.get("allowed", {})
+        (x0, y0), (x1, y1) = self.area
+        counts = self._counts()
+        ok_specs, results = [], []
+        for i, p in enumerate(placements):
+            name = p.get("name")
+            try:
+                pos = _pos(p.get("position"))
+            except (TypeError, KeyError, ValueError, IndexError):
+                results.append({"i": i + 1, "name": name, "error": "position must be [x, y]"})
+                continue
+            d = p.get("direction")
+            if d is not None and d not in DIRS:
+                results.append({"i": i + 1, "name": name, "error": f"direction must be one of {list(DIRS)}"})
+                continue
+            if name not in allowed:
+                results.append({"i": i + 1, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"})
+                continue
+            if counts.get(name, 0) >= allowed[name]:
+                results.append({"i": i + 1, "name": name, "error": f"no {name} left (allowed {allowed[name]})"})
+                continue
+            if not (x0 <= pos[0] <= x1 and y0 <= pos[1] <= y1):
+                results.append({"i": i + 1, "name": name, "error": f"outside the area {self.area}"})
+                continue
+            counts[name] = counts.get(name, 0) + 1
+            spec = {"name": name, "position": pos, "dir": DIRS.get(d)}
+            if p.get("type"):
+                spec["type"] = p["type"]
+            ok_specs.append((i + 1, p, spec))
+        if ok_specs:
+            res = self.g.lua(PLACE_LUA.format(surface=json.dumps(self.surface),
+                                              placements=_lua_val([s for _, _, s in ok_specs])))
+            for (i, p, spec), r in zip(ok_specs, res):
+                r["i"] = i
+                if r.get("error"):
+                    counts[spec["name"]] -= 1
+                else:
+                    want = spec["position"]
+                    if abs(r["position"]["x"] - want[0]) > 0.01 or abs(r["position"]["y"] - want[1]) > 0.01:
+                        r["snapped_from"] = want
+                    self.mine[r["unit"]] = {"name": spec["name"], **r}
+                results.append(r)
+        results.sort(key=lambda r: r["i"])
+        self.errors += [r for r in results if r.get("error")]
+        return [{k: v for k, v in r.items() if k != "unit"} for r in results]
+
+    def remove(self, positions: list) -> list[dict]:
+        res = self.g.lua(REMOVE_LUA.format(surface=json.dumps(self.surface),
+                                           units=_lua_val({str(u): True for u in self.mine}),
+                                           positions=_lua_val([_pos(p) for p in positions])))
+        for r in res:
+            self.mine.pop(r.get("unit"), None)
+        return [{k: v for k, v in r.items() if k != "unit"} for r in res]
+
+    def run(self, ticks: int | None = None) -> int:
+        return self.g.run_ticks(ticks or self.t.get("ticks", 1800))
+
+    # ------------------------------------------------------------------ reading back
+    def view(self) -> dict:
+        v = self.g.lua(VIEW_LUA.format(surface=json.dumps(self.surface), area=_lua_val(self.area)))
+        for e in v["entities"]:
+            e["direction"] = DIRNAME.get(e.get("direction"), e.get("direction"))
+        return v
+
+    def grade(self) -> dict:
+        res = self.g.lua(CHECK_LUA.format(surface=json.dumps(self.surface), area=_lua_val(self.area),
+                                          checks=_lua_val(self.t["check"])))
+        budget = {"kind": "within_budget", "placed": self._counts(), "ok": True}
+        res.append(budget)
+        return {"task": self.t["id"], "passed": all(r.get("ok") for r in res), "checks": res,
+                "placement_errors": len(self.errors)}
+
+    def close(self) -> None:
+        self.g.lua(f"game.delete_surface({json.dumps(self.surface)}) rcon.print(1)")
+
+
+def expand(solution: dict) -> list[dict]:
+    """A solution's placements: explicit `placements`, plus `lines` (a straight run of one entity, each facing the
+    way the run goes from `from` to `to`; corners are written as two lines)."""
+    out = [dict(p) for p in solution.get("placements", [])]
+    for ln in solution.get("lines", []):
+        (x0, y0), (x1, y1) = ln["from"], ln["to"]
+        if x0 != x1 and y0 != y1:
+            raise ValueError(f"line {ln} is not straight")
+        n = int(round(abs(x1 - x0) + abs(y1 - y0)))
+        dx = (x1 > x0) - (x1 < x0)
+        dy = (y1 > y0) - (y1 < y0)
+        d = ln.get("direction") or {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}.get((dx, dy), "east")
+        out += [{"name": ln["name"], "position": [x0 + dx * i, y0 + dy * i], "direction": d} for i in range(n + 1)]
+    return out

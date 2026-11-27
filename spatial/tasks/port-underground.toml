@@ -1,0 +1,109 @@
+id = "port-underground"
+title = "Feed a block's underground port"
+goal = "The block on the right takes coal through its port: the underground belt exit at (12.5,4.5), flowing east, which carries it under the street (the walls) into the block. Get the coal from the infinity chest on the left into that block's chest at (16.5,4.5)."
+area = [[0, 0], [19, 9]]
+ticks = 1800
+allowed = { "transport-belt" = 12, "underground-belt" = 1 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 4.5]
+infinity = { coal = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 4.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [2.5, 6.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 8]
+
+[[given]]
+name = "underground-belt"
+position = [12.5, 4.5]
+direction = "east"
+type = "output"
+[[given]]
+name = "transport-belt"
+position = [13.5, 4.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [14.5, 4.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [15.5, 4.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [16.5, 4.5]
+[[given]]
+name = "small-electric-pole"
+position = [16.5, 6.5]
+[[given]]
+name = "electric-energy-interface"
+position = [18, 8]
+
+[[given]]
+name = "stone-wall"
+position = [8.5, 3.5]
+[[given]]
+name = "stone-wall"
+position = [8.5, 4.5]
+[[given]]
+name = "stone-wall"
+position = [8.5, 5.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 3.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 4.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 5.5]
+[[given]]
+name = "stone-wall"
+position = [10.5, 3.5]
+[[given]]
+name = "stone-wall"
+position = [10.5, 4.5]
+[[given]]
+name = "stone-wall"
+position = [10.5, 5.5]
+[[given]]
+name = "stone-wall"
+position = [11.5, 3.5]
+[[given]]
+name = "stone-wall"
+position = [11.5, 4.5]
+[[given]]
+name = "stone-wall"
+position = [11.5, 5.5]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [16.5, 4.5]
+item = "coal"
+at_least = 5
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 4.5], to = [6.5, 4.5] }]
+placements = [{ name = "underground-belt", position = [7.5, 4.5], direction = "east", type = "input" }]
+
+[[solutions]]
+name = "entrance-as-output"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 4.5], to = [6.5, 4.5] }]
+placements = [{ name = "underground-belt", position = [7.5, 4.5], direction = "east", type = "output" }]
+
+[[solutions]]
+name = "belt-into-the-wall"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 4.5], to = [7.5, 4.5] }]

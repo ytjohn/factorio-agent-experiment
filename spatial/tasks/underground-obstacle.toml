@@ -1,0 +1,91 @@
+id = "underground-obstacle"
+title = "Under a wall"
+goal = "Get the iron plates from the infinity chest on the left into the chest on the right. The stone wall can't be removed."
+area = [[0, 0], [20, 8]]
+ticks = 1800
+allowed = { "transport-belt" = 20, "underground-belt" = 2 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 3.5]
+infinity = { "iron-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 3.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [2.5, 5.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 7]
+
+[[given]]
+name = "stone-wall"
+position = [9.5, 0.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 1.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 2.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 3.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 4.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 5.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 6.5]
+[[given]]
+name = "stone-wall"
+position = [9.5, 7.5]
+
+[[given]]
+name = "inserter"
+position = [16.5, 3.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [17.5, 3.5]
+[[given]]
+name = "small-electric-pole"
+position = [17.5, 5.5]
+[[given]]
+name = "electric-energy-interface"
+position = [19, 7]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [17.5, 3.5]
+item = "iron-plate"
+at_least = 5
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 3.5], to = [7.5, 3.5] },
+         { name = "transport-belt", from = [11.5, 3.5], to = [15.5, 3.5] }]
+placements = [{ name = "underground-belt", position = [8.5, 3.5], direction = "east", type = "input" },
+              { name = "underground-belt", position = [10.5, 3.5], direction = "east", type = "output" }]
+
+[[solutions]]
+name = "two-entrances"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 3.5], to = [7.5, 3.5] },
+         { name = "transport-belt", from = [11.5, 3.5], to = [15.5, 3.5] }]
+placements = [{ name = "underground-belt", position = [8.5, 3.5], direction = "east", type = "input" },
+              { name = "underground-belt", position = [10.5, 3.5], direction = "east", type = "input" }]
+
+[[solutions]]
+name = "pair-facing-west"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 3.5], to = [7.5, 3.5] },
+         { name = "transport-belt", from = [11.5, 3.5], to = [15.5, 3.5] }]
+placements = [{ name = "underground-belt", position = [10.5, 3.5], direction = "west", type = "input" },
+              { name = "underground-belt", position = [8.5, 3.5], direction = "west", type = "output" }]

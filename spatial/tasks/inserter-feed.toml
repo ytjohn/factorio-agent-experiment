@@ -1,0 +1,78 @@
+id = "inserter-feed"
+title = "Belt into a furnace"
+goal = "Iron ore arrives on the belt and stops at its end, (8.5,3.5). Make the furnace smelt it into iron plates. The furnace already has fuel; the pole powers anything placed near it."
+area = [[0, 0], [16, 10]]
+ticks = 1800
+allowed = { "inserter" = 2 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 3.5]
+infinity = { "iron-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 3.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [2.5, 5.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 7]
+[[given]]
+name = "transport-belt"
+position = [3.5, 3.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [4.5, 3.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [5.5, 3.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [6.5, 3.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [7.5, 3.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [8.5, 3.5]
+direction = "east"
+
+[[given]]
+name = "stone-furnace"
+position = [11, 4]
+fuel = { coal = 20 }
+[[given]]
+name = "small-electric-pole"
+position = [9.5, 5.5]
+[[given]]
+name = "electric-energy-interface"
+position = [8, 7]
+
+[[check]]
+kind = "items_in"
+entity = "stone-furnace"
+at = [11, 4]
+item = "iron-plate"
+at_least = 3
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+placements = [{ name = "inserter", position = [9.5, 3.5], direction = "west" }]
+
+[[solutions]]
+name = "inserter-reversed"
+expect = "fail"
+placements = [{ name = "inserter", position = [9.5, 3.5], direction = "east" }]
+
+[[solutions]]
+name = "inserter-beside-the-belt"
+expect = "fail"
+placements = [{ name = "inserter", position = [8.5, 4.5], direction = "north" }]

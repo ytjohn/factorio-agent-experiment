@@ -1,0 +1,86 @@
+id = "two-items-two-ports"
+title = "Two items, two ports, crossing"
+goal = "Coal must reach the top port (15.5,2.5) and copper ore the bottom port (15.5,6.5), each port carrying only its own item. The copper ore comes from the top source (dropped on (3.5,2.5)), the coal from the bottom source (dropped on (3.5,6.5))."
+area = [[0, 0], [18, 12]]
+ticks = 2400
+allowed = { "transport-belt" = 40, "underground-belt" = 2, "splitter" = 1 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 2.5]
+infinity = { "copper-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 2.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [1.5, 6.5]
+infinity = { coal = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 6.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [2.5, 4.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 4]
+
+[[given]]
+name = "transport-belt"
+position = [14.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [14.5, 6.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 6.5]
+direction = "east"
+
+[[check]]
+kind = "lane_only"
+at = [15.5, 2.5]
+items = ["coal"]
+at_least = 3
+[[check]]
+kind = "lane_only"
+at = [15.5, 6.5]
+items = ["copper-ore"]
+at_least = 3
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 6.5], to = [9.5, 6.5] },
+         { name = "transport-belt", from = [10.5, 6.5], to = [10.5, 3.5] },
+         { name = "transport-belt", from = [10.5, 2.5], to = [13.5, 2.5] },
+         { name = "transport-belt", from = [3.5, 2.5], to = [5.5, 2.5] },
+         { name = "transport-belt", from = [6.5, 2.5], to = [6.5, 4.5] },
+         { name = "transport-belt", from = [6.5, 8.5], to = [11.5, 8.5] },
+         { name = "transport-belt", from = [12.5, 8.5], to = [12.5, 7.5] },
+         { name = "transport-belt", from = [12.5, 6.5], to = [13.5, 6.5] }]
+placements = [{ name = "underground-belt", position = [6.5, 5.5], direction = "south", type = "input" },
+              { name = "underground-belt", position = [6.5, 7.5], direction = "south", type = "output" }]
+
+[[solutions]]
+name = "copper-merged-onto-coal"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 6.5], to = [9.5, 6.5] },
+         { name = "transport-belt", from = [10.5, 6.5], to = [10.5, 3.5] },
+         { name = "transport-belt", from = [10.5, 2.5], to = [13.5, 2.5] },
+         { name = "transport-belt", from = [3.5, 2.5], to = [5.5, 2.5] },
+         { name = "transport-belt", from = [6.5, 2.5], to = [6.5, 5.5] }]
+
+[[solutions]]
+name = "straight-across"
+expect = "fail"
+lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [13.5, 2.5] },
+         { name = "transport-belt", from = [3.5, 6.5], to = [13.5, 6.5] }]
