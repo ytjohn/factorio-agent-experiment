@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>belt-turn #0, or-glm-flash, grid view, oneshot — failed</title>
+<style>
+:root {
+  --bg: #f4f2ee; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6760; --line: #d9d5cc;
+  --tile: #e9e6df; --grid: rgba(0,0,0,.06); --accent: #c26a12; --good: #2e7d32; --bad: #c62828;
+  --belt: #5b5852; --belt-arrow: #f1d36b; --machine: #8b8f97; --given: #3f4c63; --new: #1e88e5;
+  --water: #7fb2d9; --code: #f0ede6;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161614; --panel: #1f1f1c; --ink: #ece9e2; --muted: #9c978d; --line: #34332f;
+  --tile: #2a2926; --grid: rgba(255,255,255,.05); --accent: #f0a04b; --good: #66bb6a; --bad: #ef5350;
+  --belt: #4a4842; --belt-arrow: #e8c85a; --machine: #6e727a; --given: #7d90b5; --new: #64b5f6;
+  --water: #2f5f86; --code: #262521;
+} }
+:root[data-theme="dark"] {
+  --bg: #161614; --panel: #1f1f1c; --ink: #ece9e2; --muted: #9c978d; --line: #34332f;
+  --tile: #2a2926; --grid: rgba(255,255,255,.05); --accent: #f0a04b; --good: #66bb6a; --bad: #ef5350;
+  --belt: #4a4842; --belt-arrow: #e8c85a; --machine: #6e727a; --given: #7d90b5; --new: #64b5f6;
+  --water: #2f5f86; --code: #262521;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 16px 16px 8px; max-width: 1400px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.meta { color: var(--muted); font-size: 13px; }
+.goal { margin: 6px 0 0; font-size: 14px; }
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; padding: 8px 16px 16px; max-width: 1400px; margin: 0 auto; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.stage { position: sticky; top: 8px; align-self: start; }
+.board { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+canvas { width: 100%; height: auto; display: block; touch-action: manipulation; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+button { font: inherit; font-size: 14px; padding: 5px 11px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.pos { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 70px; text-align: right; }
+.strip { display: flex; gap: 1px; margin-top: 8px; height: 14px; cursor: pointer; }
+.strip i { flex: 1; background: var(--line); border-radius: 1px; }
+.strip i.place { background: var(--new); } .strip i.remove { background: var(--muted); }
+.strip i.look, .strip i.look-frame { background: var(--good); opacity: .55; } .strip i.look { opacity: 1; }
+.strip i.err { background: var(--bad); } .strip i.grade { background: var(--accent); }
+.strip i.cur { outline: 2px solid var(--ink); outline-offset: 1px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.panel h2 { font-size: 16px; margin: 0 0 6px; }
+.kind { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--code); color: var(--muted); margin-right: 6px; vertical-align: 2px; }
+.said { white-space: pre-wrap; margin: 6px 0; }
+details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+pre { background: var(--code); padding: 8px; border-radius: 6px; overflow: auto; font: 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, monospace; max-height: 420px; white-space: pre; }
+pre.wrap { white-space: pre-wrap; }
+.alerts { margin: 6px 0; padding-left: 18px; font-size: 14px; } .alerts li { color: var(--bad); }
+.ok { color: var(--good); } .no { color: var(--bad); }
+.note { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+#tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: 320px; box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; z-index: 5; }
+.theme { float: right; }
+</style>
+</head>
+<body>
+<header>
+  <button class="theme" id="theme" title="Switch light / dark">◐</button>
+  <h1 id="title"></h1>
+  <div class="meta" id="meta"></div>
+  <p class="goal" id="goal"></p>
+</header>
+<main>
+  <div class="stage">
+    <div class="board"><canvas id="cv"></canvas></div>
+    <div class="controls">
+      <button id="prev" title="Previous (←)">◀</button>
+      <button id="play" title="Play / pause (space)">▶ Play</button>
+      <button id="next" title="Next (→)">▶</button>
+      <input type="range" id="slider" min="0" value="0">
+      <span class="pos" id="pos"></span>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="panel" id="panel"></div>
+</main>
+<div id="tip"></div>
+<script>
+const D = {"title":"belt-turn #0, or-glm-flash, grid view, oneshot \u2014 failed","task":{"id":"belt-turn","title":"Source to sink around two corners","goal":"Get the iron plates from the infinity chest on the left (its inserter puts them on tile (3.5,1.5)) into the chest at the bottom right.","area":[[0,0],[18,12]],"allowed":{"transport-belt":30}},"row":{"model":"or-glm-flash","view":"grid","mode":"oneshot","rules":"none","loops":null,"passed":false,"turns":1,"looks":null,"secs":17.6,"in":859,"out":4370,"run":"20261126T210854-or-glm-flash-grid-oneshot-none","repeat":0,"prompt":"9cf787e467f8","commit":"4c0013e"},"checks":[{"kind":"items_in","entity":"wooden-chest","at":[14.5,9.5],"item":"iron-plate","at_least":5}],"steps":[{"kind":"start","label":"the area as given","view":{"entities":[{"name":"infinity-chest","type":"infinity-container","position":{"y":1.5,"x":1.5},"direction":"north","box":[1.15234375,1.15234375,1.84765625,1.84765625],"status":"normal","contents":{"iron-plate":50},"locked":true},{"name":"inserter","type":"inserter","position":{"y":1.5,"x":2.5},"direction":"west","box":[2.3515625,1.3515625,2.6484375,1.6484375],"status":"working","pickup":{"y":1.5,"x":1.5},"drop":{"y":1.5,"x":3.69921875},"locked":true},{"name":"small-electric-pole","type":"electric-pole","position":{"y":3.5,"x":2.5},"direction":"north","box":[2.3515625,3.3515625,2.6484375,3.6484375],"locked":true},{"name":"electric-energy-interface","type":"electric-energy-interface","position":{"y":5,"x":1},"direction":"north","box":[0.1015625,4.1015625,1.8984375,5.8984375],"status":"working","locked":true},{"name":"small-electric-pole","type":"electric-pole","position":{"y":7.5,"x":14.5},"direction":"north","box":[14.3515625,7.3515625,14.6484375,7.6484375],"locked":true},{"name":"electric-energy-interface","type":"electric-energy-interface","position":{"y":6,"x":16},"direction":"north","box":[15.1015625,5.1015625,16.8984375,6.8984375],"status":"working","locked":true},{"name":"inserter","type":"inserter","position":{"y":9.5,"x":13.5},"direction":"west","box":[13.3515625,9.3515625,13.6484375,9.6484375],"status":"working","pickup":{"y":9.5,"x":12.5},"drop":{"y":9.5,"x":14.69921875},"locked":true},{"name":"wooden-chest","type":"container","position":{"y":9.5,"x":14.5},"direction":"north","box":[14.15234375,9.15234375,14.84765625,9.84765625],"status":"normal","locked":true}],"resources":[],"water":[],"ground":[]},"alerts":[],"shown":"Alerts: none\n\n    0         1       \n    012345678901234567\n  0 ..................\n  1 .XI...............\n  2 ..................\n  3 ..P...............\n  4 EE................\n  5 EE.............EE.\n  6 ...............EE.\n  7 ..............P...\n  8 ..................\n  9 .............IC...\n 10 ..................\n 11 ..................\n\nLegend: . empty   i iron ore  c copper ore  k coal  s stone (resources under nothing)   ~ water   # rock\n        > v < ^ transport belt flowing that way   U underground belt end   S splitter   I inserter\n        D mining drill   F furnace   C chest   X infinity chest (a source or a sink)\n        P small pole  M medium pole  B big pole  Z substation   E power source (unlimited)\n        Lower-case letters under a building are hidden; buildings over 1x1 fill their footprint.\n\nEntities:\n(1.5,1.5) infinity-chest, contents: iron-plate 50 [normal] (given, can't be moved)\n(2.5,1.5) inserter facing west, picks from tile (1.5,1.5), drops onto tile (3.5,1.5) [working] (given, can't be moved)\n(2.5,3.5) small-electric-pole (given, can't be moved)\n(1,5) electric-energy-interface [working] (given, can't be moved)\n(16,6) electric-energy-interface [working] (given, can't be moved)\n(14.5,7.5) small-electric-pole (given, can't be moved)\n(13.5,9.5) inserter facing west, picks from tile (12.5,9.5), drops onto tile (14.5,9.5) [working] (given, can't be moved)\n(14.5,9.5) wooden-chest [normal] (given, can't be moved)"},{"kind":"place","turn":1,"label":"place transport-belt x22","view":{"entities":[{"name":"infinity-chest","type":"infinity-container","position":{"y":1.5,"x":1.5},"direction":"north","box":[1.15234375,1.15234375,1.84765625,1.84765625],"status":"normal","contents":{"iron-plate":50},"locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":3.5},"direction":"east","box":[3.1015625,1.1015625,3.8984375,1.8984375],"status":"working","locked":false},{"name":"inserter","type":"inserter","position":{"y":1.5,"x":2.5},"direction":"west","box":[2.3515625,1.3515625,2.6484375,1.6484375],"status":"working","pickup":{"y":1.5,"x":1.5},"drop":{"y":1.5,"x":3.69921875},"locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":5.5},"direction":"east","box":[5.1015625,1.1015625,5.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":4.5},"direction":"east","box":[4.1015625,1.1015625,4.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":7.5},"direction":"east","box":[7.1015625,1.1015625,7.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":6.5},"direction":"east","box":[6.1015625,1.1015625,6.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":9.5},"direction":"east","box":[9.1015625,1.1015625,9.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":8.5},"direction":"east","box":[8.1015625,1.1015625,8.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":11.5},"direction":"east","box":[11.1015625,1.1015625,11.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":10.5},"direction":"east","box":[10.1015625,1.1015625,10.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":13.5},"direction":"east","box":[13.1015625,1.1015625,13.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":12.5},"direction":"east","box":[12.1015625,1.1015625,12.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":14.5},"direction":"east","box":[14.1015625,1.1015625,14.8984375,1.8984375],"status":"working","locked":false},{"name":"small-electric-pole","type":"electric-pole","position":{"y":3.5,"x":2.5},"direction":"north","box":[2.3515625,3.3515625,2.6484375,3.6484375],"locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":3.5,"x":14.5},"direction":"south","box":[14.1015625,3.1015625,14.8984375,3.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":2.5,"x":14.5},"direction":"south","box":[14.1015625,2.1015625,14.8984375,2.8984375],"status":"working","locked":false},{"name":"electric-energy-interface","type":"electric-energy-interface","position":{"y":5,"x":1},"direction":"north","box":[0.1015625,4.1015625,1.8984375,5.8984375],"status":"working","locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":5.5,"x":14.5},"direction":"south","box":[14.1015625,5.1015625,14.8984375,5.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":4.5,"x":14.5},"direction":"south","box":[14.1015625,4.1015625,14.8984375,4.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":7.5,"x":13.5},"direction":"south","box":[13.1015625,7.1015625,13.8984375,7.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":6.5,"x":13.5},"direction":"south","box":[13.1015625,6.1015625,13.8984375,6.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":6.5,"x":14.5},"direction":"west","box":[14.1015625,6.1015625,14.8984375,6.8984375],"status":"working","locked":false},{"name":"small-electric-pole","type":"electric-pole","position":{"y":7.5,"x":14.5},"direction":"north","box":[14.3515625,7.3515625,14.6484375,7.6484375],"locked":true},{"name":"electric-energy-interface","type":"electric-energy-interface","position":{"y":6,"x":16},"direction":"north","box":[15.1015625,5.1015625,16.8984375,6.8984375],"status":"working","locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":9.5,"x":12.5},"direction":"south","box":[12.1015625,9.1015625,12.8984375,9.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":8.5,"x":12.5},"direction":"south","box":[12.1015625,8.1015625,12.8984375,8.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":8.5,"x":13.5},"direction":"west","box":[13.1015625,8.1015625,13.8984375,8.8984375],"status":"working","locked":false},{"name":"inserter","type":"inserter","position":{"y":9.5,"x":13.5},"direction":"west","box":[13.3515625,9.3515625,13.6484375,9.6484375],"status":"working","pickup":{"y":9.5,"x":12.5},"drop":{"y":9.5,"x":14.69921875},"locked":true},{"name":"wooden-chest","type":"container","position":{"y":9.5,"x":14.5},"direction":"north","box":[14.15234375,9.15234375,14.84765625,9.84765625],"status":"normal","locked":true}],"resources":[],"water":[],"ground":[]},"alerts":[],"result":"[{\"i\": 1, \"name\": \"transport-belt\", \"position\": [3.5, 1.5], \"direction\": \"east\"}, {\"i\": 2, \"name\": \"transport-belt\", \"position\": [4.5, 1.5], \"direction\": \"east\"}, {\"i\": 3, \"name\": \"transport-belt\", \"position\": [5.5, 1.5], \"direction\": \"east\"}, {\"i\": 4, \"name\": \"transport-belt\", \"position\": [6.5, 1.5], \"direction\": \"east\"}, {\"i\": 5, \"name\": \"transport-belt\", \"position\": [7.5, 1.5], \"direction\": \"east\"}, {\"i\": 6, \"name\": \"transport-belt\", \"position\": [8.5, 1.5], \"direction\": \"east\"}, {\"i\": 7, \"name\": \"transport-belt\", \"position\": [9.5, 1.5], \"direction\": \"east\"}, {\"i\": 8, \"name\": \"transport-belt\", \"position\": [10.5, 1.5], \"direction\": \"east\"}, {\"i\": 9, \"name\": \"transport-belt\", \"position\": [11.5, 1.5], \"direction\": \"east\"}, {\"i\": 10, \"name\": \"transport-belt\", \"position\": [12.5, 1.5], \"direction\": \"east\"}, {\"i\": 11, \"name\": \"transport-belt\", \"position\": [13.5, 1.5], \"direction\": \"east\"}, {\"i\": 12, \"name\": \"transport-belt\", \"position\": [14.5, 1.5], \"direction\": \"east\"}, {\"i\": 13, \"name\": \"transport-belt\", \"position\": [14.5, 2.5], \"direction\": \"south\"}, {\"i\": 14, \"name\": \"transport-belt\", \"position\": [14.5, 3.5], \"direction\": \"south\"}, {\"i\": 15, \"name\": \"transport-belt\", \"position\": [14.5, 4.5], \"direction\": \"south\"}, {\"i\": 16, \"name\": \"transport-belt\", \"position\": [14.5, 5.5], \"direction\": \"south\"}, {\"i\": 17, \"name\": \"transport-belt\", \"position\": [14.5, 6.5], \"direction\": \"west\"}, {\"i\": 18, \"name\": \"transport-belt\", \"position\": [13.5, 6.5], \"direction\": \"south\"}, {\"i\": 19, \"name\": \"transport-belt\", \"position\": [13.5, 7.5], \"direction\": \"south\"}, {\"i\": 20, \"name\": \"transport-belt\", \"position\": [13.5, 8.5], \"direction\": \"west\"}, {\"i\": 21, \"name\": \"transport-belt\", \"position\": [12.5, 8.5], \"direction\": \"south\"}, {\"i\": 22, \"name\": \"transport-belt\", \"position\": [12.5, 9.5], \"direction\": \"south\"}]","matched":null,"args":{"placements":[{"name":"transport-belt","position":[3.5,1.5],"direction":"east"},{"name":"transport-belt","position":[4.5,1.5],"direction":"east"},{"name":"transport-belt","position":[5.5,1.5],"direction":"east"},{"name":"transport-belt","position":[6.5,1.5],"direction":"east"},{"name":"transport-belt","position":[7.5,1.5],"direction":"east"},{"name":"transport-belt","position":[8.5,1.5],"direction":"east"},{"name":"transport-belt","position":[9.5,1.5],"direction":"east"},{"name":"transport-belt","position":[10.5,1.5],"direction":"east"},{"name":"transport-belt","position":[11.5,1.5],"direction":"east"},{"name":"transport-belt","position":[12.5,1.5],"direction":"east"},{"name":"transport-belt","position":[13.5,1.5],"direction":"east"},{"name":"transport-belt","position":[14.5,1.5],"direction":"east"},{"name":"transport-belt","position":[14.5,2.5],"direction":"south"},{"name":"transport-belt","position":[14.5,3.5],"direction":"south"},{"name":"transport-belt","position":[14.5,4.5],"direction":"south"},{"name":"transport-belt","position":[14.5,5.5],"direction":"south"},{"name":"transport-belt","position":[14.5,6.5],"direction":"west"},{"name":"transport-belt","position":[13.5,6.5],"direction":"south"},{"name":"transport-belt","position":[13.5,7.5],"direction":"south"},{"name":"transport-belt","position":[13.5,8.5],"direction":"west"},{"name":"transport-belt","position":[12.5,8.5],"direction":"south"},{"name":"transport-belt","position":[12.5,9.5],"direction":"south"}]},"said":"```json\n[{\"name\": \"transport-belt\", \"position\": [3.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [4.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [5.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [6.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [7.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [8.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [9.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [10.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [11.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [12.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [13.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [14.5, 1.5], \"direction\": \"east\"},\n {\"name\": \"transport-belt\", \"position\": [14.5, 2.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [14.5, 3.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [14.5, 4.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [14.5, 5.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [14.5, 6.5], \"direction\": \"west\"},\n {\"name\": \"transport-belt\", \"position\": [13.5, 6.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [13.5, 7.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [13.5, 8.5], \"direction\": \"west\"},\n {\"name\": \"transport-belt\", \"position\": [12.5, 8.5], \"direction\": \"south\"},\n {\"name\": \"transport-belt\", \"position\": [12.5, 9.5], \"direction\": \"south\"}]\n```","thought":"We need to route iron plates from (3.5,1.5) to the chest at (14.5,9.5), whose inserter picks from tile (12.5,9.5). So the belt needs to deliver items onto tile (12.5,9.5), which the inserter picks up from (facing west, so it picks from the west side, tile (12.5,9.5)).\n\nPath: from (3.5,1.5) go east along y=1.5, then turn south... Two corners. But we only have transport belts, 30 of them. No underground belts allowed. Obstacles: electric-energy-interface at (1,5)-(2,6)? It's 2x2? Actually electric-energy-interface is 3x3? Let's see: (1,5) and (16,6). Legend says E. Buildings over 1x1 fill footprint. The map shows EE at row 4 and 5, columns 0-1. So the interface occupies tiles x=0..1, y=4..5? Actually \"EE\" at row 4 columns 0,1 and row 5 columns 0,1 \u2014 a 2x2 at (0,4)... position given as (1,5) which is the tile corner center of a 2x2 footprint (x=0-1, y=4-5). Hmm, 2x2 entity at whole number (its centre is a tile corner). So interface occupies tiles (0,4),(1,4),(0,5),(1,5).\n\nSecond interface at (16,6): tiles (15,5),(16,5),(15,6),(16,6). Map shows row 5: \".............EE.\" \u2192 columns 14,15? Let's count: row 5 string \"...............EE.\" wait given as \".............EE.\" \u2014 13 dots then EE then dot? Length 18. Columns 0-17. \".............EE.\" = 13 dots (cols 0-12), E at col 13, E at col 14, dot at 15. Hmm but row 6: \"...............EE.\" that's 15 dots, EE at cols 15,16, dot at 17? That's 18 chars. Hmm inconsistent with 2x2 at (16,6) meaning tiles x 15-16, y 5-6? Row 6 shows EE at 15,16. Row 5 shows EE at 13,14? Let me recount row 5: \".............EE.\" Count: 13 characters of dots? Let me count carefully: the string is `.............EE.` \u2014 dots: 13, then EE, then dot \u2192 total 16? That's 16 chars, but should be 18. Hmm maybe miscounted. Row 4 is \"EE................\" = 2+16=18. Row 5 \"EE.............EE.\" = 2+13+2+1=18. So row 5: cols 0,1 = EE; cols 14,15 = EE; col 17 dot? 2+13 dots = cols 0-13 dots... wait col 0,1 = E, then dots cols 2-14 (13 dots), then EE at cols 15,16, then dot col 17. So row 5: E at 0,1 and 15,16. Row 6: \"...............EE.\" = 15 dots (cols 0-14), E at 15,16, dot col 17. So interface 2 occupies tiles (15,5),(16,5),(15,6),(16,6), center (16,6)? Center would be (16,6)? Tiles x15-16, y5-6, center at corner (16,6). Yes matches.\n\nRow 9: \".............IC...\" = cols 13 I, 14 C. Matches inserter at 13.5,9.5 and chest at 14.5,9.5.\n\nPath: start belt at (3.5,1.5) heading east. Route along row 1 to x=15 or so, then south... need to reach tile (12.5,9.5). Go east along y=1.5 to some column, then turn south to y=9.5, then west to x=12.5, then belt ends at (12.5,9.5) \u2014 items sit on belt end? The inserter picks from tile (12.5,9.5). A belt at (12.5,9.5) with items on it; inserter picks from that tile. So the final belt tile is (12.5,9.5) flowing... it needs to feed items onto that tile. If belt flows west and ends at (12.5,9.5), items stop at end of belt? Items on a belt end still are on the belt and inserter can grab them. Yes, belt ending at that tile: items reach end and stop, inserter picks.\n\nPath: (3.5,1.5) east to (14.5,1.5) [12 belts], then south at (14.5,1.5)? Turn corner: belt at (14.5,1.5) direction south? Actually a belt that turns: items enter from west moving east, then next belt south. Corner belt at (14.5,1.5) can just be east-flowing, and next belt at (14.5,2.5) south. Items transfer.\n\nThen south along x=14.5 from y=2.5 to y=9.5: that's 8 belts (y=2.5..9.5). But obstacle: interface tiles at (15,5),(16,5),(15,6),(16,6) \u2014 x=14.5 column is free (tile x=14, y=5,6 free? row 5 col 14 dot, row 6 col 14 dot). Yes.\n\nAlso pole at (14.5,7.5)! Small pole occupies tile (14,7). Conflict. So route south on x=14.5 blocked at y=7.5. Alternative: route at x=13.5? Tile (13,7)? Row 7: \"..............P...\" col 14 P. So x=13.5 column is free. But at row 9, col 13 is the inserter at (13.5,9.5). The belt would need to end at (12.5,9.5) heading west. If we come down column x=13.5 to y=9.5... but (13.5,9.5) is the inserter. So come down to y=8.5, then turn west: belts at (13.5,8.5) west, (12.5,8.5) west, then turn south at (12.5,8.5)? Hmm.\n\nPlan: column x=13.5, south from y=2.5 to y=8.5 (7 belts: y=2.5..8.5). Then at (13.5,8.5) turn west: belt west at (13.5,8.5), then (12.5,8.5) west, then turn south at (12.5,8.5) \u2192 belt south at (12.5,8.5), then belt south at (12.5,9.5) final. Wait belt at (12.5,8.5) direction south delivers to (12.5,9.5) belt which also flows south and ends there \u2014 items stop at (12.5,9.5)? A belt flowing south at the last tile: items move to the end and stay on the tile, inserter picks. Good.\n\nBut actually simpler: go down x=13.5 to y=8.5, turn west at (13.5,8.5) \u2192 (12.5,8.5) direction west, then turn south at (12.5,8.5): belt (12.5,8.5) direction south feeds (12.5,9.5) belt south. So belts:\n\nRow 1: (3.5,1.5) east ... (14.5,1.5) east: 12 belts (x=3.5..14.5).\nCorner: (14.5,2.5) south. Then column x=14.5 south y=2.5..? Need to shift to x=13.5 to avoid pole at (14,7). Shift: at some y, turn west one tile, then south. E.g., at (14.5,2.5) south, (14.5,3.5) south, then (14.5,4.5) south? Then turn west at (14.5,4.5): belt west, then (13.5,4.5) west? Wait to go down x=13.5: belt at (14.5,4.5) direction west? Hmm corner: coming south into (14.5,4.5), then next belt west at (14.5,4.5)? No \u2014 the belt at (14.5,4.5) is where items arrive; to turn, that belt should point west? Items arriving from north into tile (14.5,4.5); if that belt points west, items flow west to (13.5,4.5), which points south. Actually belt at (14.5,4.5) direction west would receive from north (side loading works? side feed onto a belt: items enter from the side; yes belts accept side input). Simpler: (14.5,4.5) south... then (14.5,5.5) south? But then need to go to x=13.5. Let me: down x=14.5 through y=2.5..5.5 (4 belts south), then belt (14.5,5.5) is south flowing into (14.5,6.5). Turn: belt (14.5,6.5) direction west \u2192 items go to (13.5,6.5) which points south \u2192 down through (13.5,7.5),(13.5,8.5) south. Then (13.5,8.5) is south, flows into (13.5,9.5) = inserter tile. Conflict. So turn earlier.\n\nLet me recompute: south on x=14.5 from y=2.5 to y=5.5: belts at (14.5,2.5),(14.5,3.5),(14.5,4.5),(14.5,5.5) south (4 belts). Then corner: (14.5,6.5) west (1 belt) \u2014 receives from north, flows west. Then (13.5,6.5) south, (13.5,7.5) south (2 belts). Then corner: (13.5,8.5) west? Receives from north, flows west to (12.5,8.5). (12.5,8.5) south (1 belt). Then (12.5,9.5) south (1 belt, final). \n\nWait (13.5,8.5): items come from north (13.5,7.5) south, then belt at (13.5,8.5) direction west \u2014 side... it's fed from behind (north side feeding a west-flowing belt at its... the belt's input side: a west-flowing belt's input is its east side. Items coming from north arrive at the north edge \u2014 that's a side feed. Belts do accept items fed onto their side in Factorio? Actually in Factorio, items can only enter a belt from its input side (the back) or from another belt sideways (side loading works when belts meet at a T). Hmm, sideloading: a belt perpendicular feeding into the side of another belt works in Factorio (side loading). But here items are coming along the same line \u2014 belt (13.5,7.5) points south, feeding tile (13.5,8.5) from its north. Belt at (13.5,8.5) pointing west: its input side is east, north is its side. Sideloading from a belt into the side works in modern Factorio. But to be safe, use proper corners: make (13.5,8.5) point... The turning belt should point in the new direction and be fed from behind. If belt (13.5,8.5) points west, its back is the east side \u2014 items arrive from north, that's a side. Hmm.\n\nBetter approach: the corner tile itself points in the new direction; the previous belt feeds into its side... no. Standard corner: belt A pointing east at (x,y), belt B at (x+1,y) pointing south. Items flow east into B's top (north) side... wait B points south, its input is north side. A points east, delivering eastward to (x+1,y) \u2014 the item enters B from the west side, which is B's side, not input. Hmm, actually in Factorio, when a belt points east and the next belt points south, the corner works: the east-moving belt's output faces east, and the south belt's input faces north... The item moving east enters the south belt's tile from the west side. Factorio handles this as a normal turn \u2014 belts visually curve. Yes! In Factorio, a belt pointing into the side of another perpendicular belt is a standard corner and items turn smoothly. Sideloading (T-junction from a belt merging) also works. Corners: consecutive belts where the second's direction is perpendicular to the first's \u2014 items transfer fine. So belt A east, belt B south at adjacent tile east: works, items turn.\n\nSo in my path, \"belt (14.5,6.5) west, fed from (14.5,5.5) south\" \u2014 previous belt south, next belt west: perpendicular, corner works. Good. Similarly (13.5,8.5) west after (13.5,7.5) south: corner. Then (12.5,8.5) south after (13.5,8.5) west: corner. Then (12.5,9.5) south. Items flow south into final tile and stop there (end of line). Inserter at (13.5,9.5) picks from west side... wait inserter facing west picks from tile (12.5,9.5) \u2014 the tile west of it. Belt at (12.5,9.5) pointing south: items on it move south, but the belt ends. Items reaching end of belt stop at the far end and remain grabbable. Good.\n\nWait \u2014 but will items stop on tile (12.5,9.5) or slide past? Belt end: items stop at the end of the belt line. They remain on tile (12.5,9.5). Inserter can grab them. Good.\n\nAlternatively make final belt west-flowing ending at (12.5,9.5)... coming south at (12.5,8.5) south, then (12.5,9.5) west: corner, items turn west and stop at belt end. Either works. South is fine.\n\nCount belts: row1: x=3.5 to 14.5 = 12 belts. Column: (14.5,2.5),(14.5,3.5),(14.5,4.5),(14.5,5.5) south = 4. (14.5,6.5) west = 1. (13.5,6.5),(13.5,7.5) south = 2. (13.5,8.5) west = 1. (12.5,8.5) south = 1. (12.5,9.5) south = 1. Total = 12+4+1+2+1+1+1 = 22. Within 30. \n\nCheck tile (12.5,8.5): empty? Row 8 all dots, col 12 free. Yes. (12.5,9.5): row 9 col 12 is '.', yes. Inserter at 13.5,9.5 \u2014 belt at 12.5,9.5 adjacent, fine.\n\nCheck (14.5,6.5): row 6 col 14 '.' yes. (13.5,6.5): col 13 '.' yes. (13.5,7.5): row 7 col 13 '.' (P at col 14). Yes. (13.5,8.5): fine.\n\nItems from infinity chest: inserter drops on (3.5,1.5) \u2014 first belt there east. Good.\n\nTwo corners requirement: we have corners (turns) \u2014 path turns twice (east\u2192south at (14.5,2.5)ish, south\u2192west at 6.5, west\u2192south at 8.5, west... actually multiple turns, fine).\n\nWait, corner at start: belt (14.5,1.5) east then (14.5,2.5) south \u2014 corner. Good.\n\nOutput JSON list."},{"kind":"grade","label":"graded: failed","view":{"entities":[{"name":"infinity-chest","type":"infinity-container","position":{"y":1.5,"x":1.5},"direction":"north","box":[1.15234375,1.15234375,1.84765625,1.84765625],"status":"normal","contents":{"iron-plate":50},"locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":3.5},"direction":"east","box":[3.1015625,1.1015625,3.8984375,1.8984375],"status":"working","right":{"iron-plate":1},"locked":false},{"name":"inserter","type":"inserter","position":{"y":1.5,"x":2.5},"direction":"west","box":[2.3515625,1.3515625,2.6484375,1.6484375],"status":"working","pickup":{"y":1.5,"x":1.5},"drop":{"y":1.5,"x":3.69921875},"locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":5.5},"direction":"east","box":[5.1015625,1.1015625,5.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":4.5},"direction":"east","box":[4.1015625,1.1015625,4.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":7.5},"direction":"east","box":[7.1015625,1.1015625,7.8984375,1.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":6.5},"direction":"east","box":[6.1015625,1.1015625,6.8984375,1.8984375],"status":"working","right":{"iron-plate":1},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":9.5},"direction":"east","box":[9.1015625,1.1015625,9.8984375,1.8984375],"status":"working","right":{"iron-plate":3},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":8.5},"direction":"east","box":[8.1015625,1.1015625,8.8984375,1.8984375],"status":"working","right":{"iron-plate":1},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":11.5},"direction":"east","box":[11.1015625,1.1015625,11.8984375,1.8984375],"status":"working","right":{"iron-plate":4},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":10.5},"direction":"east","box":[10.1015625,1.1015625,10.8984375,1.8984375],"status":"working","right":{"iron-plate":4},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":13.5},"direction":"east","box":[13.1015625,1.1015625,13.8984375,1.8984375],"status":"working","right":{"iron-plate":4},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":12.5},"direction":"east","box":[12.1015625,1.1015625,12.8984375,1.8984375],"status":"working","right":{"iron-plate":4},"locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":1.5,"x":14.5},"direction":"east","box":[14.1015625,1.1015625,14.8984375,1.8984375],"status":"working","right":{"iron-plate":4},"locked":false},{"name":"small-electric-pole","type":"electric-pole","position":{"y":3.5,"x":2.5},"direction":"north","box":[2.3515625,3.3515625,2.6484375,3.6484375],"locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":3.5,"x":14.5},"direction":"south","box":[14.1015625,3.1015625,14.8984375,3.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":2.5,"x":14.5},"direction":"south","box":[14.1015625,2.1015625,14.8984375,2.8984375],"status":"working","locked":false},{"name":"electric-energy-interface","type":"electric-energy-interface","position":{"y":5,"x":1},"direction":"north","box":[0.1015625,4.1015625,1.8984375,5.8984375],"status":"working","locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":5.5,"x":14.5},"direction":"south","box":[14.1015625,5.1015625,14.8984375,5.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":4.5,"x":14.5},"direction":"south","box":[14.1015625,4.1015625,14.8984375,4.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":7.5,"x":13.5},"direction":"south","box":[13.1015625,7.1015625,13.8984375,7.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":6.5,"x":13.5},"direction":"south","box":[13.1015625,6.1015625,13.8984375,6.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":6.5,"x":14.5},"direction":"west","box":[14.1015625,6.1015625,14.8984375,6.8984375],"status":"working","locked":false},{"name":"small-electric-pole","type":"electric-pole","position":{"y":7.5,"x":14.5},"direction":"north","box":[14.3515625,7.3515625,14.6484375,7.6484375],"locked":true},{"name":"electric-energy-interface","type":"electric-energy-interface","position":{"y":6,"x":16},"direction":"north","box":[15.1015625,5.1015625,16.8984375,6.8984375],"status":"working","locked":true},{"name":"transport-belt","type":"transport-belt","position":{"y":9.5,"x":12.5},"direction":"south","box":[12.1015625,9.1015625,12.8984375,9.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":8.5,"x":12.5},"direction":"south","box":[12.1015625,8.1015625,12.8984375,8.8984375],"status":"working","locked":false},{"name":"transport-belt","type":"transport-belt","position":{"y":8.5,"x":13.5},"direction":"west","box":[13.1015625,8.1015625,13.8984375,8.8984375],"status":"working","locked":false},{"name":"inserter","type":"inserter","position":{"y":9.5,"x":13.5},"direction":"west","box":[13.3515625,9.3515625,13.6484375,9.6484375],"status":"waiting_for_source_items","pickup":{"y":9.5,"x":12.5},"drop":{"y":9.5,"x":14.69921875},"locked":true},{"name":"wooden-chest","type":"container","position":{"y":9.5,"x":14.5},"direction":"north","box":[14.15234375,9.15234375,14.84765625,9.84765625],"status":"normal","locked":true}],"resources":[],"water":[],"ground":[]},"alerts":[],"grade":{"task":"belt-turn","passed":false,"checks":[{"i":1,"kind":"items_in","count":0,"ok":false},{"kind":"within_budget","placed":{"transport-belt":22},"ok":true}],"placement_errors":0}}],"mismatches":0};
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const ITEM = {"iron-ore":"#6f8fb3","copper-ore":"#d0763b","coal":"#2b2b2b","stone":"#b9a27c","iron-plate":"#c9ced6",
+  "copper-plate":"#e0915a","stone-brick":"#a8956f","iron-gear-wheel":"#9aa3ad","electronic-circuit":"#4caf50","wood":"#8d6e4c"};
+const RESC = {"iron-ore":"rgba(80,120,170,.35)","copper-ore":"rgba(210,110,50,.35)","coal":"rgba(30,30,30,.35)","stone":"rgba(185,160,120,.4)"};
+const LETTER = {"underground-belt":"U","splitter":"S","inserter":"I","burner-inserter":"I","long-handed-inserter":"L","fast-inserter":"I",
+  "burner-mining-drill":"D","electric-mining-drill":"D","stone-furnace":"F","wooden-chest":"C","iron-chest":"C","steel-chest":"C",
+  "infinity-chest":"X","small-electric-pole":"P","medium-electric-pole":"M","big-electric-pole":"B","substation":"Z",
+  "electric-energy-interface":"E","big-rock":"#","huge-rock":"#"};
+const VEC = {north:[0,-1], east:[1,0], south:[0,1], west:[-1,0]};
+function itemColor(n) { if (ITEM[n]) return ITEM[n]; let h = 0; for (const c of n) h = (h*31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 55%)`; }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const [[X0,Y0],[X1,Y1]] = D.task.area;
+const W = X1 - X0, H = Y1 - Y0;
+const cv = $("cv"), ctx = cv.getContext("2d");
+let S = 32, cur = 0, timer = null;
+
+function key(e) { return e.name + "@" + e.position.x + "," + e.position.y; }
+function fmt(d) { const k = Object.keys(d || {}); return k.length ? k.sort().map(n => `${n} ${d[n]}`).join(", ") : "empty"; }
+
+function size() {
+  const w = cv.parentElement.clientWidth - 16;
+  S = Math.max(12, Math.min(48, Math.floor(w / (W + 1))));
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = (W + 1) * S * dpr; cv.height = (H + 1) * S * dpr;
+  cv.style.width = (W + 1) * S + "px"; cv.style.height = (H + 1) * S + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const px = x => (x - X0 + 1) * S, py = y => (y - Y0 + 1) * S;   // one tile of margin for the axis labels
+
+function draw() {
+  const st = D.steps[cur], v = st.view;
+  const prev = cur > 0 ? new Set(D.steps[cur-1].view.entities.map(key)) : null;
+  const bad = new Set();
+  for (const e of v.entities) if (["no_power","low_power","no_fuel","waiting_for_space_in_destination","no_minable_resources"].includes(e.status)
+      && !(e.type === "inserter" && !["no_power","low_power","no_fuel"].includes(e.status))) bad.add(key(e));
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = css("--tile"); ctx.fillRect(S, S, W*S, H*S);
+  ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x++) { ctx.beginPath(); ctx.moveTo(S + x*S + .5, S); ctx.lineTo(S + x*S + .5, S + H*S); ctx.stroke(); }
+  for (let y = 0; y <= H; y++) { ctx.beginPath(); ctx.moveTo(S, S + y*S + .5); ctx.lineTo(S + W*S, S + y*S + .5); ctx.stroke(); }
+  ctx.fillStyle = css("--muted"); ctx.font = `${Math.max(9, S*.32)}px ui-monospace, monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let x = X0; x < X1; x++) if (x % 2 === 0 || S > 26) ctx.fillText(x, px(x) + S/2, S/2);
+  for (let y = Y0; y < Y1; y++) ctx.fillText(y, S/2, py(y) + S/2);
+  for (const [n, x, y] of v.resources) { ctx.fillStyle = RESC[n] || "rgba(120,120,120,.3)"; ctx.fillRect(px(Math.floor(x)), py(Math.floor(y)), S, S); }
+  for (const [x, y] of v.water) { ctx.fillStyle = css("--water"); ctx.fillRect(px(Math.floor(x)), py(Math.floor(y)), S, S); }
+  const order = e => e.type === "transport-belt" ? 0 : e.type === "underground-belt" || e.type === "splitter" ? 1 : e.type === "inserter" ? 3 : 2;
+  for (const e of [...v.entities].sort((a, b) => order(a) - order(b))) drawEntity(e, prev && !prev.has(key(e)), bad.has(key(e)));
+  for (const g of v.ground) { dot(px(g.x), py(g.y), S*.16, itemColor(g.item)); ctx.strokeStyle = css("--bad"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px(g.x), py(g.y), S*.2, 0, 7); ctx.stroke(); }
+}
+function dot(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+function arrow(x, y, d, len, col, w) {
+  const [dx, dy] = VEC[d] || [1, 0]; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round";
+  const hx = x + dx*len/2, hy = y + dy*len/2, tx = x - dx*len/2, ty = y - dy*len/2;
+  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy);
+  ctx.moveTo(hx, hy); ctx.lineTo(hx - dx*len*.35 - dy*len*.3, hy - dy*len*.35 + dx*len*.3);
+  ctx.moveTo(hx, hy); ctx.lineTo(hx - dx*len*.35 + dy*len*.3, hy - dy*len*.35 - dx*len*.3); ctx.stroke();
+}
+function lanes(e, cx, cy) {
+  const [dx, dy] = VEC[e.direction] || [1, 0]; const lx = dy, ly = -dx;   // left of the flow
+  for (const [side, sgn] of [["left", 1], ["right", -1]]) {
+    const items = []; for (const [n, k] of Object.entries(e[side] || {})) for (let i = 0; i < Math.min(k, 4); i++) items.push(n);
+    items.slice(0, 4).forEach((n, i) => {
+      const along = (i - 1.5) * S * .2;
+      dot(cx + lx*sgn*S*.25 + dx*along, cy + ly*sgn*S*.25 + dy*along, S*.09, itemColor(n));
+    });
+  }
+}
+function drawEntity(e, isNew, isBad) {
+  const [l, t, r, b] = e.box || [e.position.x-.5, e.position.y-.5, e.position.x+.5, e.position.y+.5];
+  const x = px(Math.floor(l + .01)), y = py(Math.floor(t + .01));
+  const w = (Math.ceil(r - .01) - Math.floor(l + .01)) * S, h = (Math.ceil(b - .01) - Math.floor(t + .01)) * S;
+  const cx = px(e.position.x), cy = py(e.position.y);
+  if (e.type === "transport-belt") {
+    ctx.fillStyle = css("--belt"); ctx.fillRect(x + 1, y + 1, S - 2, S - 2);
+    arrow(cx, cy, e.direction, S*.45, css("--belt-arrow"), Math.max(1.5, S*.07)); lanes(e, cx, cy);
+  } else if (e.type === "underground-belt") {
+    ctx.fillStyle = css("--belt"); ctx.fillRect(x + 1, y + 1, S - 2, S - 2);
+    ctx.fillStyle = css("--belt-arrow"); ctx.font = `bold ${S*.34}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(e.ug === "input" ? "in" : "out", cx, cy + S*.22);
+    arrow(cx, cy - S*.12, e.direction, S*.38, css("--belt-arrow"), Math.max(1.5, S*.07)); lanes(e, cx, cy);
+    if (!e.paired) { ctx.strokeStyle = css("--bad"); ctx.lineWidth = 2; ctx.setLineDash([3, 2]); ctx.strokeRect(x + 2, y + 2, S - 4, S - 4); ctx.setLineDash([]); }
+  } else if (e.type === "inserter") {
+    ctx.fillStyle = css("--machine"); ctx.fillRect(cx - S*.22, cy - S*.22, S*.44, S*.44);
+    if (e.pickup && e.drop) {
+      ctx.strokeStyle = css("--accent"); ctx.lineWidth = Math.max(1.5, S*.07);
+      const ax = px(e.pickup.x), ay = py(e.pickup.y), bx = px(e.drop.x), by = py(e.drop.y);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); dot(bx, by, S*.1, css("--accent"));
+      ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(ax, ay, S*.1, 0, 7); ctx.stroke();
+    }
+    if (e.held) dot(cx, cy, S*.11, itemColor(e.held));
+  } else {
+    ctx.fillStyle = e.locked ? css("--given") : css("--machine"); ctx.globalAlpha = .85;
+    if (e.type === "electric-pole") { ctx.beginPath(); ctx.arc(cx, cy, S*.3, 0, 7); ctx.fill(); }
+    else ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.font = `bold ${S*.42}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(LETTER[e.name] || "?", cx, cy);
+    if (e.type === "mining-drill" && e.drop) { dot(px(e.drop.x), py(e.drop.y), S*.1, css("--accent")); }
+    const inv = {...(e.contents || {}), ...(e.output || {})}; const names = Object.keys(inv).filter(n => inv[n] > 0);
+    names.slice(0, 3).forEach((n, i) => dot(x + 6 + i*S*.24, y + h - 7, S*.09, itemColor(n)));
+  }
+  if (e.type === "splitter") { arrow(cx, cy, e.direction, S*.5, css("--belt-arrow"), Math.max(1.5, S*.07)); }
+  if (e.locked && e.type !== "electric-pole" && e.type !== "transport-belt") { ctx.strokeStyle = css("--given"); ctx.lineWidth = 1.5; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); }
+  if (isNew) { ctx.strokeStyle = css("--new"); ctx.lineWidth = 2.5; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+  if (isBad) { ctx.strokeStyle = css("--bad"); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, Math.min(w, h)*.48, 0, 7); ctx.stroke(); }
+}
+
+function describe(e) {
+  let s = `<b>${esc(e.name)}</b> at (${e.position.x}, ${e.position.y})`;
+  if (e.direction && ["transport-belt","underground-belt","splitter","inserter","mining-drill"].includes(e.type)) s += ` facing ${e.direction}`;
+  if (e.ug) s += `, ${e.ug}${e.paired ? "" : " (NOT paired)"}`;
+  if (e.left || e.right) s += `<br>left lane: ${esc(fmt(e.left))}<br>right lane: ${esc(fmt(e.right))}`;
+  for (const k of ["contents","fuel","input","output"]) if (e[k]) s += `<br>${k}: ${esc(fmt(e[k]))}`;
+  if (e.held) s += `<br>holding ${esc(e.held)}`;
+  if (e.status) s += `<br>status: ${esc(e.status)}`;
+  if (e.locked) s += `<br><i>given, can't be moved</i>`;
+  return s;
+}
+cv.addEventListener("mousemove", ev => {
+  const rect = cv.getBoundingClientRect();
+  const x = X0 + (ev.clientX - rect.left) / S - 1, y = Y0 + (ev.clientY - rect.top) / S - 1;
+  const v = D.steps[cur].view, tip = $("tip");
+  const hit = v.entities.filter(e => { const [l, t, r, b] = e.box || [e.position.x-.5, e.position.y-.5, e.position.x+.5, e.position.y+.5]; return x >= l && x <= r && y >= t && y <= b; });
+  const g = v.ground.filter(g => Math.abs(g.x - x) < .4 && Math.abs(g.y - y) < .4);
+  const res = v.resources.find(([n, rx, ry]) => Math.floor(rx) === Math.floor(x) && Math.floor(ry) === Math.floor(y));
+  let h = hit.map(describe).join("<hr>") + g.map(g => `<br>on the ground: ${g.count} ${esc(g.item)}`).join("");
+  if (!h && res) h = `${esc(res[0])} (resource)`;
+  if (x >= X0 && x < X1 && y >= Y0 && y < Y1) h = `<span class="note">tile (${Math.floor(x) + .5}, ${Math.floor(y) + .5})</span>` + (h ? "<br>" + h : "");
+  else h = "";
+  tip.innerHTML = h; tip.style.display = h ? "block" : "none";
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - 330) + "px"; tip.style.top = (ev.clientY + 14) + "px";
+});
+cv.addEventListener("mouseleave", () => $("tip").style.display = "none");
+
+function stepErr(s) { if (s.kind !== "place" || !s.result) return false; try { return JSON.parse(s.result).some(r => r.error); } catch { return false; } }
+function panel() {
+  const s = D.steps[cur];
+  let h = `<h2><span class="kind">${s.turn ? "turn " + s.turn : esc(s.kind)}</span>${esc(s.label)}</h2>`;
+  if (s.matched === false) h += `<p class="note no">This result differs from the recording (the code has changed since the run).</p>`;
+  if (s.said) h += `<div class="said">${esc(s.said)}</div>`;
+  if (s.thought) h += `<details ${s.said ? "" : "open"}><summary>What the model was thinking</summary><pre class="wrap">${esc(s.thought)}</pre></details>`;
+  if (s.alerts && s.alerts.length) h += `<div class="note">Alerts in the area now</div><ul class="alerts">${s.alerts.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`;
+  else if (s.kind !== "start") h += `<div class="note">No alerts in the area now.</div>`;
+  if (s.grade) {
+    h += `<div class="note">Checks (the final placements on a fresh surface, after ${(D.checks.length && D.row) ? "the task's run" : "the run"})</div><ul>`;
+    for (const c of s.grade.checks) h += `<li class="${c.ok ? "ok" : "no"}">${c.ok ? "✓" : "✗"} ${esc(c.kind)}${c.why ? " — " + esc(c.why) : ""}${c.count !== undefined ? " — " + c.count : ""}${c.foreign && c.foreign.length ? " — foreign: " + esc(c.foreign.join(", ")) : ""}${c.left ? " — left: " + esc(fmt(c.left)) + "; right: " + esc(fmt(c.right)) : ""}</li>`;
+    h += `</ul>`;
+  }
+  if (s.args) h += `<details><summary>The call</summary><pre>${esc(JSON.stringify(s.args, null, 1))}</pre></details>`;
+  if (s.result && s.kind !== "look") h += `<details><summary>What came back</summary><pre class="wrap">${esc(s.result)}</pre></details>`;
+  if (s.shown) h += `<details${s.kind === "start" ? "" : ""}><summary>What the model was shown</summary><pre>${esc(s.shown)}</pre></details>`;
+  $("panel").innerHTML = h;
+  $("pos").textContent = `${cur + 1} / ${D.steps.length}`;
+  $("slider").value = cur;
+  [...$("strip").children].forEach((el, i) => el.classList.toggle("cur", i === cur));
+}
+function go(i) { cur = Math.max(0, Math.min(D.steps.length - 1, i)); draw(); panel(); }
+function play() {
+  if (timer) { clearTimeout(timer); timer = null; $("play").textContent = "▶ Play"; return; }
+  $("play").textContent = "❚❚ Pause";
+  const tick = () => { if (cur >= D.steps.length - 1) { timer = null; $("play").textContent = "▶ Play"; return; }
+    go(cur + 1); timer = setTimeout(tick, D.steps[cur].kind === "look-frame" ? 450 : 1100); };
+  timer = setTimeout(tick, 300);
+}
+
+$("title").textContent = D.title;
+const r = D.row;
+$("meta").textContent = [r.model, `${r.view} view`, r.mode, r.rules === "stated" ? "rules stated" : "no rules stated",
+  r.turns != null ? `${r.turns} turns` : null, r.looks != null ? `${r.looks} looks` : null, r.secs ? `${Math.round(r.secs)} s` : null,
+  r.run, D.mismatches ? `${D.mismatches} result(s) differ from the recording` : "replay matches the recording"].filter(Boolean).join(" · ");
+$("goal").innerHTML = `<b>${esc(D.task.title)}.</b> ${esc(D.task.goal)} <span class="note">Allowed: ${esc(Object.entries(D.task.allowed).map(([n, k]) => `${n} ×${k}`).join(", "))}</span>`;
+$("legend").innerHTML = [["belt", "--belt"], ["machine", "--machine"], ["given (can't move)", "--given"], ["new this step", "--new"], ["alert", "--bad"], ["inserter pickup → drop", "--accent"]]
+  .map(([t, c]) => `<span style="--c:var(${c})">${t}</span>`).join("") +
+  Object.entries(ITEM).slice(0, 6).map(([n, c]) => `<span style="--c:${c}">${n}</span>`).join("");
+$("slider").max = D.steps.length - 1;
+$("strip").innerHTML = D.steps.map((s, i) => `<i class="${s.kind}${stepErr(s) ? " err" : ""}" title="${i + 1}: ${esc(s.label)}"></i>`).join("");
+$("strip").addEventListener("click", ev => { const i = [...$("strip").children].indexOf(ev.target); if (i >= 0) go(i); });
+$("slider").addEventListener("input", ev => go(+ev.target.value));
+$("prev").onclick = () => go(cur - 1); $("next").onclick = () => go(cur + 1); $("play").onclick = play;
+document.addEventListener("keydown", ev => { if (ev.key === "ArrowRight") go(cur + 1); else if (ev.key === "ArrowLeft") go(cur - 1); else if (ev.key === " ") { ev.preventDefault(); play(); } });
+$("theme").onclick = () => { const d = document.documentElement; const dark = d.dataset.theme ? d.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; d.dataset.theme = dark ? "light" : "dark"; draw(); };
+addEventListener("resize", () => { size(); draw(); });
+size(); go(0);
+</script>
+</body>
+</html>

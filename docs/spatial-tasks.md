@@ -273,3 +273,18 @@ alert where the mixing starts. View version `alerts-2-lanes`.
   side-loading attempt to a crash on a malformed `remove` (fixed in f89f8e1, after that run started).
 - Qwen's side-loading passes are slow: 14 to 18 minutes and up to 30 turns each.
 - Three repeats per task: the GLM drop (−1, −3) and the Qwen rise (+1, +2) are each within noise by task.
+
+## Replays (2026-11-27)
+
+`spatial/replay.py` re-runs a recorded attempt's calls on a grader of its own (port 34299). The grader is
+deterministic, so the replay rebuilds what the model saw; every result and look is compared with the record, and
+a difference is flagged (it would mean the code changed since the run).
+
+- `watch`: binds on all interfaces and waits for a player. You join with the client (mods off; the grader is the
+  base game, 2.1.24), become a spectator on the attempt's surface, and see each call land with the model's words in
+  chat. The game holds still between calls (`--step`), and each look runs its 30 game seconds at normal speed. Then
+  the final placements are rebuilt on a fresh surface and graded, as `run.py` does. `--live` lets the game run
+  during the holds too, in case a paused game won't let you join or move.
+- `export`: a self-contained page: the area drawn after every call (looks in 5-second frames), new entities
+  outlined, alerts ringed, inserters drawn pickup to drop, lane contents as dots; beside it what the model said and
+  thought, the call, what came back, and the text it was shown. Hover for an entity's details.

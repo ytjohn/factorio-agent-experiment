@@ -35,8 +35,9 @@ end)
 
 
 class Instance:
-    def __init__(self, port: int = 34297, rcon_port: int = 27315, speed: float = 60.0):
-        self.port, self.rcon_port, self.speed = port, rcon_port, speed
+    def __init__(self, port: int = 34297, rcon_port: int = 27315, speed: float = 60.0, host: str = "127.0.0.1",
+                 max_players: int = 1):
+        self.port, self.rcon_port, self.speed, self.host, self.max_players = port, rcon_port, speed, host, max_players
         self.dir = RUNTIME / str(port)
         self.password = secrets.token_hex(12)
         self.proc: subprocess.Popen | None = None
@@ -57,11 +58,11 @@ class Instance:
         st = json.loads((FACTORIO_HOME / "data/server-settings.example.json").read_text())
         st.update({"name": "spatial grader", "visibility": {"public": False, "lan": False},
                    "require_user_verification": False, "auto_pause": False, "autosave_interval": 0,
-                   "max_players": 1})
+                   "max_players": self.max_players})
         (d / "server-settings.json").write_text(json.dumps(st))
         return [str(BINARY), "--config", str(cfg), "--mod-directory", str(d / "mods"),
                 "--start-server-load-scenario", "spatial", "--server-settings", str(d / "server-settings.json"),
-                "--bind", f"127.0.0.1:{self.port}", "--rcon-bind", f"127.0.0.1:{self.rcon_port}",
+                "--bind", f"{self.host}:{self.port}", "--rcon-bind", f"127.0.0.1:{self.rcon_port}",
                 "--rcon-password", self.password]
 
     def start(self, timeout: float = 90) -> "Instance":
