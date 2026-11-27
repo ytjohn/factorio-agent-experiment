@@ -175,7 +175,7 @@ a { color: var(--blue); }
 
   <div class="day"><div class="when">Fri 11-27<small>spatial results</small></div><ul>
     <li>Alert summary in every look: GLM 15 → 18 (grid) and 20 (JSON) of 24; Qwen 21 and 20. <span class="tag win">best</span></li>
-    <li>Lane contents and a mixed-lane alert: GLM diagnoses side-loading correctly, then loses its looks cleaning ore that leaked into its own loop.</li>
+    <li>Lane contents and a mixed-lane alert: Qwen rises to 22 and 22 (side-loading 3 of 6, up from 1); GLM drops to 17 and 17. GLM diagnoses side-loading correctly, then loses its looks cleaning ore that leaked into its own loop.</li>
   </ul></div>
 </section>
 
@@ -252,8 +252,8 @@ a { color: var(--blue); }
       <tr><td>One shot, rules stated</td><td class="n">15</td><td class="n">14</td><td class="n">20</td><td class="n">17</td></tr>
       <tr><td>Loop, 3 looks</td><td class="n">17</td><td class="n">16</td><td class="n">–</td><td class="n">–</td></tr>
       <tr><td>Loop, 6 looks</td><td class="n">15</td><td class="n">15</td><td class="n">–</td><td class="n">–</td></tr>
-      <tr><td>Loop + alert summary</td><td class="n">18</td><td class="n best">20</td><td class="n best">21</td><td class="n best">20</td></tr>
-      <tr><td>Loop + alerts + lanes</td><td class="n">17</td><td class="n">17</td><td class="n">running</td><td class="n">queued</td></tr>
+      <tr><td>Loop + alert summary</td><td class="n">18</td><td class="n best">20</td><td class="n">21</td><td class="n">20</td></tr>
+      <tr><td>Loop + alerts + lanes</td><td class="n">17</td><td class="n">17</td><td class="n best">22</td><td class="n best">22</td></tr>
     </tbody>
   </table></div>
   <h3>Findings</h3>
@@ -262,7 +262,7 @@ a { color: var(--blue); }
     <li><b>Stating the rules helps Qwen, not GLM.</b> With rules GLM knew coal had to side-load from the south and still built it wrong.</li>
     <li><b>Looking teaches the mechanic.</b> With no rules, after one look GLM wrote "a side-load from the north lands on the near (left) lane; I need coal to enter from the south".</li>
     <li><b>Better looks beat more looks.</b> 6 looks instead of 3 changed nothing; an alert summary (the game's status icons, items on the ground, unpaired undergrounds) added 3–5 points. Triggered by GLM seeing two unpowered drills and saying "all six powered".</li>
-    <li><b>Side-loading and crossing two items are the wall.</b> Side-loading: 4 of 12 across the alert runs. The commonest single error is a corner belt left facing the old way.</li>
+    <li><b>Side-loading and crossing two items are the wall.</b> Side-loading: 4 of 12 across the alert runs; with lanes, Qwen 3 of 6 and GLM 0 of 6. The commonest single error is a corner belt left facing the old way.</li>
     <li><b>Cost:</b> a GLM loop run is about 830k input tokens, about $0.15. Qwen runs locally.</li>
   </ul>
   <div class="quote">A fresh agent can work out game mechanics with looks, but over a longer session forget and have to work out again, or they write it down and have to look it up, which is essentially what giving the rules does.<cite>The user, Thursday night</cite></div>

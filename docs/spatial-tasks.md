@@ -254,3 +254,22 @@ Harness loop with 3 looks, no rules: grid 17/24, JSON 16/24. Every combination p
   mistakes raise no alert, so the summary can't help there.
 - Two items to two ports went 1/3 and 0/3 for GLM before; now GLM 0/3 and 1/3, Qwen 2/3 and 3/3.
 - Three repeats per task: a single-task change of one run is within noise.
+
+## Lane contents (2026-11-27, harness loop, 6 looks, no rules, x3)
+
+Every view adds the belt ends (what arrives on each lane, noting an inserter that picks up there) and a mixed-lane
+alert where the mixing starts. View version `alerts-2-lanes`.
+
+| model | grid | JSON | alerts only (grid / JSON) |
+|---|---|---|---|
+| GLM Flash | 17/24 | 17/24 | 18 / 20 |
+| local Qwen Flash-Next | 22/24 | 22/24 | 21 / 20 |
+
+- Side-loading: Qwen 2/3 and 1/3 (was 1/3 and 0/3); GLM 0/3 and 0/3 (was 2/3 and 1/3).
+- Two items to two ports: Qwen 3/3 and 3/3; GLM 0/3 and 0/3.
+- GLM reads the lanes right ("coal landed on the left lane via the north-side feed; I need to feed from the
+  south") and then overbuilds past the belt end, so iron leaks into its coal loop. That contamination stays in the
+  look world (the graded world is fresh), and GLM spends its remaining looks on it. GLM's grid run also lost one
+  side-loading attempt to a crash on a malformed `remove` (fixed in f89f8e1, after that run started).
+- Qwen's side-loading passes are slow: 14 to 18 minutes and up to 30 turns each.
+- Three repeats per task: the GLM drop (−1, −3) and the Qwen rise (+1, +2) are each within noise by task.

@@ -89,6 +89,7 @@ Harness loop, 6 looks, no rules stated, 3 repeats of 8 tasks (out of 24):
 | One shot | 17 | 15 | 14 | 13 |
 | Loop, 6 looks | 15 | 15 | | |
 | Loop + alert summary | 18 | 20 | 21 | 20 |
+| Loop + alerts + lanes | 17 | 17 | 22 | 22 |
 
 ## Early lessons (Saturday and the first sa-1 sessions)
 
@@ -201,7 +202,7 @@ they hand-stocked, and harness belt bugs silently broke routes that were built.
   game's own status icons, items on the ground, unpaired undergrounds) raised GLM from 15 to 18 and 20, and put
   Qwen at 21 and 20. The trigger was GLM seeing two drills with no power and saying "all six powered".
 - **Side-loading and crossing two items are still the wall.** Lane contents and a mixed-lane alert came next.
-  With them GLM diagnoses the lane correctly, then loses its looks cleaning ore that leaked into its own loop. The
+  With them Qwen reached 22 and 22 (side-loading 3 of 6, up from 1 of 6) while GLM fell to 17 and 17. GLM diagnoses the lane correctly, then loses its looks cleaning ore that leaked into its own loop. The
   look world keeps that history; the graded world doesn't.
 - **The commonest single error** is a corner belt left facing the old direction.
 - **Cost:** a GLM loop run of 24 attempts is about 830k input tokens, about $0.15. Qwen runs locally for nothing.
