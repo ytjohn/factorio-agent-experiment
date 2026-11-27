@@ -124,7 +124,12 @@ Results always record the mode, so "internal loop, one shot" and "harness loop" 
 the same thing.
 
 `look` shows the world, not the grade: belts with items on them, machines and their status, items on the ground.
-Whether the check passes is only revealed on submit. A variant that reveals the checks can be added later; it
+Whether the check passes is only revealed on submit. Every view starts with an **alert summary**: what the game
+itself flags with an icon (no power, low power, no fuel, output full, nothing to mine; inserters only for power and
+fuel), items on the ground, and underground ends with no partner. Added after GLM saw two drills reading no_power
+and said "all six powered". Caveat (user, 2026-11-27): it works for a 20x12 task area, but over a real factory the
+same list would be long and mostly expected (a drill backed up on purpose), so it may not carry over as it is; a
+play-world version would need scoping to the area being built. A variant that reveals the checks can be added later; it
 would be its own mode in the results.
 
 Placement errors (a collision, outside the area, over budget, an underground with no partner) are returned to the
