@@ -1,6 +1,6 @@
 # Spatial tasks: can a model build by hand?
 
-Status: design, 2026-11-26. Nothing built yet.
+Status: design, 2026-11-26, decisions recorded ("Decisions" below). Nothing built yet. Code goes in `spatial/`.
 
 ## Why
 
@@ -110,12 +110,18 @@ south), and directions are north/east/south/west.
  {"name": "inserter", "position": [12.5, 9.5], "direction": "south"}]
 ```
 
-Two modes, both supported from the start:
+Two modes, both supported from the start, always recorded apart:
 
-- **One shot:** the task and the view in one message; the answer is the full placement list. Measures planning.
-- **Loop:** the model has tools: `place` (a list), `remove` (its own placements), `look` (the view again, after
-  running the game for some ticks, showing where items went), and `submit`. Up to a fixed number of turns (e.g.
-  12). Measures what a player does: build, watch, fix. This is where a looping model should show its strength.
+- **One shot:** the task and the view in one message; the answer is the full placement list. The harness gives
+  no feedback. A model that iterates internally (Inkling 2 loops inside its own reasoning, much like thinking)
+  runs here: its loop is its own, and the result is what it submits.
+- **Harness loop:** the model has tools: `place` (a list), `remove` (its own placements), `look` (the view again,
+  after running the game for some ticks, showing where items went), and `submit`. Budget: **3 loops** to start
+  (a loop is place or remove, then look); submit ends it, and the last state is graded when the budget runs out.
+  Measures what a player does against a live game: build, watch, fix.
+
+Results always record the mode, so "internal loop, one shot" and "harness loop" are never compared as if they were
+the same thing.
 
 `look` shows the world, not the grade: belts with items on them, machines and their status, items on the ground.
 Whether the check passes is only revealed on submit. A variant that reveals the checks can be added later; it
@@ -194,11 +200,21 @@ does well on the tasks.
 4. Loop mode, then the picture view.
 5. The report, then other models (local Qwen, Inkling 2, Sonnet as a reference).
 
-## Open questions
+## Decisions (2026-11-26)
 
-- **Where it lives:** `spatial/` in this repo (reuses the scripts and the game install), or its own repo if it
-  grows into a public benchmark.
-- **Turn budget in loop mode**, and whether `look` costs a turn.
-- **How much of the rules the system prompt states.** Stating them (inserters pick from behind) measures following
-  instructions; leaving them out measures what the model knows. Probably both, as two prompt variants.
-- **Space Age entities** (the play worlds have the DLC): start with the base game's entities only.
+- **Where:** `spatial/` in this repo.
+- **Loop mode:** the harness loop and a model's own internal loop are different modes and recorded apart. The
+  harness loop starts at 3 loops.
+- **Rules in the prompt: both variants.** `rules=stated` (the prompt lists the mechanics the tasks touch) and
+  `rules=none` (it doesn't). Two more to come:
+  - `rules=lookup`: a tool the model can call to look up a mechanic, instead of having it in the prompt.
+  - **Discovery:** in the harness loop the game itself answers. With `rules=none`, a model can place an inserter,
+    `look`, see which way the items went, and correct it. Against a live game a model should be able to work the
+    rules out; the harness loop with no rules measures that.
+- **Entities:** base game only. The grader instance runs without Space Age; the tasks use base entities
+  (belts, undergrounds, splitters, inserters, burner and electric drills, stone furnaces, chests, poles).
+
+## Open questions
+- **The mechanics lookup tool:** what it answers (a fixed rules sheet by topic, or the game's own prototype data:
+  reach, supply area, underground length), and whether to add it after the first runs.
+- **A loop budget beyond 3**, once the first results show whether models use the loops they have.
