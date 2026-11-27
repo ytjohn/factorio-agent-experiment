@@ -122,7 +122,9 @@ for _,e in pairs(s.find_entities_filtered{{area=A}}) do
     local o={{name=e.name,type=e.type,position=e.position,direction=e.direction,locked=not e.minable_flag,
       box={{bb.left_top.x,bb.left_top.y,bb.right_bottom.x,bb.right_bottom.y}},status=e.status and ST[e.status] or nil}}
     if e.type=='transport-belt' or e.type=='underground-belt' or e.type=='splitter' then
-      o.left=lane(e.get_transport_line(1)) o.right=lane(e.get_transport_line(2)) end
+      o.left=lane(e.get_transport_line(1)) o.right=lane(e.get_transport_line(2))
+      local bn=e.belt_neighbours o.outs=#bn.outputs o.ins={{}}
+      for _,n in pairs(bn.inputs) do o.ins[#o.ins+1]=n.position end end
     if e.type=='underground-belt' then o.ug=e.belt_to_ground_type o.paired=e.underground_belt_neighbour~=nil end
     if e.type=='inserter' then o.pickup=e.pickup_position o.drop=e.drop_position
       o.held=e.held_stack.valid_for_read and e.held_stack.name or nil end

@@ -83,12 +83,55 @@ def alerts(view: dict) -> list[str]:
         if e.get("ug") and not e.get("paired"):
             groups.setdefault(f"underground-belt {e['ug']}: not paired", []).append(_p(e["position"]))
     out = [f"{len(ps)} {k} at {', '.join(ps)}" for k, ps in groups.items()]
+    out += mixed_lanes(view)
     ground = view.get("ground", [])
     if ground:
         items: dict[str, int] = {}
         for g in ground:
             items[g["item"]] = items.get(g["item"], 0) + g["count"]
         out.append("items on the ground: " + ", ".join(f"{n} {i}" for i, n in sorted(items.items())))
+    return out
+
+
+BELTS = ("transport-belt", "underground-belt", "splitter")
+
+
+def _key(p) -> tuple:
+    return (round(p["x"], 1), round(p["y"], 1))
+
+
+def mixed_lanes(view: dict) -> list[str]:
+    """Lanes carrying more than one item, reported where the mixing starts along the flow (a mixed belt none of whose
+    input belts is mixed), with how many belts are mixed in all."""
+    belts = {_key(e["position"]): e for e in view["entities"] if e["type"] in BELTS}
+
+    def mixed(e) -> bool:
+        return any(len(e.get(l) or {}) > 1 for l in ("left", "right"))
+
+    bad = [e for e in belts.values() if mixed(e)]
+    if not bad:
+        return []
+    starts = [e for e in bad if not any(mixed(belts[_key(p)]) for p in e.get("ins") or [] if _key(p) in belts)]
+    out = []
+    for e in sorted(starts, key=lambda e: (e["position"]["y"], e["position"]["x"])):
+        lanes = "; ".join(f"{l} lane: {_fmt(e[l])}" for l in ("left", "right") if len(e.get(l) or {}) > 1)
+        out.append(f"mixed lane starts at {_p(e['position'])} ({lanes})")
+    out.append(f"{len(bad)} belt(s) in all carry a mixed lane")
+    return out
+
+
+def belt_ends(view: dict) -> list[str]:
+    """Where each belt line ends (nothing continues in front): what arrives there, lane by lane."""
+    picks = {_tile(e["pickup"]): _p(e["position"]) for e in view["entities"] if e["type"] == "inserter" and e.get("pickup")}
+    out = []
+    for e in sorted(view["entities"], key=lambda e: (e["position"]["y"], e["position"]["x"])):
+        if e["type"] == "transport-belt" or (e["type"] == "underground-belt" and e.get("ug") == "output"):
+            if e.get("outs") == 0:
+                s = (f"{_p(e['position'])} facing {e['direction']}: left lane: {_fmt(e.get('left'))}; "
+                     f"right lane: {_fmt(e.get('right'))}")
+                if _tile(e["position"]) in picks:
+                    s += f" (the inserter at {picks[_tile(e['position'])]} picks up from here, so items may not stay)"
+                out.append(s)
     return out
 
 
@@ -128,10 +171,14 @@ def grid(view: dict, area: list) -> str:
 
 def render(view: dict, area: list, kind: str = "grid") -> str:
     if kind == "json":
-        ents = [{k: v for k, v in e.items() if k not in ("box",) and v not in (None, {}, [])} for e in view["entities"]]
+        ents = [{k: v for k, v in e.items() if k not in ("box", "ins", "outs") and v not in (None, {}, [])}
+                for e in view["entities"]]
         res: dict = {}
         for name, x, y in view["resources"]:
             res.setdefault(name, []).append([x, y])
-        return json.dumps({"alerts": alerts(view), "area": area, "entities": ents, "resource_tiles": res, "water_tiles": view.get("water", []),
+        return json.dumps({"alerts": alerts(view), "belt_ends": belt_ends(view), "area": area, "entities": ents, "resource_tiles": res, "water_tiles": view.get("water", []),
                            "on_ground": view.get("ground", [])}, separators=(",", ":"))
-    return "\n".join([alert_text(view), "", grid(view, area), "", LEGEND, "", "Entities:", *details(view)])
+    ends = belt_ends(view)
+    return "\n".join([alert_text(view), *(["", "Belt ends (where a belt line stops, lanes as seen looking along the flow):",
+                                          *["  " + x for x in ends]] if ends else []),
+                      "", grid(view, area), "", LEGEND, "", "Entities:", *details(view)])

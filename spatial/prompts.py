@@ -6,7 +6,7 @@ import hashlib
 
 from views import ALERT_STATUS, CONVENTIONS
 
-VIEW_VERSION = "alerts-1"   # bump when what a view shows changes (part of the prompt hash)
+VIEW_VERSION = "alerts-2-lanes"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
