@@ -782,9 +782,13 @@ belts suit bulk flows (ore, plates, science). What has to change then:
 
 **UDP notifications.** Polling is enough for walking/exploring. Add the
 listener when latency or RCON load matters, after fixing the failure
-notification contract (see handoff risks).
+notification contract (see the follow-up risks in docs/origins.md).
 
 ## Log
+
+The experiment log ends with E15 (2026-11-22). From then on, play sessions are recorded in
+`docs/sessions.toml` (sa-1 sessions 1-38, then sa-2) and summarised in `DEVELOPMENT-HANDOFF.md`.
+
 
 - 2026-11-22: mod 0.2.0 deployed (fleet, building verbs), 1.0.0 in source (deconstruct, requests); gateway (core, websocket server, client, tokens); spindle-next plugin and two controller dirs; E14 smoke runs, event-delivery loop and spend cap fixed, stocks/fetch.
 - 2026-11-21: E1 survey run over RCON; queue written.

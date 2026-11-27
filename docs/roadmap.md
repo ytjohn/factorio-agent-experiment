@@ -1,9 +1,27 @@
 # Roadmap: from scripted experiments to cooperating spindle-agents launching a rocket
 
-Status: draft, 2026-11-22. Companion files:
-- `docs/mod-api-v1.md`: what the mod must do before the play world freezes it.
-- `docs/missions.toml`: the mission ladder with exit criteria, checked by `scripts/progress.py`.
-- `scripts/tech_path.py`: remaining research and pack totals, read from the live game.
+## Status, 2026-11-26
+
+The goal is unchanged (agents cooperating to a rocket launch, a human able to watch). The route changed twice:
+
+| Phase (2026-11-22 plan) | What happened |
+|---|---|
+| P1 Mod v1 | Done: 1.0.0, 41 tests; frozen since. |
+| P2 Gateway | Done, and grew: 86 tools, jobs with chains, leases, checkpoints with a reviewer agent, a replay recorder for the web viewer. `lead.py` never became a client; the spindle controllers replaced it. |
+| P3 Play world | Done: `sa-1` (Space Age, enemies off). |
+| P4/P5 One, then two controllers | Done in sa-1 sessions 1-38: two leads (GLM Flash; later a local Qwen for lead-b) and a Sonnet reviewer. Red science ~18/min, green 4-6/min; free-designed replacement areas piled up with no output. |
+| P6 Climb | Replaced (below). |
+
+**Since sa-2 (2026-11-26): the playbook.** The agents build Nilaus's city-block base from a fixed build order,
+with Phase 1's materials handed over as a kit; the gateway guards the templates and writes each step's brief
+([playbook.md](playbook.md)). The mission ladder is `docs/missions-playbook.toml` (P1a power and plates through
+P2 launch). Current state and next steps: [DEVELOPMENT-HANDOFF.md](../DEVELOPMENT-HANDOFF.md).
+
+**Answered since the plan:** the gateway interface is a websocket with a spindle-next channel plugin
+(`spindle-plugin/`); controllers default to otari GLM Flash with a per-controller daily spend cap; the operator
+writes a brief per session, and the playbook generates the step briefs.
+
+The rest of this file is the 2026-11-22 plan as written.
 
 ## Goal
 

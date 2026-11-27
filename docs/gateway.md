@@ -1,6 +1,7 @@
 # Gateway: one service between Factorio and the spindle-agents
 
-Status: built 2026-11-22 (`scripts/gateway.py`, `gateway_core.py`, `gateway_client.py`, `spindle-plugin/`); see E14 in experiments.md. Reference runtime: **spindle-next** (`~/projects/spindle-next`,
+Status: built 2026-11-22 (`scripts/gateway.py`, `gateway_core.py`, `gateway_client.py`, `spindle-plugin/`); see E14 in experiments.md.
+The design below still holds; "Since the first build" at the end lists what was added and what turned out differently. Reference runtime: **spindle-next** (`~/projects/spindle-next`,
 public surface `src/api.ts`, channel plugins per `docs/plugins.md`). The gothmud plugin is the
 precedent for the spindle side. See `roadmap.md` for phases and `mod-api-v1.md` for the mod.
 
@@ -20,8 +21,9 @@ gateway (Python, one process)
 Factorio headless server + fv_embodied_agent mod v1
 ```
 
-The gateway is the only RCON client. Experiment scripts and `lead.py` become gateway clients
-too, so nothing drives a body behind the gateway's back.
+The gateway is the only RCON client while it runs, so nothing drives a body behind its back. (`lead.py` never
+became a client; it is retired. Operator scripts such as `stock_kit.py` talk RCON directly with the gateway
+stopped or idle.)
 
 ## Connection and auth
 
@@ -152,9 +154,11 @@ jobs), `cancel_job`.
 
 ## Worlds
 
-- `scripts/new_world.sh <world_id> [--seed N] [--bodies 10]`: map generation settings with
-  enemies off, new save, start server, spawn bodies via mod v1 `spawn_agent`, write
-  `state/<world_id>/world.toml` (seed, bodies, initial leases), take a baseline.
+- `scripts/new_world.py <world_id> [--seed N] [--bodies N] [--space-age] [--split lead-a:2,lead-b:2]
+  [--no-cliffs] [--playbook ANCHOR]`: map generation settings with enemies off (`worlds/<id>/`), new save,
+  start server, skip the freeplay intro, spawn bodies via mod v1 `spawn_agent`, write
+  `worlds/<id>/world.json` and `state/<world_id>/` (seed, bodies, initial leases). For a playbook world,
+  `scripts/playbook_world.py` runs it with the kit and the steam block's block in one go.
 - All gateway state lives under `state/<world_id>/`. Nothing assumes coordinates from another
   world; layouts find sites by search (`find_site`, `find_steam_site`).
 - If the gateway sees a different map than its `world_id` (seed or save mismatch), every
@@ -181,3 +185,29 @@ spindle-plugin/        plugin.ts, channel/, extension/ (TypeScript, against spin
 3. `new_world.sh` and a fresh play world.
 4. spindle-next plugin: channel, `fac_*` tools from the listing, `fac_wait`, guards, spend cap.
 5. One controller on M1, then two.
+
+## Since the first build (to 2026-11-26)
+
+- **Tools:** 86, listed by the gateway at connect (`fac_*` in the plugin). Reads, instant tools and jobs
+  (`kind` in the listing). Notable additions: `fac_playbook` (status, next, brief, take), `fac_place_template`,
+  `fac_build_plan`, `fac_plan_status`, `fac_check_ports`, `fac_trace_belt`, `fac_check_connections`,
+  `fac_place_belt` / `place_underground` / `place_pipe` / `place_pole_line`, `fac_pickup_area`, `fac_report`,
+  `fac_review`, `fac_note` and lesson curation.
+- **Chains:** any job takes `then: [{tool, args}, ...]` (up to 8 more steps on the same body). Read steps run
+  inline and their results go into the chain summary. The lead is woken once: when the chain is done, a step
+  fails, or the next step can't start.
+- **The kit:** build jobs short of items fetch them from the kit depot's chests and carry on (`MissingItems`,
+  up to 6 rounds).
+- **Checkpoints:** every 20 min the reviewer gets a factory report (rates, missions, critical checks, stalls,
+  connections, manual work, `playbook_ports`) and writes a review; leads get its improvements as messages.
+- **Critical checks** (`scripts/critical.py`): power and fuel the factory stops without; open ones come first
+  in every lead's right-now line.
+- **The right-now line:** before each model call the plugin renders the controller's state (clock, power,
+  bodies and idle time, critical items, plans) from `right_now`.
+- **Idle and world scans:** a body idle 3 min wakes its lead; every 5 min the gateway scans charted chunks
+  and announces new ore patches.
+- **Template guard** (`scripts/template_guard.py`): inside a built playbook block, only moves toward the plan
+  pass.
+- **Missions:** the ladder is chosen per world in `state/<world>/world-config.json` (the playbook world uses
+  `docs/missions-playbook.toml`); mission claims are in place but little used.
+- **Delivery:** wake events coalesce over 15 s (`coalesce_ms` in each `agent.yaml`), not 3 s.

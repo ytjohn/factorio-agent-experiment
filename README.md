@@ -1,6 +1,8 @@
 # Factorio Agents server
 
-For development goals, mod internals, source changes, API examples, testing and next experiments, start with [DEVELOPMENT-HANDOFF.md](DEVELOPMENT-HANDOFF.md).
+LLM agents directing embodied characters in a shared Factorio world, building Nilaus's city-block base.
+For the project's state, how to run a session, and where the code is, start with
+[DEVELOPMENT-HANDOFF.md](DEVELOPMENT-HANDOFF.md). This README covers the game server and the viewer.
 
 The user service is installed at
 `~/.config/systemd/user/factorio-agent-headless.service` for manual starts only.
@@ -38,32 +40,34 @@ Alternatively, run the server directly from this folder with the service stopped
 ```
 
 The launcher uses `~/Downloads/factorio/factorio-headless` (2.1.24), listens on
-`0.0.0.0:34197` (UDP), and loads `data/saves/freeplay-one-with-agents.zip` with
-FV Embodied Agent 0.1.4. The save, mod, and mod settings were copied from the
-regular Factorio installation. Runtime files, logs, and autosaves stay in `data/`.
+`0.0.0.0:34197` (UDP), and loads the play world named in `data/current-save`
+(written by `scripts/new_world.py`; currently `data/saves/sa-2.zip`) with
+FV Embodied Agent 1.0.0 and the Space Age mods. Runtime files, logs, and autosaves stay in `data/`.
 
 In the Factorio 2.1.24 client, choose **Multiplayer → Connect to address**:
 
 - On this computer: `127.0.0.1:34197`
 - On another computer: `<server-LAN-IP>:34197`
 
-Enable the same mod version in the client (the regular installation already has
-it). The server is advertised on LAN, not on the public server list. Connections
+Enable the same mods in the client: Space Age, and `fv_embodied_agent_1.0.0.zip` copied from
+`data/mods/` into the client's mods folder (it is not on the mod portal). The server is advertised on LAN, not on the public server list. Connections
 require a valid Factorio account. If connecting from another machine, UDP 34197
 must be reachable through the host firewall.
 
 When running directly, press Ctrl+C to stop cleanly and save progress to the loaded save.
 It keeps running with no players connected (`auto_pause: false`). Each launch loads the named save.
 
-To start from a known point, restore a baseline while the server is stopped:
+To start from a known point, restore a baseline while the server is stopped. `save` and
+`restore` work on the current world's save (`data/current-save`), so restoring another world's
+baseline (e.g. `sa-1-after-s38`) overwrites the current world: point `data/current-save` at a
+new save name first, or pass `SAVE=...`.
 
 ```bash
 scripts/baseline.sh list
-scripts/baseline.sh restore 2026-11-21-start
+scripts/baseline.sh save sa-2-after-s4 "sa-2 after session 4"
+scripts/baseline.sh restore NAME
 systemctl --user start factorio-agent-headless.service
 ```
-
-`scripts/baseline.sh save NAME "note"` records a new one. See DEVELOPMENT-HANDOFF.md.
 
 Local RCON (127.0.0.1:27015) is enabled when `.env` sets `RCON_PASSWORD`
 (see `.env.example`); query with `scripts/rcon.py --agent-list`.

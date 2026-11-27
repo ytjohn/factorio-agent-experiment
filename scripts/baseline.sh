@@ -14,7 +14,10 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-SAVE="${SAVE:-$ROOT/data/saves/freeplay-one-with-agents.zip}"
+# The working save is the play world in data/current-save (as start-server.sh loads it); SAVE= overrides it.
+DEFAULT_SAVE="$ROOT/data/saves/freeplay-one-with-agents.zip"
+[[ -f "$ROOT/data/current-save" ]] && DEFAULT_SAVE="$(head -1 "$ROOT/data/current-save")"
+SAVE="${SAVE:-$DEFAULT_SAVE}"
 BASELINES="$ROOT/baselines"
 BACKUPS="$ROOT/data/saves/backups"
 UNIT=factorio-agent-headless.service
