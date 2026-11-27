@@ -433,6 +433,10 @@ def goto(d: Driver, agent: str, x: float, y: float) -> dict:
     if not goal:
         raise A.ActionError(f"no free spot near ({x}, {y})")
     start = A.position(d, agent)
+    # Already there: the pathfinder answers no_path for a goal under the body's feet, which failed the job and
+    # stopped its chain (lesson L60; sa-2: 9 such goto failures at distance 0-1).
+    if A.dist(start, goal) <= 1.5 or A.dist(start, {"x": x, "y": y}) <= 1.5:
+        return {"arrived": start, "distance": 0, "inventory": A.inventory(d, agent)}
     res = A.walk(d, agent, goal, timeout_s=A.dist(start, goal) / 5 + 60)
     if res["status"] != "completed":
         raise A.ActionError(f"goto failed: {res}")

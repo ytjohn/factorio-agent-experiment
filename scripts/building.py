@@ -143,7 +143,7 @@ def place(d: Driver, agent: str, entity: str, pos: dict, direction=None) -> dict
     B._need(d, agent, {entity: 1})
     B._near(d, agent, pos)
     try:
-        r = A.place(d, agent, entity, pos, _dir(direction))
+        r = A.place(d, agent, entity, pos, _dir(direction), exact="snap")
     except A.ActionError as exc:
         if "Cannot place" not in str(exc):
             raise
@@ -154,8 +154,14 @@ def place(d: Driver, agent: str, entity: str, pos: dict, direction=None) -> dict
         away = {"x": pos["x"] + dx / n * 4, "y": pos["y"] + dy / n * 4}
         spot = A.free_spot(d, "character", away, radius=3) or away
         A.walk(d, agent, spot, timeout_s=30)
-        r = A.place(d, agent, entity, pos, _dir(direction))
-    return {"placed": entity, "at": r["position"], "inventory_left": A.inventory(d, agent).get(entity, 0)}
+        r = A.place(d, agent, entity, pos, _dir(direction), exact="snap")
+    out = {"placed": entity, "at": r["position"], "inventory_left": A.inventory(d, agent).get(entity, 0)}
+    if r.get("snapped_from"):
+        out["snapped_from"] = r["snapped_from"]
+        out["NOTE"] = (f"the game put it at ({r['position']['x']},{r['position']['y']}), the nearest tile grid it "
+                       f"fits (a {entity} can't sit at ({pos['x']},{pos['y']})): it is placed. If that spot is "
+                       "wrong, pick it up there.")
+    return out
 
 
 def place_many(d: Driver, agent: str, entity: str, positions: list, direction=None) -> dict:
@@ -301,10 +307,18 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
     replaced = []
     # An unpaired exit already there (a playbook block's port: the block ends in the exit, the feed brings the
     # entrance) is kept and the entrance pairs with it.
+    # Likewise an entrance already there facing this way (an earlier, interrupted try; sa-2 s4: two refusals).
+    # A pair already joined end to end is fine as it is.
     exit_there = [t for t in (occ[1] if len(occ) > 1 else []) or [] if t.get("name") == entity
-                  and t.get("ug") == "output" and t.get("d") == flow and not t.get("paired")]
-    if exit_there:
-        occ = [occ[0], [t for t in occ[1] if t not in exit_there]]
+                  and t.get("ug") == "output" and t.get("d") == flow]
+    entrance_there = [t for t in (occ[0] if occ else []) or [] if t.get("name") == entity
+                      and t.get("ug") == "input" and t.get("d") == flow]
+    if exit_there and entrance_there and exit_there[0].get("paired") and entrance_there[0].get("paired"):
+        return {"entrance": a, "exit": b, "flow": DIRWORD.get(flow), "paired": True, "already_there": True}
+    exit_there = [t for t in exit_there if not t.get("paired")]
+    entrance_there = [t for t in entrance_there if not t.get("paired")]
+    if exit_there or entrance_there:
+        occ = [[t for t in occ[0] if t not in entrance_there], [t for t in occ[1] if t not in exit_there]]
     for p, label, things in ((a, "entrance", occ[0] if occ else []), (b, "exit", occ[1] if len(occ) > 1 else [])):
         hard = [t for t in things or [] if t.get("type") != "transport-belt"]
         if hard:
@@ -321,7 +335,8 @@ def place_underground(d: Driver, agent: str, entrance: dict, exit_: dict, entity
         if things:
             pickup(d, agent, "transport-belt", p)
             replaced.append({"x": p["x"], "y": p["y"]})
-    place(d, agent, entity, a, flow)
+    if not entrance_there:
+        place(d, agent, entity, a, flow)
     if not exit_there:
         place(d, agent, entity, b, OPPOSITE[flow])
     st = d.lua("local o={} for _,p in pairs(helpers.json_to_table([==[" + json.dumps([a, b]) + "]==])) do "

@@ -747,3 +747,22 @@ harness_issues = [
   "Fixed after (this commit): a kit retry fetched only the first shortfall; a job running short again failed raw.",
   "scoop: 63 jobs taking items off belts by hand (lead-a, e.g. 12 at (-194,-43) by NN14): hands, not a feed.",
 ]
+
+[[session]]
+name = "sa-2 session 4"
+from = "2026-11-26T18:52"
+to = "2026-11-26T19:27"
+summary = "PORT CHECK SESSION, cut short at 35 of 45 min (the operator's Claude session was interrupted; a first start at 18:16 was stopped at 11 min by a low-memory reap). New: fac_check_ports (each input port against what its template says it carries). lead-b took p1-smelting-copper's ports from 0/8 to 6/8 fed: underground entrances for the copper-ore ports and the copper ore lifted off the coal trunk; port pair 1 is still mixed (coal on copper-ore-in, copper ore on coal-in). lead-a placed the 6 top entrances for p1-smelting-iron-a (first start), then lost most of the session to one runaway model call and a restart; NN34 is still 1/8 fed, its splitter spine around (-45,-29.5) tangled with its earlier lines."
+harness = "Commit bbde387 (port check, medium poles default, underground entrance onto an existing exit) + sa2-session-4 brief. Cost lead-a $0.17, lead-b $0 (local), reviewer $0.27."
+judgement = [
+  "The port check was used as meant: both leads and the reviewer quoted its tiles and fixes (the reviewer named the joins to lift), and copper's ports went 0/8 -> 6/8.",
+  "First chains: lead-b chained underground placements on both bodies (its first try refused for a trace_belt step inside the chain).",
+  "Thinking runaway, not a network hang: lead-a's 'stuck' call was 49,152 output tokens of reasoning (150k chars, 10 min) ending at the length limit with no tool call; lead-b hit its 32,768 limit twice and took 2-7 min per turn. GLM Flash and Qwen Flash-Next both at thinking_level high.",
+]
+harness_issues = [
+  "Fixed after: reads (trace_belt, check_ports) may be chain steps; their results come back in the chain summary.",
+  "Fixed after: fac_place_underground keeps an end already there facing the pair's way (2 refusals), and a pair already joined is reported as such.",
+  "Fixed after: a placement the game snaps up to half a tile succeeds and says where it landed (was an error; lessons L61/L63 worked around it).",
+  "Fixed after: goto already at its destination failed with no_path and stopped its chain (lesson L60; 9 such failures). L59-L61, L63 retired.",
+  "Open: runaway reasoning at thinking_level high (see judgement).",
+]

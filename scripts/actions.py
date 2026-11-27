@@ -127,13 +127,20 @@ def free_spot(d: Driver, entity: str, near: dict, radius: float = 8) -> dict | N
     ) or None
 
 
-def place(d: Driver, agent: str, entity: str, pos: dict, direction: int | None = None, exact: bool = True) -> dict:
-    """Place from inventory. With exact=True, a placement the engine/mod moved elsewhere is an error."""
+def place(d: Driver, agent: str, entity: str, pos: dict, direction: int | None = None,
+          exact: bool | str = True) -> dict:
+    """Place from inventory. With exact=True, a placement the engine/mod moved elsewhere is an error.
+    exact="snap": a move of up to half a tile on each axis (the entity's grid) is fine and reported as snapped_from
+    (sa-2 s4: splitters asked at a half tile landed beside it and were reported failed, then placed again)."""
     args = [entity, pos] + ([direction] if direction is not None else [])
     r = _ok(d.call(agent, "place_entity", *args), f"place {entity}")
     got = r.get("position") or pos
-    if exact and dist(got, pos) > 0.01:
-        raise ActionError(f"{entity} placed at {got}, not requested {pos}")
+    moved = dist(got, pos) > 0.01
+    if moved and exact == "snap" and abs(got["x"] - pos["x"]) <= 0.51 and abs(got["y"] - pos["y"]) <= 0.51:
+        return {"position": got, "raw": r, "snapped_from": {"x": pos["x"], "y": pos["y"]}}
+    if exact and moved:
+        raise ActionError(f"{entity} placed at {got}, not requested {pos}: it stands there now (pick it up there "
+                          "if that spot is wrong)")
     return {"position": got, "raw": r}
 
 

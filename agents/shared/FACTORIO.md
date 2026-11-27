@@ -47,8 +47,9 @@ right and its input is wrong.
 - **Chain a body's work: `then`.** Every job takes `then: [{tool, args}, ...]`, more jobs for the same body
   to run in order without waiting for you, e.g. `fac_goto` ... `then: [{"tool": "build_plan", "args":
   {"plan_id": "..."}}, {"tool": "place_belt", "args": {...}}]`. You are woken once: when the chain is done
-  (every step listed) or when a step fails (the rest doesn't run; the result says which). Give each body a
-  chain long enough to last until your next turn.
+  (every step listed) or when a step fails (the rest doesn't run; the result says which). Reads can be
+  steps too (`trace_belt`, `check_ports` after a build): their results come back in the chain summary.
+  Give each body a chain long enough to last until your next turn.
 - **Building takes from the kit by itself.** A build job (`fac_build_plan`, `fac_place_belt`,
   `fac_place_pipe`, `fac_place`, ...) short of items walks to the kit depot, takes what it needs and carries
   on; `fac_build_plan` keeps fetching and building until the plan is done or the kit is out. No separate
@@ -102,7 +103,8 @@ Picking up a working production machine is noted to the other lead and the revie
 - **`fac_check_ports <template>` after building a feed.** Per input port: fed, unfed (the tile your belt
   must end on, or the underground entrance to place), wrong_item (where the item joins), unpowered
   drills. A belt job ending at a port reports the same as `ports_here`. A block's port is an underground
-  exit already in place: `fac_place_underground` with that tile as exit places only the entrance.
+  exit already in place: `fac_place_underground` with that tile as exit places only the entrance (an end
+  already standing there, facing the pair's way, is kept).
 - A belt that ends into the SIDE of another belt puts its items onto the near lane only.
 
 ## Working with the other controller

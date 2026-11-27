@@ -40,6 +40,8 @@ POLL_S = 20
 SUMMARY_S = 300
 KIT_ROUNDS = 6           # build_plan: fetch-from-the-kit-and-build rounds in one job
 CHAIN_MAX = 8            # jobs a lead can queue on a body after the first ("then")
+CHAIN_NO_READ = {"wait", "right_now", "messages"}   # reads that make no sense mid-chain
+CHAIN_READ_CHARS = 1500  # a read's result kept in the chain summary (sa-2 s4: lead-b ended a chain with a trace)
 WORLD_SCAN_S = 300       # charted chunks (bodies, radars, players) scanned for resource patches this often
 IDLE_WAKE_S = 180        # a held body idle this long wakes its lead (once per idle stretch); pool bodies wake all leads
 CRITICAL_S = 120         # critical checks re-measured this often; a change wakes every controller
@@ -508,8 +510,9 @@ class Gateway:
                 props["note"] = {"type": "string", "description": "Optional short line the body says in game chat"}
                 props["then"] = {"type": "array", "description": (
                     "Optional: more jobs for this body to run after this one, in order, without waiting for "
-                    "you: [{\"tool\": \"build_plan\", \"args\": {\"plan_id\": \"...\"}}, ...]. You are woken "
-                    "once, when the chain finishes or a step fails (the rest then doesn't run)."),
+                    "you: [{\"tool\": \"build_plan\", \"args\": {\"plan_id\": \"...\"}}, ...]. Reads (e.g. "
+                    "trace_belt, check_ports) may be steps too: their results come back in the summary. You are "
+                    "woken once, when the chain finishes or a step fails (the rest then doesn't run)."),
                     "items": {"type": "object", "properties": {"tool": {"type": "string"}, "args": {"type": "object"}},
                               "required": ["tool"]}}
             out.append({"name": t.name, "kind": t.kind, "description": t.description,
@@ -578,8 +581,8 @@ class Gateway:
                 raise ToolError("bad_args", f"then[{i}]: {{tool, args}}")
             name = str(st["tool"]).removeprefix("fac_")
             t = self.tools.get(name)
-            if not t or t.kind != "job":
-                raise ToolError("bad_args", f"then[{i}]: {name} is not a job tool")
+            if not t or t.kind not in ("job", "read") or name in CHAIN_NO_READ:
+                raise ToolError("bad_args", f"then[{i}]: {name} is not a job or read tool")
             a = dict(st.get("args") or {})
             a.pop("then", None)
             if a.get("body", body) != body:
@@ -591,20 +594,32 @@ class Gateway:
         return steps
 
     def _continue_chain(self, job: "Job", view: dict) -> bool:
-        """After a step finished: start the next one (no wake). False if the chain ends or can't go on."""
+        """After a step finished: start the next one (no wake). False if the chain ends or can't go on.
+        Read steps (a trace after a build) run here, in order, and their results go into the chain summary."""
         if job.state != "done" or not job.chain:
             return False
-        nxt, rest = job.chain[0], job.chain[1:]
+        done = job.chain_done + [_step_view(view)]
+        rest = list(job.chain)
+        while rest and self.tools[rest[0]["tool"]].kind == "read":
+            st = rest.pop(0)
+            try:
+                res = self.call(job.controller, st["tool"], dict(st["args"]))
+                done.append({"tool": st["tool"], "state": "done", "read": _shrink(res, CHAIN_READ_CHARS)})
+            except ToolError as exc:
+                done.append({"tool": st["tool"], "state": "failed", "error": f"{exc.code}: {exc}"[:300]})
+        if not rest:                            # the chain ended on reads: wake once with all of it
+            self.emit(job.controller, "wake", "job", job={**view, "chain": {"done": done, "all_done": True}})
+            return True
+        nxt, rest = rest[0], rest[1:]
         t = self.tools[nxt["tool"]]
         try:
             self.require_lease(job.controller, job.body)
-            self.start_job(job.controller, t, {**nxt["args"], "body": job.body},
-                           chain=rest, chain_done=job.chain_done + [_step_view(view)])
+            self.start_job(job.controller, t, {**nxt["args"], "body": job.body}, chain=rest, chain_done=done)
             return True
         except ToolError as exc:
             # the next step couldn't start: wake the lead with why, as a failed step
             self.emit(job.controller, "wake", "job", job={
-                **view, "chain": {"done": job.chain_done + [_step_view(view)],
+                **view, "chain": {"done": done,
                                   "stopped_at": {"tool": nxt["tool"], "args": nxt["args"],
                                                  "error": f"{exc.code}: {exc}"[:300]},
                                   "not_run": rest}})
@@ -2437,7 +2452,8 @@ def _set_splitter(g, c, a):
       "(same row or column; yellow: up to 5 tiles apart). Flows entrance -> exit; checks the pair connected. Lay "
       "fac_place_belt up to the entrance and on from the exit. (fac_place can't make the exit end.) An end on a belt "
       "of this line (facing the same way) replaces it, as in the game; any other building there is named and refused. "
-      "A playbook block's port is an exit already in place: give it as exit and only the entrance is placed.",
+      "An end already there facing the pair's way is kept (a playbook block's port is an exit already in place: "
+      "give it as exit and only the entrance is placed).",
       {"entrance": POS, "exit": POS, "entity": {"type": "string", "description": "underground-belt (default)"}},
       ["entrance", "exit"])
 def _underground(g, c, a):

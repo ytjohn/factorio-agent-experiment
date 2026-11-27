@@ -134,19 +134,11 @@
   "from": "p2d71c6"
  },
  {
-  "id": "L59",
-  "text": "place_pole_line lays SMALL poles only and fails on missing smalls even when you hold big poles; for a long trunk use explicit place_many with big poles every ~28 tiles instead.",
-  "by": "lead-a",
+  "id": "L62",
+  "text": "To feed a template port whose exit underground arrives flowing east, place a fresh underground-belt entrance facing east; fac_rotate on an underground refuses to reach that axis (it cycles north/south) and silently leaves it wrong \u2014 pick it up and place it with direction=east instead.",
+  "by": "lead-b",
   "curated_by": "reviewer",
-  "t": 1795723354,
-  "from": "p935c37"
- },
- {
-  "id": "L60",
-  "text": "A goto that is already at its destination completes instantly and does not run its then-chain: start the chain with the real work tool.",
-  "by": "lead-a",
-  "curated_by": "reviewer",
-  "t": 1795727691,
-  "from": "p3a1792"
+  "t": 1795736134,
+  "from": "pe4cfaa"
  }
 ]
