@@ -231,7 +231,10 @@ class Attempt:
         (x0, y0), (x1, y1) = self.area
         counts = self._counts()
         ok_specs, results = [], []
-        for i, p in enumerate(placements):
+        for i, p in enumerate(placements if isinstance(placements, list) else [placements]):
+            if not isinstance(p, dict):
+                results.append({"i": i + 1, "error": "each placement must be an object with name, position, direction"})
+                continue
             name = p.get("name")
             try:
                 pos = _pos(p.get("position"))
@@ -291,12 +294,18 @@ class Attempt:
         return out
 
     def remove(self, positions: list) -> list[dict]:
+        good, bad = [], []
+        for p in positions if isinstance(positions, list) else [positions]:
+            try:
+                good.append(_pos(p))
+            except (TypeError, KeyError, ValueError, IndexError, AttributeError):
+                bad.append({"position": p, "error": "position must be [x, y]"})
         res = self.g.lua(REMOVE_LUA.format(surface=json.dumps(self.surface),
                                            units=_lua_val({str(u): True for u in self.mine}),
-                                           positions=_lua_val([_pos(p) for p in positions])))
+                                           positions=_lua_val(good))) if good else []
         for r in res:
             self.mine.pop(r.get("unit"), None)
-        return [{k: v for k, v in r.items() if k != "unit"} for r in res]
+        return [{k: v for k, v in r.items() if k != "unit"} for r in res] + bad
 
     def run(self, ticks: int | None = None) -> int:
         return self.g.run_ticks(ticks or self.t.get("ticks", 1800))
