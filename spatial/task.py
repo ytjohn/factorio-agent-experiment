@@ -214,6 +214,7 @@ class Attempt:
         r = g.lua(SETUP_LUA.format(t=_lua_val(spec)))
         if r and r.get("errors"):
             raise RuntimeError(f"task {task['id']} setup: {r['errors']}")
+        g.run_ticks(1)      # power sources charge and statuses settle, so the first view doesn't show false alerts
 
     # ------------------------------------------------------------------ the model's moves
     def _counts(self) -> dict:

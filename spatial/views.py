@@ -67,6 +67,36 @@ def details(view: dict) -> list[str]:
     return out
 
 
+# The statuses the game marks with an icon over the entity (alt mode). Idle or waiting states are not alerts.
+ALERT_STATUS = {"no_power": "no power", "low_power": "low power", "no_fuel": "no fuel",
+                "waiting_for_space_in_destination": "output full", "no_minable_resources": "nothing to mine"}
+
+
+def alerts(view: dict) -> list[str]:
+    """What a player sees flagged at a glance: status icons, items on the ground, underground ends with no partner.
+    Never the grade."""
+    groups: dict[str, list[str]] = {}
+    for e in sorted(view["entities"], key=lambda e: (e["position"]["y"], e["position"]["x"])):
+        st = e.get("status")
+        if st in ALERT_STATUS and not (e["type"] == "inserter" and st not in ("no_power", "low_power", "no_fuel")):
+            groups.setdefault(f"{e['name']}: {ALERT_STATUS[e['status']]}", []).append(_p(e["position"]))
+        if e.get("ug") and not e.get("paired"):
+            groups.setdefault(f"underground-belt {e['ug']}: not paired", []).append(_p(e["position"]))
+    out = [f"{len(ps)} {k} at {', '.join(ps)}" for k, ps in groups.items()]
+    ground = view.get("ground", [])
+    if ground:
+        items: dict[str, int] = {}
+        for g in ground:
+            items[g["item"]] = items.get(g["item"], 0) + g["count"]
+        out.append("items on the ground: " + ", ".join(f"{n} {i}" for i, n in sorted(items.items())))
+    return out
+
+
+def alert_text(view: dict) -> str:
+    a = alerts(view)
+    return "Alerts: " + ("none" if not a else "\n  " + "\n  ".join(a))
+
+
 def grid(view: dict, area: list) -> str:
     (x0, y0), (x1, y1) = area
     w, h = int(x1 - x0), int(y1 - y0)
@@ -102,6 +132,6 @@ def render(view: dict, area: list, kind: str = "grid") -> str:
         res: dict = {}
         for name, x, y in view["resources"]:
             res.setdefault(name, []).append([x, y])
-        return json.dumps({"area": area, "entities": ents, "resource_tiles": res, "water_tiles": view.get("water", []),
+        return json.dumps({"alerts": alerts(view), "area": area, "entities": ents, "resource_tiles": res, "water_tiles": view.get("water", []),
                            "on_ground": view.get("ground", [])}, separators=(",", ":"))
-    return "\n".join([grid(view, area), "", LEGEND, "", "Entities:", *details(view)])
+    return "\n".join([alert_text(view), "", grid(view, area), "", LEGEND, "", "Entities:", *details(view)])

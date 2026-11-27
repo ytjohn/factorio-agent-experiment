@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 
-from views import CONVENTIONS
+from views import ALERT_STATUS, CONVENTIONS
+
+VIEW_VERSION = "alerts-1"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
@@ -81,5 +83,6 @@ TOOLS = [
 
 def prompt_hash(mode: str, rules: str) -> str:
     h = hashlib.sha256("\x00".join([SYSTEM, RULES if rules == "stated" else "", CONVENTIONS,
-                                    ONESHOT_ANSWER if mode == "oneshot" else LOOP_ANSWER, str(TOOLS)]).encode())
+                                    ONESHOT_ANSWER if mode == "oneshot" else LOOP_ANSWER, str(TOOLS),
+                                    VIEW_VERSION, str(ALERT_STATUS)]).encode())
     return h.hexdigest()[:12]
