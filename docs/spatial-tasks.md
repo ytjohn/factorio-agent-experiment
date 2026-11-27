@@ -1,0 +1,204 @@
+# Spatial tasks: can a model build by hand?
+
+Status: design, 2026-11-26. Nothing built yet.
+
+## Why
+
+Four sa-2 sessions and 38 on sa-1 point the same way. Models handle intent well: they pick up goals, coordinate,
+adapt, and push progress along by brute force (hand-feeding, more bodies). They fail at spatial construction:
+which way a belt flows, which lane an item lands on, which side an inserter picks from, what a splitter does, how
+far a pole reaches. Almost every free-hand failure in the play sessions was geometry.
+
+The play sessions can't measure that cleanly. One geometry mistake costs a 45-minute session, its cause is buried
+under walking, inventory, leases and jobs, and every session also found harness bugs. A placement failure and a
+harness failure looked the same, so a model comparison (GLM against a looping model such as Inkling 2) could never
+be fair.
+
+This splits the project's questions in two:
+
+- **Can a model play Factorio?** Spatial tasks (this document): short, isolated, graded by the game.
+- **Can a Factorio playthrough be scripted?** Whatever the harness automates (the gateway, the playbook). Useful,
+  but it measures the harness, not the model.
+
+Spatial tasks also give the benchmark the project wanted (docs/benchmark.md) and, later, an environment for RL.
+
+## What a task is
+
+A small, fixed piece of a factory with one thing to build:
+
+- **Setup:** an area (at most about 32x32 tiles) with what is already there: resources, machines, belts, chests,
+  obstacles (rocks, water, a building to route around). Pre-placed entities are locked: the model can't remove them.
+- **Goal:** one sentence a player would understand, e.g. "Get coal from the drill to the furnace's fuel slot."
+- **Allowed items:** what the model may place, with counts (e.g. 40 transport-belt, 2 underground-belt pairs,
+  4 inserters). Counts make "build a belt around the whole map" fail.
+- **Check:** what the game must show after N ticks (below).
+- **A reference solution** that passes and **known-wrong solutions** that fail (the grader's own tests).
+
+Nothing about bodies: no walking, no reach, no inventory beyond the allowed items, no crafting, no power
+infrastructure unless the task is about power. A failure can only be the model's placement.
+
+### Task file
+
+One TOML file per task in `spatial/tasks/`:
+
+```toml
+id = "belt-turn-01"
+title = "Drill to chest, around a corner"
+goal = "Get the iron ore the drill mines into the chest."
+area = [[0, 0], [16, 12]]            # tiles; the model may place only inside
+ticks = 1800                          # 30 s of game time, then check
+allowed = { "transport-belt" = 30 }
+
+[[given]]                             # locked
+name = "burner-mining-drill"; position = [2, 2]; direction = "east"; fuel = { coal = 20 }
+[[given]]
+name = "wooden-chest"; position = [13.5, 9.5]
+[[resource]]
+name = "iron-ore"; area = [[1, 1], [5, 5]]; amount = 5000
+
+[[check]]
+kind = "items_in"; entity = "wooden-chest"; at = [13.5, 9.5]; item = "iron-ore"; at_least = 5
+```
+
+Check kinds (each a few lines of Lua in the grader):
+
+| kind | passes when |
+|---|---|
+| `items_in` | an entity holds at least N of an item (chest, furnace input or fuel slot, assembler input) |
+| `lane_only` | the belt at a tile carries only the listed items, on either lane or a named lane |
+| `lanes_split` | two belts (or two lanes) each carry only their own item |
+| `powered` | every listed entity has power (status not no_power or low_power) |
+| `working` | at least N of the listed machines report working |
+| `nothing_on_ground` | no items spilled on the ground in the area (a drill or inserter dropping onto nothing) |
+| `within_budget` | placed counts are within `allowed` (always on) |
+
+A result reports every check, not only the first failure, plus measured numbers (items delivered, per-lane
+contents), so partial credit and error categories come from the same run.
+
+## What the model sees
+
+The same task can be shown three ways. Comparing them answers whether the limit is the model or what it is shown.
+
+1. **JSON:** entities with name, position, direction, and for belts their lane contents. This is what the play
+   leads get from `fac_entities` today.
+2. **Text grid:** one character per tile, coordinates on the edges, a legend:
+
+   ```
+        0123456789012345
+      0 ................
+      1 .ooooo..........
+      2 .oDDDo..........     D drill (facing >)   o iron ore    # rock
+      3 .oDDD>..........     > v < ^ belt flowing that way
+      4 .ooooo...##.....     C chest   F furnace   i inserter (arrow = where it drops)
+      ...
+   ```
+
+   Multi-tile entities draw their footprint; facing and drop points are marked. Lane contents are listed under the
+   grid ("(6,3) left lane: 4 iron-ore").
+3. **Picture:** a rendered PNG of the area (scripts/render_map.py draws from game data) for vision models.
+
+Every view states the conventions once: coordinates are tile centres (x.5) for 1x1 entities, north is up (y grows
+south), and directions are north/east/south/west.
+
+## What the model does
+
+**Placements**, as JSON:
+
+```json
+[{"name": "transport-belt", "position": [6.5, 3.5], "direction": "east"},
+ {"name": "underground-belt", "position": [8.5, 3.5], "direction": "east", "type": "input"},
+ {"name": "inserter", "position": [12.5, 9.5], "direction": "south"}]
+```
+
+Two modes, both supported from the start:
+
+- **One shot:** the task and the view in one message; the answer is the full placement list. Measures planning.
+- **Loop:** the model has tools: `place` (a list), `remove` (its own placements), `look` (the view again, after
+  running the game for some ticks, showing where items went), and `submit`. Up to a fixed number of turns (e.g.
+  12). Measures what a player does: build, watch, fix. This is where a looping model should show its strength.
+
+`look` shows the world, not the grade: belts with items on them, machines and their status, items on the ground.
+Whether the check passes is only revealed on submit. A variant that reveals the checks can be added later; it
+would be its own mode in the results.
+
+Placement errors (a collision, outside the area, over budget, an underground with no partner) are returned to the
+model in loop mode, worded as the game would show them, and counted in both modes.
+
+## Grading in Factorio
+
+The game is the referee. A Python model of belts and inserters would drift from the real rules; side-loading,
+splitter behaviour and inserter pickup are exactly where models fail, so the grader must not have its own opinion.
+
+- **A grader instance:** a separate headless Factorio (its own write-data directory and port, base game only, no
+  mod needed: placements go in with `surface.create_entity`), started once and driven over RCON. It never touches
+  the play server or its saves.
+- **Per attempt:** a fresh surface (lab tiles, no map generation), the task's resources and given entities
+  created, the model's placements applied (each refused one becomes a placement error), the game run for the
+  task's ticks (`game.speed` raised so 30 s of game time takes about a second), then the checks read back.
+- **Parallel:** several grader instances on different ports for batch runs.
+- **Later, for RL or large batches:** the engine's test-scenario mode can run a scenario with tasks and placements
+  written into its `control.lua`, without a server at all (the mod's test runner uses it). Same Lua, no RCON.
+
+Deterministic: same task, same placements, same result.
+
+## Running and recording
+
+`spatial/run.py --model or-glm-flash --view grid --mode loop --tasks all --repeat 3`
+
+- Models through an OpenAI-compatible chat API (otari covers GLM, local Qwen and other open models) or the
+  Anthropic API. Keys only through Doppler.
+- A fixed system prompt per view and mode, hashed into each result, so a prompt change is visible in the record.
+- `spatial/results/<run>.jsonl`, one row per attempt: model, view, mode, task, repeat, pass/fail, each check with
+  its measurements, placement errors, turns, tokens in and out, seconds, prompt hash, harness commit. The
+  transcript is saved next to it.
+- `spatial/report.py`: pass rate per model x view x mode, per task, with error categories (wrong direction, mixed
+  lanes, unpowered, spill, collision, over budget).
+
+## First task set
+
+Drawn from what went wrong in sa-2. Each is small enough to solve in one or two turns by someone who knows the
+rules.
+
+| id | goal | the rule it tests |
+|---|---|---|
+| belt-straight | drill output to a chest in a straight line | belt direction; a drill drops at its front |
+| belt-turn | the same around a corner | corner belts follow the next tile |
+| underground-obstacle | past a row of rocks | underground pair: entrance faces the flow, max gap |
+| inserter-feed | belt to a furnace through an inserter | inserter direction: picks from behind, drops in front |
+| two-items-two-ports | coal and copper ore from two drills to two ports, each port only its own item | no merging; a splitter doesn't sort |
+| sideload-lane | put coal onto one lane of an ore belt | side-loading fills the near lane |
+| power-drills | power 6 electric drills from a given pole | pole reach and supply area; big vs medium |
+| port-underground | feed a template's underground exit port from outside | pair an entrance with an existing exit |
+
+Each task gets two or three variants (mirrored, a different distance or obstacle) so a model can't pass by
+remembering one layout. A generator for variants comes later; for RL, a generated training set is kept apart from
+the hand-made evaluation set.
+
+## What carries over from the play harness
+
+- Direction and lane conventions, and the wording of placement errors (scripts/building.py).
+- Belt tracing (scripts/belt_trace.py) and the port check (scripts/port_check.py) as the basis for `look` and
+  the lane checks.
+- The rendering code for the picture view.
+- The playbook templates: real Nilaus ports and blocks give later, harder tasks ("feed this smelting block").
+
+The play world, the gateway and the sessions stay as they are. They become the full-game test, run once a model
+does well on the tasks.
+
+## Order of work
+
+1. The grader: instance management, task loading, applying placements, checks. Each task's reference and wrong
+   solutions as its tests.
+2. The 8 tasks with reference and wrong solutions; the JSON and grid views.
+3. The runner in one-shot mode; a first run of GLM with the JSON and grid views.
+4. Loop mode, then the picture view.
+5. The report, then other models (local Qwen, Inkling 2, Sonnet as a reference).
+
+## Open questions
+
+- **Where it lives:** `spatial/` in this repo (reuses the scripts and the game install), or its own repo if it
+  grows into a public benchmark.
+- **Turn budget in loop mode**, and whether `look` costs a turn.
+- **How much of the rules the system prompt states.** Stating them (inserters pick from behind) measures following
+  instructions; leaving them out measures what the model knows. Probably both, as two prompt variants.
+- **Space Age entities** (the play worlds have the DLC): start with the base game's entities only.
