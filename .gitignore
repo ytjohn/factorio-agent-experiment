@@ -26,3 +26,6 @@ state/
 # Map renders
 renders/
 spindle-plugin/node_modules
+
+# scratch files kept out of git (e.g. the Nilaus book text, tmp/nilaus-city-block-20.txt)
+tmp/

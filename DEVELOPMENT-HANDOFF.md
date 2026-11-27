@@ -70,8 +70,12 @@ harness record automatically from `run_session.sh`.
 | Records | `docs/sessions.toml`, `docs/session-runs.jsonl`, `docs/model-history.md` (generated), `docs/briefs/` | |
 | History | [docs/experiments.md](docs/experiments.md) (E1-E15), [docs/origins.md](docs/origins.md), [docs/review-2026-11-26.md](docs/review-2026-11-26.md) | |
 
-Not live: `lead.py` (the first single-agent lead, replaced by the gateway and spindle controllers), `layouts.py`
-and the `e*_*.py` experiment scripts.
+Retired code is in `scripts/archive/`: `lead.py` (the first single-agent lead, replaced by the gateway and the
+spindle controllers) and the `e*_*.py` experiment scripts. Scratch files go in `tmp/` (ignored by git), e.g. the
+Nilaus book text `tmp/nilaus-city-block-20.txt`.
+
+Baselines: `sa-2-after-s4` (this world after session 4), `sa-1-after-s38`, and the dev-world ones
+(`scripts/baseline.sh list`).
 
 ## Models
 
