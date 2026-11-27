@@ -264,7 +264,15 @@ class Attempt:
                 results.append(r)
         results.sort(key=lambda r: r["i"])
         self.errors += [r for r in results if r.get("error")]
-        return [{k: v for k, v in r.items() if k != "unit"} for r in results]
+        out = []
+        for r in results:                       # as a player would read it: where it went, which way, or why not
+            o = {k: v for k, v in r.items() if k not in ("unit", "paired")}
+            if isinstance(o.get("direction"), int):
+                o["direction"] = DIRNAME.get(o["direction"], o["direction"])
+            if isinstance(o.get("position"), dict):
+                o["position"] = [o["position"]["x"], o["position"]["y"]]
+            out.append(o)
+        return out
 
     def remove(self, positions: list) -> list[dict]:
         res = self.g.lua(REMOVE_LUA.format(surface=json.dumps(self.surface),
