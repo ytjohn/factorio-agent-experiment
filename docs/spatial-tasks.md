@@ -288,3 +288,12 @@ a difference is flagged (it would mean the code changed since the run).
 - `export`: a self-contained page: the area drawn after every call (looks in 5-second frames), new entities
   outlined, alerts ringed, inserters drawn pickup to drop, lane contents as dots; beside it what the model said and
   thought, the call, what came back, and the text it was shown. Hover for an entity's details.
+
+### From stepping through the replays
+
+- Qwen's grid side-loading pass (`m5cave…090517…--sideload-lane-1`) took 29 turns, and its thinking shows wrong
+  starting assumptions ("items placed on belt by inserter go into whichever lane has space"). It works out the
+  mechanic from what it sees ("items dropped onto a belt go to the far lane"), then re-derives the same thing and how
+  a corner turns again on its last turns, inside the same attempt. Even within one attempt's context, what it
+  learned doesn't stick. This is the in-attempt version of the long-session forgetting in the play harness, and
+  the reason to compare a run with the rules stated (queued 2026-11-27: Qwen, loop, rules stated, x3).
