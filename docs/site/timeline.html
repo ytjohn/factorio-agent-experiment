@@ -1,0 +1,532 @@
+<title>Factorio Agents Week One</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a field notebook for writing the posts — a sticky day index on wide screens, sections of facts, tables and a screenshot log; everything findable, nothing hidden. */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --ink: #1c2530; --muted: #5b6876; --rule: #d6dde4;
+  --accent: #c27a00; --accent-soft: #fbefd9; --good: #2f7d4f; --bad: #b4412f; --blue: #2b5d8a;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161b21; --panel: #1f262e; --ink: #e3e8ee; --muted: #9aa7b4; --rule: #333e49;
+  --accent: #f0a63a; --accent-soft: #3a2d16; --good: #6cc391; --bad: #ec8a78; --blue: #8cb8e0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161b21; --panel: #1f262e; --ink: #e3e8ee; --muted: #9aa7b4; --rule: #333e49;
+  --accent: #f0a63a; --accent-soft: #3a2d16; --good: #6cc391; --bad: #ec8a78; --blue: #8cb8e0; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; } nav.index { position: static !important; } }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); align-self: start; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+nav.index a { color: var(--muted); text-decoration: none; padding: 2px 0 2px 10px; border-left: 2px solid var(--rule); }
+nav.index a:hover, nav.index a:focus-visible { color: var(--ink); border-left-color: var(--accent); outline: none; }
+nav.index .lbl { font: 600 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 4px; }
+main { min-width: 0; display: flex; flex-direction: column; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.1; margin: 0; }
+h1 { font-size: clamp(36px, 6vw, 56px); font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 30px; font-weight: 600; padding-bottom: 6px; border-bottom: 2px solid var(--ink); margin-bottom: 16px; }
+h3 { font-size: 21px; font-weight: 600; margin: 20px 0 8px; }
+p { margin: 0 0 12px; max-width: 70ch; }
+.eyebrow { font: 600 12px var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 17px; max-width: 70ch; color: var(--ink); }
+.mono, code { font-family: var(--mono); font-size: .92em; }
+code { background: var(--accent-soft); padding: 0 4px; border-radius: 3px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); margin-top: 20px; }
+.stat { background: var(--panel); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font: 600 26px var(--display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.day { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
+@media (max-width: 560px) { .day { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+.day .when { font: 600 20px var(--display); }
+.day .when small { display: block; font: 400 12px var(--body); color: var(--muted); }
+.day ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.day li { max-width: 80ch; }
+.t { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin-right: 4px; }
+.tag { display: inline-block; font: 500 11px var(--body); letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; vertical-align: 1px; margin-left: 4px; }
+.tag.win { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.tag.stall { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.tag.pivot { background: var(--accent-soft); color: var(--accent); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 600 12px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.best { color: var(--good); font-weight: 600; }
+.lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.lesson { background: var(--panel); border: 1px solid var(--rule); padding: 14px 16px; min-width: 0; }
+.lesson h3 { margin-top: 0; font-size: 19px; }
+.lesson p { font-size: 14px; margin-bottom: 6px; }
+.lesson .ev { font-size: 13px; color: var(--muted); margin: 0; }
+ol.pivots { list-style: none; padding: 0; margin: 0; counter-reset: p; display: flex; flex-direction: column; gap: 12px; }
+ol.pivots li { counter-increment: p; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
+ol.pivots li::before { content: counter(p); font: 700 30px var(--display); color: var(--accent); line-height: 1; }
+ol.pivots b { font-family: var(--display); font-size: 19px; font-weight: 600; }
+.quote { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 12px 0; max-width: 70ch; font-style: italic; }
+.quote cite { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--rule); display: flex; flex-direction: column; min-width: 0; }
+figure a.img { display: block; aspect-ratio: 16 / 10; background: var(--bg); overflow: hidden; }
+figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+figcaption { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+figcaption .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+figcaption .note { color: var(--muted); font-size: 13px; }
+figcaption details summary { cursor: pointer; font-size: 12.5px; color: var(--blue); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.filters button { font: 500 12.5px var(--body); border: 1px solid var(--rule); background: var(--panel); color: var(--ink); padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.src { font-size: 12.5px; color: var(--muted); }
+a { color: var(--blue); }
+</style>
+
+<div class="wrap">
+<nav class="index" aria-label="Sections">
+  <div class="lbl">Sections</div>
+  <a href="#arc">The arc</a>
+  <a href="#timeline">Timeline</a>
+  <a href="#early">Early lessons</a>
+  <a href="#middle">The long middle</a>
+  <a href="#green">Green science</a>
+  <a href="#pivots">Pivots</a>
+  <a href="#spatial">Spatial tasks</a>
+  <a href="#shots">Screenshots</a>
+  <a href="#posts">Post ideas</a>
+</nav>
+
+<main>
+<section id="arc">
+  <div class="eyebrow">LLM agents playing Factorio · 21–27 Nov 2026</div>
+  <h1>Factorio Agents, week one</h1>
+  <p class="lede" style="margin-top:14px">The question was <em>can a model play Factorio by hand?</em>, aimed at a rocket launch. Saturday rescued an old embodied-agent mod and found out what its actions really do. Sunday put LLM controllers on bodies, in a real play world. Through Wednesday, about 38 sessions climbed to red science and stalled around green. The agents handled intent well and kept failing at physical placement: belt direction, lanes, inserter sides, pole reach. Wednesday and Thursday changed what success meant twice (Nilaus city blocks, then a scripted playbook), until the sessions measured the harness more than the model. Thursday night the question split, and short spatial tasks graded by the game began.</p>
+  <div class="stats">
+    <div class="stat"><b>187</b><span>commits, Sat 18:55 to Fri morning</span></div>
+    <div class="stat"><b>42</b><span>play sessions: 38 on sa-1, 4 on sa-2 (mostly 45 min)</span></div>
+    <div class="stat"><b>15</b><span>scripted experiments (E1–E15) before and around the first sessions</span></div>
+    <div class="stat"><b>$13.19</b><span>Sonnet as controller, 7 minutes, 419k context (E14 run 1)</span></div>
+    <div class="stat"><b>275k → 80k</b><span>lead context per session after dropping old reasoning (session 17)</span></div>
+    <div class="stat"><b>21.9 / 6</b><span>red / green science per min from a Nilaus block, no hand jobs (session 34)</span></div>
+    <div class="stat"><b>21 / 24</b><span>best spatial score: local Qwen, loop with alerts, grid view</span></div>
+  </div>
+</section>
+
+<section id="timeline">
+  <h2>Timeline</h2>
+  <p class="src">Times are local (EST). Sources: git log, docs/experiments.md, docs/sessions.toml.</p>
+
+  <div class="day"><div class="when">Sat 11-21<small>ground truth, one body</small></div><ul>
+    <li><span class="t">18:55</span>FV Embodied Agent 0.1.3 imported from its release archive and ported to Factorio 2.1. RCON, a dev server, enemies off.</li>
+    <li><span class="t">20:55</span><b>E2 walk:</b> arrival 1.1 tiles short; <code>stop_walking</code> in the same tick as <code>walk_to</code> ignored; an unreachable goal looked like "pending". Led to mod 0.1.5.</li>
+    <li><span class="t">21:10</span><b>E4:</b> 58 path probes, paths in ≤40 ticks, detour ratio 1.0–1.16. Every failure was water or ungenerated chunks.</li>
+    <li><span class="t">21:31</span><b>E9:</b> three explorers with shared memory; one stuck on a water corner for 36 s. Second run: 82 s, 844 chunks, 18 patches.</li>
+    <li><span class="t">21:43</span><b>E10:</b> first LLM lead. 8 turns, $0.09, sensible decisions. <span class="tag win">first</span></li>
+    <li><span class="t">22:01</span><b>E11:</b> agent-built drills. A burner drill blocks after one item unless something takes its output. 45 turns, $0.39.</li>
+    <li><span class="t">22:50</span><b>E12:</b> belts, inserters, templates. A belt-fed smelting column made 129 plates in 3 min. "Coal is the bottleneck."</li>
+    <li><span class="t">23:57</span><b>E13:</b> steam power and two labs; automation researched about 60 s after the labs were fed. <span class="tag win">M0</span></li>
+  </ul></div>
+
+  <div class="day"><div class="when">Sun 11-22<small>gateway, sa-1</small></div><ul>
+    <li><span class="t">10:30</span>Mod API frozen at 1.0.0 (41 tests). Gateway: websocket server between the game and spindle-next controllers.</li>
+    <li><span class="t">10:54</span><b>E14:</b> Sonnet controller, $13.19 in 7 min, 314 calls; no game event ever reached it. GLM Flash did it for $0.026. GLM became the default. <span class="tag pivot">model</span></li>
+    <li><span class="t">12:29</span>sa-1 world: Space Age, peaceful, 3 bodies. Sessions 1–2: M0 done. About 8 messages for two leads to settle roles.</li>
+    <li><span class="t">15:05</span>Session 4: red science 9.9/min, copper 37/min. 1,079 iron plates carried by hand. <span class="tag win">red</span></li>
+    <li><span class="t">17:05</span>Session 5, "a step back": iron 0/min, context 150–270k from continued sessions. Fresh sessions halved the cost from session 6. <span class="tag stall">stall</span></li>
+    <li><span class="t">19:45</span>Session 7: templates and a connection check, "best yet" (iron 76, copper 41). Session 8: lessons memory, green 3.1/min.</li>
+    <li><span class="t">evening</span>Web viewer with replay; production planner from the game's recipe data; missions switched to science.</li>
+    <li><span class="t">23:00</span>Session 9: two wrong belt lessons accepted (the real cause was fast replace keeping a belt's old direction).</li>
+  </ul></div>
+
+  <div class="day"><div class="when">Mon 11-23<small>Sonnet vs GLM</small></div><ul>
+    <li>Sessions 10–14 compared Sonnet and GLM as leads. A cache bug billed $8.32 for about $1.08 of work (session 12).</li>
+    <li><span class="t">14:15</span>From session 15 both leads on GLM, Sonnet as reviewer. Green 4.1–5.2/min.</li>
+    <li><span class="t">15:45</span>Session 17: context 275k → 80k, lead cost about $1.40 → $0.35 per session. <span class="tag win">cost</span></li>
+    <li>Sessions 18–19: green 1.2/min (pack maker's chest ran dry), then 4.5/min by carrying (163 collects) until nothing was queued.</li>
+    <li><span class="t">20:32</span>Session 20: M1 done, green about 8.5/min at its best. <span class="tag win">M1</span></li>
+  </ul></div>
+
+  <div class="day"><div class="when">Tue 11-24<small>areas, caps</small></div><ul>
+    <li>Session 22: an ore line laid over the green belt turned those tiles; green into the labs about 0.2/min. <span class="tag stall">stall</span></li>
+    <li>Session 24: 14 furnaces full, 18 without ore; red and green about 2/min.</li>
+    <li><span class="t">20:28</span>Session 25: one runaway GLM turn of 108,710 tokens led to a response cap (16k, then 48k).</li>
+  </ul></div>
+
+  <div class="day"><div class="when">Wed 11-25<small>city blocks</small></div><ul>
+    <li><span class="t">07:27</span>GLM reasoning effort set to high: 4–8 times more lead actions per session.</li>
+    <li>Sessions 29–31: a replacement area overlapped the old one; green 0 at the end of 31. <span class="tag stall">stall</span></li>
+    <li><span class="t">afternoon</span>City blocks, 100×100 then 50×50 to match Nilaus; templates imported from his blueprint book. <span class="tag pivot">pivot</span></li>
+    <li><span class="t">16:58</span>Session 32: first brief into blocks; a Nilaus science block built 227/240.</li>
+    <li><span class="t">20:08</span>Session 34: red 21.9/min, green 6/min from the block, no hand jobs. <span class="tag win">best science</span></li>
+    <li><span class="t">21:08</span>Session 35: oil processing unlocked (pumpjack trigger tech).</li>
+  </ul></div>
+
+  <div class="day"><div class="when">Thu 11-26<small>playbook, then the split</small></div><ul>
+    <li><span class="t">09:22</span>Session 38: first local-model lead (Qwen Flash-Next on m5cave, $0.00); iron 2 → 115/min.</li>
+    <li><span class="t">11:04</span>The playbook: fixed build order, guarded templates, generated briefs, a 10,678-item starter kit. Project review. <span class="tag pivot">pivot</span></li>
+    <li><span class="t">12:44</span>sa-2 world. Session 1: iron block 1157/1158 built. 2: first power (30 boilers, 60 engines). 3: copper 114.6/min.</li>
+    <li><span class="t">17:49</span>Checking in game after session 3: mixed ore on the smelter belts, big poles on the mine, iron fed to the wrong side. Same free-hand placement mistakes as sa-1.</li>
+    <li><span class="t">18:52</span>sa-2 session 4 with a port check and pole guidance; stopped by low memory, then cut short.</li>
+    <li><span class="t">19:58</span>Leads to medium thinking after a 49k-token runaway turn at high.</li>
+    <li><span class="t">20:30</span>Step back. The spatial-tasks design. 21:16: first GLM results, 5–6 of 8. <span class="tag pivot">pivot</span></li>
+  </ul></div>
+
+  <div class="day"><div class="when">Fri 11-27<small>spatial results</small></div><ul>
+    <li>Alert summary in every look: GLM 15 → 18 (grid) and 20 (JSON) of 24; Qwen 21 and 20. <span class="tag win">best</span></li>
+    <li>Lane contents and a mixed-lane alert: GLM diagnoses side-loading correctly, then loses its looks cleaning ore that leaked into its own loop.</li>
+  </ul></div>
+</section>
+
+<section id="early">
+  <h2>Early lessons</h2>
+  <p>Saturday and the first sa-1 sessions. These set up everything after.</p>
+  <div class="lessons">
+    <div class="lesson"><h3>Find out what an action does before planning with it</h3><p>No planner ran until E10. Nearly every experiment found a gap between what the API said and what the game did.</p><p class="ev">Walk arrived 1.1 tiles short. Arrival tolerance (1.1–3 tiles) bigger than mining reach (2.7), so "walk, then mine" failed at random.</p></div>
+    <div class="lesson"><h3>Polling can't see an unrecorded failure</h3><p>Path failures went only to UDP; mod 0.1.5 added <code>last_results</code>. Every later layer (jobs, chains, checkpoints) needed the same thing.</p><p class="ev">An unreachable target looked like "pending" until a timeout.</p></div>
+    <div class="lesson"><h3>Stuck is deterministic</h3><p>Bodies snagged at the same shoreline spot every time. A wider path box changed nothing; 8-way steering did it.</p><p class="ev">A nudge in mod 0.1.7: 3 of 3 snags went from stuck to done.</p></div>
+    <div class="lesson"><h3>The game has rules the harness must know</h3><p>An inserter's direction is the side it picks up from. Placement uses the tile footprint, not the collision box.</p><p class="ev">A burner drill blocks after one item. Output burner inserters don't refuel from the furnace. Agents' crafting didn't count for trigger research until 0.1.9.</p></div>
+    <div class="lesson"><h3>Fuel dominates the early game</h3><p>"Coal is the bottleneck" was the first mission's conclusion, and a fuel keeper the first standing job.</p><p class="ev">Coal about 0.7/s produced against 0.6/s burned. Power out at every session start once keep_fueled ended with the session.</p></div>
+    <div class="lesson"><h3>Cost and context are the first ceiling</h3><p>Not intelligence. The fixes came one session at a time: GLM by default, fresh sessions, no old reasoning, a response cap.</p><p class="ev">$13.19 in 7 min; a $5/day cap couldn't stop a running call. 68% of context was old reasoning.</p></div>
+    <div class="lesson"><h3>Coordination costs messages</h3><p>Two leads crossed proposals and accepted each other's earlier ones.</p><p class="ev">About 8 messages to settle roles; the keeper idle beside 60 ore.</p></div>
+    <div class="lesson"><h3>Harness bugs look like model mistakes</h3><p>The reason a fair model comparison was never possible in the play world.</p><p class="ev">An orphaned walk read as "wedged" (6 min). A twitch defeated the stall check (91 s → 2 s fixed). A cache bug billed $8.32 for $1.08.</p></div>
+  </div>
+</section>
+
+<section id="middle">
+  <h2>The long middle</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Theme</th><th>What it looked like</th></tr></thead>
+    <tbody>
+      <tr><td><b>Brute force works</b></td><td>When a belt didn't work, leads carried things: 1,079 plates (s4), 2,000 ore (s11), 163 collects (s19), 836 belts into science (s31). Progress, no automation.</td></tr>
+      <tr><td><b>"Job done" ≠ "factory working"</b></td><td>lead-b reported a drill jam fixed because its jobs succeeded. "Placed N" said nothing about items moving. Answer: checks of the world (connection check, belt trace, port check).</td></tr>
+      <tr><td><b>Lessons can be wrong</b></td><td>Session 9 accepted two false belt lessons. The cause was fast replace keeping a belt's old direction.</td></tr>
+      <tr><td><b>Direction</b></td><td>Reversed lab inserters taking packs out of the labs; an outlet inserter turned 180° jamming 1,400 plates.</td></tr>
+      <tr><td><b>Lanes</b></td><td>Unfiltered loader gridlocking green (s17); iron on one lane only (s37); a double side-load (s38); coal and copper mixed on sa-2 ports.</td></tr>
+      <tr><td><b>Power</b></td><td>A pole gap cut off the coal drills (s33, found by the user); big poles used where medium belong (sa-2 s4).</td></tr>
+      <tr><td><b>Templates, if left alone</b></td><td>A Nilaus block ran green 6/min unattended (s34); then leads filtered and removed parts inside built templates (s38), so templates got a guard.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="green">
+  <h2>Where green science stalled</h2>
+  <p>Green needs more connected inputs than red (gears, circuits, inserters, belts). The leads couldn't plumb them, so they hand-stocked, and harness belt bugs silently broke routes that were built.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Session</th><th>Green/min</th><th>What stopped it</th></tr></thead>
+    <tbody>
+      <tr><td class="n">5</td><td class="n">1.4</td><td>All 12 electric iron drills backed up</td></tr>
+      <tr><td class="n">16</td><td class="n">~1</td><td>Gears hand-fed</td></tr>
+      <tr><td class="n">17</td><td class="n">–</td><td>An unfiltered loader put ore and coal on the green line</td></tr>
+      <tr><td class="n">18</td><td class="n">1.2</td><td>The pack maker's input chest ran dry between hand top-ups</td></tr>
+      <tr><td class="n">19</td><td class="n">4.5</td><td>Reached by carrying; then nothing queued, labs idle</td></tr>
+      <tr><td class="n">20</td><td class="n best">~8.5</td><td>Best moment on sa-1 free building (M1 done)</td></tr>
+      <tr><td class="n">22</td><td class="n">~0.2</td><td>An ore line laid over the green belt turned its tiles</td></tr>
+      <tr><td class="n">24</td><td class="n">~2</td><td>Jammed chain: 14 furnaces full, 18 without ore</td></tr>
+      <tr><td class="n">29–31</td><td class="n">0</td><td>A replacement area overlapping the old one</td></tr>
+      <tr><td class="n">34</td><td class="n best">6</td><td>Nilaus block, unattended, once iron arrived by belt</td></tr>
+      <tr><td class="n">36–38</td><td class="n">4–6</td><td>One-lane iron, an empty circuits port; about 40 circuits hand-fed</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="pivots">
+  <h2>What success meant</h2>
+  <ol class="pivots">
+    <li><div><b>Rocket launch by free building</b> · Sat–Wed<p>Measured science per minute and missions. Every failure was geometry, buried under walking, inventory, leases and jobs, and mixed up with harness bugs.</p></div></li>
+    <li><div><b>Don't design: build Nilaus's city blocks</b> · Wed<p>Real blueprints, the leads choosing where and when. Science rose at once; the wiring between blocks stayed free-hand, and the mistakes moved there.</p></div></li>
+    <li><div><b>The playbook</b> · Thu<p>Fixed build order, starter kits, guarded templates, generated briefs, a port check. sa-2 built blocks fast, and the more the harness did, the less a session said about the model.</p></div></li>
+    <li><div><b>Spatial tasks</b> · Thu night<p>Eight small placement problems from the sessions, graded by a separate headless Factorio on a fresh surface per attempt. One-shot and harness-loop modes kept apart. Comparable across models; a start on a benchmark or RL environment.</p></div></li>
+  </ol>
+  <div class="quote">Things we move to the harness is "can we script a factorio playthrough".<cite>The user, Thursday evening</cite></div>
+</section>
+
+<section id="spatial">
+  <h2>Spatial tasks so far</h2>
+  <p>8 tasks × 3 repeats = 24 attempts per run. No rules stated unless marked. Loop = place, remove, look, submit; final grade always on a fresh surface.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Mode</th><th>GLM grid</th><th>GLM JSON</th><th>Qwen grid</th><th>Qwen JSON</th></tr></thead>
+    <tbody>
+      <tr><td>One shot</td><td class="n">17</td><td class="n">15</td><td class="n">14</td><td class="n">13</td></tr>
+      <tr><td>One shot, rules stated</td><td class="n">15</td><td class="n">14</td><td class="n">20</td><td class="n">17</td></tr>
+      <tr><td>Loop, 3 looks</td><td class="n">17</td><td class="n">16</td><td class="n">–</td><td class="n">–</td></tr>
+      <tr><td>Loop, 6 looks</td><td class="n">15</td><td class="n">15</td><td class="n">–</td><td class="n">–</td></tr>
+      <tr><td>Loop + alert summary</td><td class="n">18</td><td class="n best">20</td><td class="n best">21</td><td class="n best">20</td></tr>
+      <tr><td>Loop + alerts + lanes</td><td class="n">17</td><td class="n">17</td><td class="n">running</td><td class="n">queued</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Findings</h3>
+  <ul>
+    <li><b>Single placements are solved.</b> Inserter direction, an underground pair, a port entrance, a pole layout: every model, one shot.</li>
+    <li><b>Stating the rules helps Qwen, not GLM.</b> With rules GLM knew coal had to side-load from the south and still built it wrong.</li>
+    <li><b>Looking teaches the mechanic.</b> With no rules, after one look GLM wrote "a side-load from the north lands on the near (left) lane; I need coal to enter from the south".</li>
+    <li><b>Better looks beat more looks.</b> 6 looks instead of 3 changed nothing; an alert summary (the game's status icons, items on the ground, unpaired undergrounds) added 3–5 points. Triggered by GLM seeing two unpowered drills and saying "all six powered".</li>
+    <li><b>Side-loading and crossing two items are the wall.</b> Side-loading: 4 of 12 across the alert runs. The commonest single error is a corner belt left facing the old way.</li>
+    <li><b>Cost:</b> a GLM loop run is about 830k input tokens, about $0.15. Qwen runs locally.</li>
+  </ul>
+  <div class="quote">A fresh agent can work out game mechanics with looks, but over a longer session forget and have to work out again, or they write it down and have to look it up, which is essentially what giving the rules does.<cite>The user, Thursday night</cite></div>
+</section>
+
+<section id="shots">
+  <h2>Screenshots</h2>
+  <p>The screenshots sent during the project, with when, which session they followed, and the note sent with them. Files are in <code>docs/screenshots/</code>.</p>
+  <div class="filters" role="group" aria-label="Filter screenshots">
+<button type="button" id="f-all" data-k="all" aria-pressed="true">All (33)</button>
+<button type="button" id="f-in-game" data-k="in-game" aria-pressed="false">In game (17)</button>
+<button type="button" id="f-viewer" data-k="viewer" aria-pressed="false">Viewer (7)</button>
+<button type="button" id="f-reference" data-k="reference" aria-pressed="false">Reference (third-party) (8)</button>
+<button type="button" id="f-other" data-k="other" aria-pressed="false">Other (1)</button>
+</div><div class="gallery" id="gallery">
+<figure data-k="other"><a class="img" href="shots/2026-11-21_2051_01_mod-sync-join.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-21_2051_01_mod-sync-join.png" alt="Factorio &#x27;Sync mods with server&#x27; dialog: base correct, fv_embodied_agent listed as &#x27;Not on mod portal&#x27;, so the client must sync it by hand."></a>
+<figcaption><div class="meta"><span>#01</span><span>Sat 2026-11-21 20:51</span><span>after </span></div>
+<div>Factorio &#x27;Sync mods with server&#x27; dialog: base correct, fv_embodied_agent listed as &#x27;Not on mod portal&#x27;, so the client must sync it by hand.</div><details><summary>Note sent with it</summary><div class="note">i&#x27;ll join - i think i have to sync the zip file by hand  - clicking synchronize here just restarts and i &#x27;m back to the same place</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-21_2235_02_smelter-layout-reference.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-21_2235_02_smelter-layout-reference.webp" alt="Third-party large smelting array: copper and iron furnace columns fed by belts from a top ore line, with splitters and inserter-fed steel furnaces."></a>
+<figcaption><div class="meta"><span>#02</span><span>Sat 2026-11-21 22:35</span><span>after E11 lead build run</span></div>
+<div>Third-party large smelting array: copper and iron furnace columns fed by belts from a top ore line, with splitters and inserter-fed steel furnaces.</div><details><summary>Note sent with it</summary><div class="note">right - so i wonder what other tools we need to validate before taking these longer missions. 
+
+I generally want to setup those missions, and the idea of a smelting setup (which generaly requires splitters or tricky belt placement)</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-21_2235_03_splitter-smelter-reference.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-21_2235_03_splitter-smelter-reference.webp" alt="Video frame: splitter dividing an ore belt into two furnace rows, with a splitter tooltip visible; an example smelter-input pattern."></a>
+<figcaption><div class="meta"><span>#03</span><span>Sat 2026-11-21 22:35</span><span>after E11 lead build run</span></div>
+<div>Video frame: splitter dividing an ore belt into two furnace rows, with a splitter tooltip visible; an example smelter-input pattern.</div><details><summary>Note sent with it</summary><div class="note">right - so i wonder what other tools we need to validate before taking these longer missions. 
+
+I generally want to setup those missions, and the idea of a smelting setup (which generaly requires splitters or tricky belt placement)</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1241_05_fresh-start.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1241_05_fresh-start.webp" alt="Fresh world start: crashed ship with body-1 (red), body-2 (green) and body-3 (blue) agents plus the player character, and the Space Age freeplay intro text."></a>
+<figcaption><div class="meta"><span>#05</span><span>Sun 2026-11-22 12:41</span><span>after Sessions 1-2</span></div>
+<div>Fresh world start: crashed ship with body-1 (red), body-2 (green) and body-3 (blue) agents plus the player character, and the Space Age freeplay intro text.</div><details><summary>Note sent with it</summary><div class="note">fresh started</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1248_06_first-furnaces.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1248_06_first-furnaces.webp" alt="Early game: body-1 and body-3 stacked on the same tile next to the player, beside two stone furnaces and a wooden chest."></a>
+<figcaption><div class="meta"><span>#06</span><span>Sun 2026-11-22 12:48</span><span>after Sessions 1-2</span></div>
+<div>Early game: body-1 and body-3 stacked on the same tile next to the player, beside two stone furnaces and a wooden chest.</div></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1448_07_stuck-body.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1448_07_stuck-body.webp" alt="Blue body lead-a/fuel-keeper pinned against a stone furnace and burner drill among stone ore; stuck, unaware its movement is failing."></a>
+<figcaption><div class="meta"><span>#07</span><span>Sun 2026-11-22 14:48</span><span>after Session 3</span></div>
+<div>Blue body lead-a/fuel-keeper pinned against a stone furnace and burner drill among stone ore; stuck, unaware its movement is failing.</div><details><summary>Note sent with it</summary><div class="note">one thing i keep seeing is them getting stuck - not detecting that moving is failing.  this one has been stuck here multiple times</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-22_1838_08_viewer-entity-details.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1838_08_viewer-entity-details.png" alt="Web viewer box render of the lab area: two labs at the top, belts merging to a centre line, inserters, a chest, and an assembler below."></a>
+<figcaption><div class="meta"><span>#08</span><span>Sun 2026-11-22 18:38</span><span>after Session 6</span></div>
+<div>Web viewer box render of the lab area: two labs at the top, belts merging to a centre line, inserters, a chest, and an assembler below.</div><details><summary>Note sent with it</summary><div class="note">that is rather awesome.
+for the viewer - if i click on (or hover) on an entity - could i get deatils about it?  Like this has two science labs, an assembler buliding red scieence packs, two of the inserters are filtered (one red, one green)</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1846_09_lab-feed-belts.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1846_09_lab-feed-belts.webp" alt="In game, the same lab area: red science on a U-shaped belt loop feeding two labs via inserters, with a chest and an assembler below."></a>
+<figcaption><div class="meta"><span>#09</span><span>Sun 2026-11-22 18:46</span><span>after Session 6</span></div>
+<div>In game, the same lab area: red science on a U-shaped belt loop feeding two labs via inserters, with a chest and an assembler below.</div><details><summary>Note sent with it</summary><div class="note">what the agents seem to have problems with is generally connecting machines - belts, inserters, etc.
+
+
+i had something like this and when i came back later, they had redone the belts and tried to make two runs.    
+
+the last picture is their green science area.  
+
+I don&#x27;t know if this is a glm model issue, or if it&#x27;s just a harness validation issue. One thought is providing blueprints - either actual factorio ones, or docs they can read.  Just showing how to space an assembler with chests and inserters spaced out could go a fair way.</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1846_10_lab-feed-belts.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1846_10_lab-feed-belts.webp" alt="Lab area later, after the agents redid the belts: two parallel runs, red packs on one lane, a stray belt carrying few packs, and lead-a/body-1 nearby."></a>
+<figcaption><div class="meta"><span>#10</span><span>Sun 2026-11-22 18:46</span><span>after Session 6</span></div>
+<div>Lab area later, after the agents redid the belts: two parallel runs, red packs on one lane, a stray belt carrying few packs, and lead-a/body-1 nearby.</div><details><summary>Note sent with it</summary><div class="note">what the agents seem to have problems with is generally connecting machines - belts, inserters, etc.
+
+
+i had something like this and when i came back later, they had redone the belts and tried to make two runs.    
+
+the last picture is their green science area.  
+
+I don&#x27;t know if this is a glm model issue, or if it&#x27;s just a harness validation issue. One thought is providing blueprints - either actual factorio ones, or docs they can read.  Just showing how to space an assembler with chests and inserters spaced out could go a fair way.</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1846_11_green-science-mess.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1846_11_green-science-mess.webp" alt="Green science area: scattered assemblers with chests and inserters above a small furnace block; belts loosely connected with chest drop-offs and no clean flow."></a>
+<figcaption><div class="meta"><span>#11</span><span>Sun 2026-11-22 18:46</span><span>after Session 6</span></div>
+<div>Green science area: scattered assemblers with chests and inserters above a small furnace block; belts loosely connected with chest drop-offs and no clean flow.</div><details><summary>Note sent with it</summary><div class="note">what the agents seem to have problems with is generally connecting machines - belts, inserters, etc.
+
+
+i had something like this and when i came back later, they had redone the belts and tried to make two runs.    
+
+the last picture is their green science area.  
+
+I don&#x27;t know if this is a glm model issue, or if it&#x27;s just a harness validation issue. One thought is providing blueprints - either actual factorio ones, or docs they can read.  Just showing how to space an assembler with chests and inserters spaced out could go a fair way.</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1917_12_starter-blueprints.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1917_12_starter-blueprints.png" alt="The user&#x27;s blueprint ghost: two rows of three assemblers with inserters between three horizontal belts, a clean starter assembly layout."></a>
+<figcaption><div class="meta"><span>#12</span><span>Sun 2026-11-22 19:17</span><span>after Session 6</span></div>
+<div>The user&#x27;s blueprint ghost: two rows of three assemblers with inserters between three horizontal belts, a clean starter assembly layout.</div><details><summary>Note sent with it</summary><div class="note">The nialus jump start base blueprint is probably their best - they could build this  https://factoriobin.com/post/6jlPwt_d/2
+
+https://factorio-blueprints.com/blueprint/all-smelters this contains smelters, and the string for the good smelter 
+
+But to really narrow it down - i created two blueprints - one for smelters and one for assembly machines in @starter-blueprints.txt 
+
+i&#x27;ve got a couple laying on the ground currently</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_1917_13_starter-blueprints.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_1917_13_starter-blueprints.webp" alt="The user&#x27;s blueprint ghost: a long double-row stone-furnace smelter line with a centre belt and inserters, and an ore input at the right end."></a>
+<figcaption><div class="meta"><span>#13</span><span>Sun 2026-11-22 19:17</span><span>after Session 6</span></div>
+<div>The user&#x27;s blueprint ghost: a long double-row stone-furnace smelter line with a centre belt and inserters, and an ore input at the right end.</div><details><summary>Note sent with it</summary><div class="note">The nialus jump start base blueprint is probably their best - they could build this  https://factoriobin.com/post/6jlPwt_d/2
+
+https://factorio-blueprints.com/blueprint/all-smelters this contains smelters, and the string for the good smelter 
+
+But to really narrow it down - i created two blueprints - one for smelters and one for assembly machines in @starter-blueprints.txt 
+
+i&#x27;ve got a couple laying on the ground currently</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-22_2044_14_lab-feed-stone-block.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-22_2044_14_lab-feed-stone-block.webp" alt="Lab-feed chest opened, with 79 red, 179 green and 28 stone; stone on the belts, filters removed, so the feed is blocked on stone and labs are idle."></a>
+<figcaption><div class="meta"><span>#14</span><span>Sun 2026-11-22 20:44</span><span>after Session 8</span></div>
+<div>Lab-feed chest opened, with 79 red, 179 green and 28 stone; stone on the belts, filters removed, so the feed is blocked on stone and labs are idle.</div><details><summary>Note sent with it</summary><div class="note">lead-a made the wrong call
+
+science was waiting for green. before they removed the filters, the inserter pointing to the right would output green, and the one to the right would output red.
+
+labs stopped researching without green science packs -
+
+they put stone in the box and removed the filter, now it&#x27;s blocked on stone.</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-23_1348_15_furnaces-removed.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-23_1348_15_furnaces-removed.png" alt="Viewer: an iron smelting column with its furnaces removed, beside another furnace array that feeds a box; lead-a/fuel-keeper marked."></a>
+<figcaption><div class="meta"><span>#15</span><span>Mon 2026-11-23 13:48</span><span>after Session 14</span></div>
+<div>Viewer: an iron smelting column with its furnaces removed, beside another furnace array that feeds a box; lead-a/fuel-keeper marked.</div><details><summary>Note sent with it</summary><div class="note">this is interesting - the removed all the furnaces from the working iron smelting setup - the one that belt feeds the science assemblers and instead populated one that feeds into a box</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-23_1510_16_viewer-water-render.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-23_1510_16_viewer-water-render.webp" alt="Viewer full map: much of the terrain drawn blue like water, with agent list, chat feed of lead-a/lead-b/reviewer coordination, and timeline controls."></a>
+<figcaption><div class="meta"><span>#16</span><span>Mon 2026-11-23 15:10</span><span>after Session 16</span></div>
+<div>Viewer full map: much of the terrain drawn blue like water, with agent list, chat feed of lead-a/lead-b/reviewer coordination, and timeline controls.</div><details><summary>Note sent with it</summary><div class="note">while that&#x27;s running -  a lot of the map is turning blue like water.  I don&#x27;t know if that&#x27;s more like a visibility thing or not (i don&#x27;t think any radars have been placed).  
+
+secondly (as a question, not action item) - the boxes are pretty good and i&#x27;m starting to recognize some of them.  but are sprites possible?  factorios actual sprites are probably locke,d but there may be a suitable icon set - mainly for buildings and inserters.  the belt arrors are great</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-24_1926_17_green-science-mess.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-24_1926_17_green-science-mess.webp" alt="Night view of the green science assembly array: tangled belts, crossed undergrounds, and assemblers for circuits, gears, inserters and green packs placed ad hoc."></a>
+<figcaption><div class="meta"><span>#17</span><span>Tue 2026-11-24 19:26</span><span>after Session 24</span></div>
+<div>Night view of the green science assembly array: tangled belts, crossed undergrounds, and assemblers for circuits, gears, inserters and green packs placed ad hoc.</div><details><summary>Note sent with it</summary><div class="note">their assembly array for green science has been a mess since the beginning. They either don&#x27;t have enough high level view to understand how broken it is, or they don&#x27;t have enough incentive to replace it.</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-24_1926_18_green-science-mess.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-24_1926_18_green-science-mess.png" alt="Viewer of the same green science area: labelled assemblers (LS, CC, TB, Ins, EC, IGW), a maze of belts and red-flagged inserters."></a>
+<figcaption><div class="meta"><span>#18</span><span>Tue 2026-11-24 19:26</span><span>after Session 24</span></div>
+<div>Viewer of the same green science area: labelled assemblers (LS, CC, TB, Ins, EC, IGW), a maze of belts and red-flagged inserters.</div><details><summary>Note sent with it</summary><div class="note">their assembly array for green science has been a mess since the beginning. They either don&#x27;t have enough high level view to understand how broken it is, or they don&#x27;t have enough incentive to replace it.</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-25_1413_19_area-naming-teardown.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1413_19_area-naming-teardown.png" alt="Viewer: a new long double-row iron smelter at the top, beside older small hand-fed furnace columns below that are still in place."></a>
+<figcaption><div class="meta"><span>#19</span><span>Wed 2026-11-25 14:13</span><span>after Session 30</span></div>
+<div>Viewer: a new long double-row iron smelter at the top, beside older small hand-fed furnace columns below that are still in place.</div><details><summary>Note sent with it</summary><div class="note">have leads/reviewer named all the areas so far?  how are area names going to get managed. like they have a propper functioning iron smelting area now - which can adequately replace two smaller hand fed ones.   but I suspect they have no inclination to tear down the two older ones to free up room. and if they do tear it down, what happens?</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-25_1540_20_city-block-size.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1540_20_city-block-size.png" alt="Viewer city-block grid overlay (NN43 to NN65) labelled starter/bus; the whole starter base fits in a few large blocks."></a>
+<figcaption><div class="meta"><span>#20</span><span>Wed 2026-11-25 15:40</span><span>after Session 30</span></div>
+<div>Viewer city-block grid overlay (NN43 to NN65) labelled starter/bus; the whole starter base fits in a few large blocks.</div><details><summary>Note sent with it</summary><div class="note">those blocks are. much bigger than I anticipated - they can build many things in a block.  and maybe that&#x27;s perception?  
+
+here are some screenshots from a nailus city block video - a robo port fills his intersection.</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-25_1540_21_city-block-size.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1540_21_city-block-size.webp" alt="Nilaus video frame: concrete city-block grid with roboports at the intersections, a science assembler row in one block, and a bus of belts below."></a>
+<figcaption><div class="meta"><span>#21</span><span>Wed 2026-11-25 15:40</span><span>after Session 30</span></div>
+<div>Nilaus video frame: concrete city-block grid with roboports at the intersections, a science assembler row in one block, and a bus of belts below.</div><details><summary>Note sent with it</summary><div class="note">those blocks are. much bigger than I anticipated - they can build many things in a block.  and maybe that&#x27;s perception?  
+
+here are some screenshots from a nailus city block video - a robo port fills his intersection.</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-25_1540_22_city-block-size.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1540_22_city-block-size.webp" alt="Nilaus Space Age early-game book base in map editor, with a dense block of assemblers between roads, belts, and a FactorioBin link tooltip, on YouTube Premium."></a>
+<figcaption><div class="meta"><span>#22</span><span>Wed 2026-11-25 15:40</span><span>after Session 30</span></div>
+<div>Nilaus Space Age early-game book base in map editor, with a dense block of assemblers between roads, belts, and a FactorioBin link tooltip, on YouTube Premium.</div><details><summary>Note sent with it</summary><div class="note">those blocks are. much bigger than I anticipated - they can build many things in a block.  and maybe that&#x27;s perception?  
+
+here are some screenshots from a nailus city block video - a robo port fills his intersection.</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-25_1545_23_city-block-size.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1545_23_city-block-size.webp" alt="Guide table of city-block blueprint sizes (64x64, 96/100, 128, multi-station, Space Age) with tradeoffs, and illustrative block renders."></a>
+<figcaption><div class="meta"><span>#23</span><span>Wed 2026-11-25 15:45</span><span>after Session 30</span></div>
+<div>Guide table of city-block blueprint sizes (64x64, 96/100, 128, multi-station, Space Age) with tradeoffs, and illustrative block renders.</div><details><summary>Note sent with it</summary><div class="note">that is more in what i had in mind.  I got the 100x100 from a comment.    Reading here - even this guide is at 64x64
+Then the second screenshot is a concrete city block with nothing inside, the 3rd has the block with roboports 
+
+here are a bunch of nialus city block blueprints
+https://www.factorio.school/view/-OXRxN4v1U8dwIjSO4l4</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-25_1545_24_city-block-size.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1545_24_city-block-size.webp" alt="Blueprint-site render: an empty concrete city-block outline on a grid."></a>
+<figcaption><div class="meta"><span>#24</span><span>Wed 2026-11-25 15:45</span><span>after Session 30</span></div>
+<div>Blueprint-site render: an empty concrete city-block outline on a grid.</div><details><summary>Note sent with it</summary><div class="note">that is more in what i had in mind.  I got the 100x100 from a comment.    Reading here - even this guide is at 64x64
+Then the second screenshot is a concrete city block with nothing inside, the 3rd has the block with roboports 
+
+here are a bunch of nialus city block blueprints
+https://www.factorio.school/view/-OXRxN4v1U8dwIjSO4l4</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-25_1545_25_city-block-size.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1545_25_city-block-size.webp" alt="Blueprint-site render: a concrete city-block outline with roboports and big poles at each corner."></a>
+<figcaption><div class="meta"><span>#25</span><span>Wed 2026-11-25 15:45</span><span>after Session 30</span></div>
+<div>Blueprint-site render: a concrete city-block outline with roboports and big poles at each corner.</div><details><summary>Note sent with it</summary><div class="note">that is more in what i had in mind.  I got the 100x100 from a comment.    Reading here - even this guide is at 64x64
+Then the second screenshot is a concrete city block with nothing inside, the 3rd has the block with roboports 
+
+here are a bunch of nialus city block blueprints
+https://www.factorio.school/view/-OXRxN4v1U8dwIjSO4l4</div></details></figcaption></figure>
+<figure data-k="reference"><a class="img" href="shots/2026-11-25_1620_26_hand-fed-batch-assemblers.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1620_26_hand-fed-batch-assemblers.webp" alt="Third-party batch of hand-fed assemblers making piercing rounds magazines, with output popups; a Michael Hendricks-style hand-fed batch setup."></a>
+<figcaption><div class="meta"><span>#26</span><span>Wed 2026-11-25 16:20</span><span>after Session 31</span></div>
+<div>Third-party batch of hand-fed assemblers making piercing rounds magazines, with output popups; a Michael Hendricks-style hand-fed batch setup.</div><details><summary>Note sent with it</summary><div class="note">sounds good - and that&#x27;s part of why i rarely play nilaus as a human: there&#x27;s so much to do up front to get to where you can build blocks.  But in a worse case - 5 bodies hand crafting / mining  can probably get a block going quickly and not get too bored.
+
+Another factorio player i follow - michael hendricks, will setup a batch assembler setup that he hand feeds like crazy</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-25_1816_27_first-red-science.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1816_27_first-red-science.webp" alt="Copper and gear sharing a belt via undergrounds into gear assemblers and a red-science assembler; the setup that made the first red science."></a>
+<figcaption><div class="meta"><span>#27</span><span>Wed 2026-11-25 18:16</span><span>after Session 33</span></div>
+<div>Copper and gear sharing a belt via undergrounds into gear assemblers and a red-science assembler; the setup that made the first red science.</div><details><summary>Note sent with it</summary><div class="note">ahh - they got it right.  gears and copper do share, and the dowstream red science assemblers want copper and gears. 
+
+I went ahead and intervened -shifting the copper to the right line.  It made the first red science. 
+
+While i was watching - power ran out, so their first mission will be restoring power/coal.   Make sure rules allow them to keep power going in the starter base.
+
+Otherwise go ahead, flip the rules and start session 33</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-25_1820_28_power-line-break.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1820_28_power-line-break.webp" alt="Dark area showing a power line with a gap between poles, cutting power to the coal miners, and a player character nearby."></a>
+<figcaption><div class="meta"><span>#28</span><span>Wed 2026-11-25 18:20</span><span>after Session 33</span></div>
+<div>Dark area showing a power line with a gap between poles, cutting power to the coal miners, and a player character nearby.</div><details><summary>Note sent with it</summary><div class="note">i let reveiwer know why coal stopped - power line break, so the miners weren&#x27;t running.   will see if they fix it</div></details></figcaption></figure>
+<figure data-k="viewer"><a class="img" href="shots/2026-11-25_1833_29_workshop-scope.png" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-25_1833_29_workshop-scope.png" alt="Viewer: NN84 workshop block with an assembler row at the bottom and a long belt running north to assemblers in the science block above."></a>
+<figcaption><div class="meta"><span>#29</span><span>Wed 2026-11-25 18:33</span><span>after Session 33</span></div>
+<div>Viewer: NN84 workshop block with an assembler row at the bottom and a long belt running north to assemblers in the science block above.</div><details><summary>Note sent with it</summary><div class="note">notes as we&#x27;re running:
+
+18:32:27ytjohn (web) @lead-a don&#x27;t connect the workshop to green science, workshop is only for building materials needed to build other blocks
+18:32:36lead-a game chat Understood — workshop makes building materials only, hand-fed; no line to green science. The belt I&#x27;m laying runs from the stock chest to the science block&#x27;s circuits-in port (feeds the block, not from the workshop).</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-26_0950_30_mixed-lanes.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-26_0950_30_mixed-lanes.webp" alt="Science template: red and green assembler rows; the output belt to the labs has red on both lanes and green split onto its own belt."></a>
+<figcaption><div class="meta"><span>#30</span><span>Thu 2026-11-26 09:50</span><span>after Session 38</span></div>
+<div>Science template: red and green assembler rows; the output belt to the labs has red on both lanes and green split onto its own belt.</div><details><summary>Note sent with it</summary><div class="note">we should make templates the first choice - &quot;strongly encouraged&quot;  - but I don&#x27;t know if we have enough templates for the entire game to make it mandatory.    And areas like miners will have to make compromises.
+
+The other rules make sense, especially limiting new areas.  
+
+Separately - i&#x27;m asking lead-b why they broke the science output 
+
+&gt; 09:49:49soawesomejohn @lead-b - why did you pull logistic science packs into its own belt? The templat outputs them on the top of the belt. Now the belt to labs has both lanes full of red and the green is blocked</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-26_1749_31_mixed-lanes.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-26_1749_31_mixed-lanes.webp" alt="sa-2 smelter array: splitters at the input put copper ore and coal onto one lane; big poles mixed in; body-5 and body-2 labels overlap."></a>
+<figcaption><div class="meta"><span>#31</span><span>Thu 2026-11-26 17:49</span><span>after sa-2 session 3</span></div>
+<div>sa-2 smelter array: splitters at the input put copper ore and coal onto one lane; big poles mixed in; body-5 and body-2 labels overlap.</div><details><summary>Note sent with it</summary><div class="note">checking in game - they got a lot of things right, and a few things wrong - mostly around the connections
+
+
+* mixed ore on the smelter belts - the input expects coal on one line, copper on the other and the splitters dump onto one line
+* the copper mine - they used big poles which are great for long distance haul but not for powering machines
+* iron to smelter array - they have almost connected up the bottom part of the smelter, but the belts are setup to bring iron in from the top.  
+
+
+So this is really more of the &quot;free-hand building mistakes&quot;  we saw before.   
+
+I think power poles is because there isn&#x27;t enough guidance on when to use which pole type.  Big poles for long lines, medium poles for almost anything else.  The small poles aren&#x27;t really used once you get to making medium poles (or if you run our of medium and want to use small in a pinch).  Sub-stations come later - mostly used when you need to power a block of densely packed equipment or solar panels. 
+
+I&#x27;ve seen some blueprints will put a combinator with a signal of what&#x27;s expected on the belt. That requires more research and items; but there might be a simliar approach we can use if we map what is expected.  For smelters - it doesn&#x27;t matter if coal or ore goes on the inside or outside.</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-26_1749_32_pole-choice.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-26_1749_32_pole-choice.webp" alt="sa-2 copper mine: electric drills on belts powered by a cluster of big electric poles instead of medium poles."></a>
+<figcaption><div class="meta"><span>#32</span><span>Thu 2026-11-26 17:49</span><span>after sa-2 session 3</span></div>
+<div>sa-2 copper mine: electric drills on belts powered by a cluster of big electric poles instead of medium poles.</div><details><summary>Note sent with it</summary><div class="note">checking in game - they got a lot of things right, and a few things wrong - mostly around the connections
+
+
+* mixed ore on the smelter belts - the input expects coal on one line, copper on the other and the splitters dump onto one line
+* the copper mine - they used big poles which are great for long distance haul but not for powering machines
+* iron to smelter array - they have almost connected up the bottom part of the smelter, but the belts are setup to bring iron in from the top.  
+
+
+So this is really more of the &quot;free-hand building mistakes&quot;  we saw before.   
+
+I think power poles is because there isn&#x27;t enough guidance on when to use which pole type.  Big poles for long lines, medium poles for almost anything else.  The small poles aren&#x27;t really used once you get to making medium poles (or if you run our of medium and want to use small in a pinch).  Sub-stations come later - mostly used when you need to power a block of densely packed equipment or solar panels. 
+
+I&#x27;ve seen some blueprints will put a combinator with a signal of what&#x27;s expected on the belt. That requires more research and items; but there might be a simliar approach we can use if we map what is expected.  For smelters - it doesn&#x27;t matter if coal or ore goes on the inside or outside.</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-26_1749_33_smelter-input-side.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-26_1749_33_smelter-input-side.webp" alt="sa-2 smelter arrays at left with an iron belt routed from the coal/iron miners; the feed comes in where the smelter expects input from the top."></a>
+<figcaption><div class="meta"><span>#33</span><span>Thu 2026-11-26 17:49</span><span>after sa-2 session 3</span></div>
+<div>sa-2 smelter arrays at left with an iron belt routed from the coal/iron miners; the feed comes in where the smelter expects input from the top.</div><details><summary>Note sent with it</summary><div class="note">checking in game - they got a lot of things right, and a few things wrong - mostly around the connections
+
+
+* mixed ore on the smelter belts - the input expects coal on one line, copper on the other and the splitters dump onto one line
+* the copper mine - they used big poles which are great for long distance haul but not for powering machines
+* iron to smelter array - they have almost connected up the bottom part of the smelter, but the belts are setup to bring iron in from the top.  
+
+
+So this is really more of the &quot;free-hand building mistakes&quot;  we saw before.   
+
+I think power poles is because there isn&#x27;t enough guidance on when to use which pole type.  Big poles for long lines, medium poles for almost anything else.  The small poles aren&#x27;t really used once you get to making medium poles (or if you run our of medium and want to use small in a pinch).  Sub-stations come later - mostly used when you need to power a block of densely packed equipment or solar panels. 
+
+I&#x27;ve seen some blueprints will put a combinator with a signal of what&#x27;s expected on the belt. That requires more research and items; but there might be a simliar approach we can use if we map what is expected.  For smelters - it doesn&#x27;t matter if coal or ore goes on the inside or outside.</div></details></figcaption></figure>
+<figure data-k="in-game"><a class="img" href="shots/2026-11-26_1749_34_smelter-input-side.webp" target="_blank" rel="noopener"><img loading="lazy" src="shots/2026-11-26_1749_34_smelter-input-side.webp" alt="sa-2 wide view: smelter columns, some with red warning icons, a long belt past the crash site to iron drills with yellow warning icons."></a>
+<figcaption><div class="meta"><span>#34</span><span>Thu 2026-11-26 17:49</span><span>after sa-2 session 3</span></div>
+<div>sa-2 wide view: smelter columns, some with red warning icons, a long belt past the crash site to iron drills with yellow warning icons.</div><details><summary>Note sent with it</summary><div class="note">checking in game - they got a lot of things right, and a few things wrong - mostly around the connections
+
+
+* mixed ore on the smelter belts - the input expects coal on one line, copper on the other and the splitters dump onto one line
+* the copper mine - they used big poles which are great for long distance haul but not for powering machines
+* iron to smelter array - they have almost connected up the bottom part of the smelter, but the belts are setup to bring iron in from the top.  
+
+
+So this is really more of the &quot;free-hand building mistakes&quot;  we saw before.   
+
+I think power poles is because there isn&#x27;t enough guidance on when to use which pole type.  Big poles for long lines, medium poles for almost anything else.  The small poles aren&#x27;t really used once you get to making medium poles (or if you run our of medium and want to use small in a pinch).  Sub-stations come later - mostly used when you need to power a block of densely packed equipment or solar panels. 
+
+I&#x27;ve seen some blueprints will put a combinator with a signal of what&#x27;s expected on the belt. That requires more research and items; but there might be a simliar approach we can use if we map what is expected.  For smelters - it doesn&#x27;t matter if coal or ore goes on the inside or outside.</div></details></figcaption></figure>
+</div>
+<script>
+(function(){var bs=document.querySelectorAll('.filters button');bs.forEach(function(x){x.addEventListener('click',function(){
+var k=x.dataset.k;bs.forEach(function(y){y.setAttribute('aria-pressed',y===x?'true':'false')});
+document.querySelectorAll('#gallery figure').forEach(function(f){f.hidden=!(k==='all'||f.dataset.k===k)});});});})();
+</script>
+</section>
+
+<section id="posts">
+  <h2>Post ideas</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Post</th><th>Where the material is</th></tr></thead>
+    <tbody>
+      <tr><td>Rescuing a mod: ground truth before planning</td><td>Early lessons 1–4; Saturday timeline</td></tr>
+      <tr><td>$13 in 7 minutes: cost and context as the first ceiling</td><td>E14, session 5–6, session 17, session 25</td></tr>
+      <tr><td>Brute force works: carrying 2,000 ore instead of building a belt</td><td>The long middle</td></tr>
+      <tr><td>Green science: where every stall came from</td><td>Green science table; screenshots of the assembly array</td></tr>
+      <tr><td>Moving the goalposts on purpose</td><td>Pivots; Wednesday and Thursday</td></tr>
+      <tr><td>What a model can't see, and what a look teaches it</td><td>Spatial tasks</td></tr>
+    </tbody>
+  </table></div>
+</section>
+</main>
+</div>

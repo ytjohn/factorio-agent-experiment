@@ -2,6 +2,7 @@
 
 A week of LLM agents playing Factorio, written up for the blog. Sources: git history, docs/experiments.md (XP),
 docs/sessions.toml (ST), docs/model-history.md, docs/spatial-tasks.md. Times are local.
+Screenshots with times and notes: [screenshots/](screenshots/README.md). A page version: docs/site/timeline.html.
 
 ## The arc in one paragraph
 
@@ -68,9 +69,11 @@ Thursday night the project split the question in two and started short spatial t
   the templates and writes each step's brief; Phase 1 materials come as a starter kit (10,678 items). A project
   review ran the same morning.
 - **12:44:** the sa-2 world. Session 1: the iron block 1157/1158 built. Session 2: first power (30 boilers, 60
-  engines). Session 3: copper 114.6/min. Session 4: a port check added, the session cut short.
-- **Session 4, in the game (the user):** mixed ore on the smelter belts, big poles powering the mine, the iron feed
-  built to the wrong side of the smelter. All the same free-hand placement mistakes as sa-1.
+  engines). Session 3: copper 114.6/min.
+- **17:49, in the game after session 3 (the user):** mixed ore on the smelter belts, big poles powering the mine,
+  the iron feed built to the wrong side of the smelter. All the same free-hand placement mistakes as sa-1.
+- **18:52, session 4:** with a port check and pole guidance from those findings; stopped by low memory, then cut
+  short.
 - **Evening:** stepping back. Steps 2 to 3 of the rethink read like the whole base build could be automated
   mechanically, which raises the question of whether the model is needed. The question split:
   - **Can a model play Factorio?** Short spatial tasks, graded by the game.
