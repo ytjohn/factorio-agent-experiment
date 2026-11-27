@@ -32,7 +32,7 @@ from instance import Instance  # noqa: E402
 ROOT = HERE.parent
 RESULTS = HERE / "results"
 OTARI = os.environ.get("OTARI_BASE_URL", "http://10.10.0.43:8000/api/v1")
-MAX_TURNS = 16          # loop mode: model calls per attempt, whatever the look budget
+MAX_TURNS = 30          # loop mode: model calls per attempt, whatever the look budget
 LOOK_TICKS = 1800
 
 
@@ -176,7 +176,7 @@ def main() -> int:
     ap.add_argument("--view", choices=["grid", "json"], default="grid")
     ap.add_argument("--mode", choices=["oneshot", "loop"], default="oneshot")
     ap.add_argument("--rules", choices=["none", "stated"], default="none")
-    ap.add_argument("--loops", type=int, default=3)
+    ap.add_argument("--loops", type=int, default=6)
     ap.add_argument("--effort", default="medium", help="reasoning_effort sent to the model ('' for none)")
     ap.add_argument("--max-tokens", type=int, default=16384)
     ap.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")

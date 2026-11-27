@@ -35,8 +35,9 @@ ONESHOT_ANSWER = ("Answer with the complete list of placements as a JSON array i
 
 LOOP_ANSWER = ("Use the tools: place (a list of placements), remove (your own placements, by position), look (runs the "
                "game for {look_s} seconds and shows the area again: where items went, what each machine is doing), and "
-               "submit when you are done. You can look {loops} times. After submit, your placements are graded by the "
-               "game. Placement errors come back at once.")
+               "submit when you are done. You can look {loops} times. Placing over one of your own entities of the "
+               "same kind replaces it (to turn a belt, place it again facing the new way). After submit, your "
+               "placements are graded by the game. Placement errors come back at once.")
 
 
 def task_text(task: dict, rules: str) -> str:

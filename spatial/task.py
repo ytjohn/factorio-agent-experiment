@@ -75,6 +75,10 @@ local out={{}}
 for i,p in pairs({placements}) do
   local spec={{name=p.name,position=p.position,direction=p.dir,force='player',type=p.type}}
   local r={{i=i,name=p.name}}
+  if p.replace then
+    for _,e in pairs(s.find_entities_filtered{{name=p.name,position=p.position,radius=0.3}}) do
+      if e.unit_number==p.replace then e.destroy() r.replaced=true end end
+  end
   if not prototypes.entity[p.name] then r.error='unknown entity '..tostring(p.name)
   elseif not s.can_place_entity{{name=p.name,position=p.position,direction=p.dir,force='player'}} then
     local hit={{}} local proto=prototypes.entity[p.name]
@@ -238,14 +242,22 @@ class Attempt:
             if name not in allowed:
                 results.append({"i": i + 1, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"})
                 continue
-            if counts.get(name, 0) >= allowed[name]:
+            # Placing over your own entity of the same kind replaces it (turns a belt, swaps an underground's type),
+            # as in the game; it doesn't use up the allowance.
+            old = next((u for u, m in self.mine.items() if m["name"] == name
+                        and abs(m["position"]["x"] - pos[0]) < 0.01 and abs(m["position"]["y"] - pos[1]) < 0.01), None)
+            if old is None and counts.get(name, 0) >= allowed[name]:
                 results.append({"i": i + 1, "name": name, "error": f"no {name} left (allowed {allowed[name]})"})
                 continue
             if not (x0 <= pos[0] <= x1 and y0 <= pos[1] <= y1):
                 results.append({"i": i + 1, "name": name, "error": f"outside the area {self.area}"})
                 continue
-            counts[name] = counts.get(name, 0) + 1
             spec = {"name": name, "position": pos, "dir": DIRS.get(d)}
+            if old is not None:
+                spec["replace"] = old
+                self.mine.pop(old)
+            else:
+                counts[name] = counts.get(name, 0) + 1
             if p.get("type"):
                 spec["type"] = p["type"]
             ok_specs.append((i + 1, p, spec))
@@ -255,7 +267,8 @@ class Attempt:
             for (i, p, spec), r in zip(ok_specs, res):
                 r["i"] = i
                 if r.get("error"):
-                    counts[spec["name"]] -= 1
+                    if "replace" not in spec:
+                        counts[spec["name"]] -= 1
                 else:
                     want = spec["position"]
                     if abs(r["position"]["x"] - want[0]) > 0.01 or abs(r["position"]["y"] - want[1]) > 0.01:

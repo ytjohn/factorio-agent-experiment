@@ -116,7 +116,7 @@ Two modes, both supported from the start, always recorded apart:
   no feedback. A model that iterates internally (Inkling 2 loops inside its own reasoning, much like thinking)
   runs here: its loop is its own, and the result is what it submits.
 - **Harness loop:** the model has tools: `place` (a list), `remove` (its own placements), `look` (the view again,
-  after running the game for some ticks, showing where items went), and `submit`. Budget: **3 loops** to start
+  after running the game for some ticks, showing where items went), and `submit`. Budget: **6 loops** (3 at first; GLM ran out of looks on the hard tasks)
   (a loop is place or remove, then look); submit ends it, and the last state is graded when the budget runs out.
   Measures what a player does against a live game: build, watch, fix.
 
@@ -217,4 +217,22 @@ does well on the tasks.
 ## Open questions
 - **The mechanics lookup tool:** what it answers (a fixed rules sheet by topic, or the game's own prototype data:
   reach, supply area, underground length), and whether to add it after the first runs.
-- **A loop budget beyond 3**, once the first results show whether models use the loops they have.
+- **Notes as a rules variant** (`rules=notes`): after each task the model writes down what it learned, and its own
+  notes come with the next task (the play sessions' lessons, in small). Tests whether a rule the model worked out
+  itself carries over better than one stated for it. (User, 2026-11-26: a fresh agent can work mechanics out by
+  looking, but over a long session forgets them, or writes them down and looks them up, which is what stating the
+  rules does.)
+
+## First results (2026-11-26, GLM Flash, medium effort)
+
+One shot, 3 repeats per task: grid/no rules 17/24, grid/rules 15/24, JSON/no rules 15/24, JSON/rules 14/24.
+Harness loop with 3 looks, no rules: grid 17/24, JSON 16/24. Every combination passes the single placements
+(an inserter's direction, a port's entrance, an underground pair, a pole layout) and fails side-loading.
+
+- **Stating the rules doesn't help.** With them, GLM knew coal has to side-load from the south and still failed:
+  the geometry was wrong. Its limit is carrying out a layout, not knowing the mechanic.
+- **The commonest error:** a corner tile left facing the old direction, so items stop at the corner.
+- **Looking teaches the mechanic.** In a loop with no rules stated, after one look GLM said "a side-load from the
+  north lands on the near (left) lane; I need coal to enter from the south", then spent its other looks on
+  corner mistakes and submitted a broken layout blind. Hence 6 looks, and placing over your own entity replaces
+  it (a wrong-way belt took a remove and a place before).
