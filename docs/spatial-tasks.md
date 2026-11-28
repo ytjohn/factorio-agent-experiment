@@ -328,3 +328,23 @@ there) and 0 of 8 in one shot (grid, no rules).
   submits.
 - 6 of the 8 one-shot answers ran out at the 16,384-token limit while still thinking, so they placed nothing.
 - Speed: 5 to 19 minutes per loop attempt, about 7,000 thinking tokens a turn.
+
+## Planned: the final exam (green science from plates)
+
+Proposed 2026-11-27: build logistic (green) science from an inbound supply of iron and copper plates, with all the
+inserters, belts and assemblers it might need. A handful of assemblers feed other assemblers, which is where the
+play sessions broke down (sa-2 and the green-science stall in docs/timeline.md).
+
+The chain (base game): copper cable (copper plate), electronic circuit (iron plate + 3 cable), iron gear (2 iron
+plate), inserter (circuit + gear + iron plate), transport belt (gear + iron plate, makes 2), logistic science pack
+(inserter + transport belt). Six recipes; cable, circuit and gear feed two of them each.
+
+What it needs from the harness first:
+- `recipe` on a placement (assemblers come in without one), and long-handed inserters in the allowance.
+- Plates in by belt (one belt with iron and copper on separate lanes, or two belts), so lanes matter as well as
+  machine-to-machine insertion.
+- A longer run (assembler 1 is slow; minutes of game time) and power for all of it.
+- Partial credit from the force's production statistics: gears, cable, circuits, inserters, belts, packs, each
+  made or not. A pass is N packs in the output chest. Partial credit is where models will separate, since few may
+  pass outright.
+- A bigger area, so the grid view and the token budget grow; the JSON view may matter more here.
