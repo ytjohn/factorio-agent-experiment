@@ -297,3 +297,22 @@ a difference is flagged (it would mean the code changed since the run).
   a corner turns again on its last turns, inside the same attempt. Even within one attempt's context, what it
   learned doesn't stick. This is the in-attempt version of the long-session forgetting in the play harness, and
   the reason to compare a run with the rules stated (queued 2026-11-27: Qwen, loop, rules stated, x3).
+
+## Rules stated in the loop (2026-11-27, Qwen Flash-Next, 6 looks, lanes view, x3)
+
+m5cave dropped off the network partway through the first runs (16 attempts failed on "No route to host"); those
+task/view pairs were rerun and the rows combined (grid: 170124 + 182753; JSON: 172126 + 190906). `run.py` now waits
+up to ~10 minutes for a host that drops out, and fails at once on an HTTP error the server answers with.
+
+| Qwen, loop + alerts + lanes | grid | JSON | side-loading (grid / JSON) |
+|---|---|---|---|
+| no rules | 22/24 | 22/24 | 2/3, 1/3 |
+| rules stated | 22/24 | 21/24 | 2/3, 1/3 |
+
+- In the loop, stating the rules changes nothing for Qwen (in one shot it took Qwen from 14 to 20). Looking
+  already teaches what the rules say.
+- What changes is the thinking. With the rules, Qwen quotes them from turn 1 ("near lane", "far lane") instead of
+  guessing, but re-checks them nearly every turn and still mixes up which side is near and which lane that is
+  ("from the north side … the near lane — the north lane = right lane (looking east, right = south)"). The wall
+  moves from knowing the mechanic to applying it to coordinates.
+- One grid side-loading pass took 4 turns and 112 s (`…182753…--sideload-lane-2`); the others took 20 and more.

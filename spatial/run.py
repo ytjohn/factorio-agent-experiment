@@ -54,15 +54,22 @@ class Model:
         req = urllib.request.Request(f"{OTARI}/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Authorization": f"Bearer {self.key}",
                                               "Content-Type": "application/json"})
-        for attempt in range(3):
+        # A model host that drops off the network (m5cave did, 2026-11-27) would otherwise fail every remaining
+        # attempt in seconds; wait for it, up to about 10 minutes, before giving up on the attempt.
+        for attempt in range(20):
             try:
                 with urllib.request.urlopen(req, timeout=900) as r:
                     return json.loads(r.read())
+            except urllib.error.HTTPError as exc:     # the server answered: an error, not an outage (context full…)
+                if exc.code < 500 or attempt >= 2:
+                    raise RuntimeError(f"HTTP {exc.code}: {exc.read()[:300]!r}") from exc
+                print(f"  (retry after HTTP {exc.code})", flush=True)
+                time.sleep(5)
             except (urllib.error.URLError, TimeoutError) as exc:
-                if attempt == 2:
+                if attempt == 19:
                     raise
                 print(f"  (retry after {exc})", flush=True)
-                time.sleep(5)
+                time.sleep(5 if attempt < 2 else 30)
 
 
 def _usage(resp: dict, acc: dict) -> None:
