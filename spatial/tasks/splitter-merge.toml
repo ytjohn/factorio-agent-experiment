@@ -1,0 +1,111 @@
+id = "splitter-merge"
+title = "Join two belts with a splitter"
+goal = "Iron ore is dropped on (3.5,2.5) and copper ore on (3.5,8.5). Join the two into the belt that starts at (12.5,5.5), using the splitter, so both reach the chest at (17.5,5.5)."
+area = [[0, 0], [19, 11]]
+ticks = 1800
+allowed = { "transport-belt" = 30, "splitter" = 1 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 2.5]
+infinity = { "iron-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 2.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [1.5, 8.5]
+infinity = { "copper-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 8.5]
+direction = "west"
+[[given]]
+name = "electric-energy-interface"
+position = [1, 5]
+[[given]]
+name = "medium-electric-pole"
+position = [2.5, 5.5]
+
+[[given]]
+name = "transport-belt"
+position = [12.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [13.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [14.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 5.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [16.5, 5.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [16.5, 6.5]
+[[given]]
+name = "electric-energy-interface"
+position = [17, 8]
+[[given]]
+name = "wooden-chest"
+position = [17.5, 5.5]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [17.5, 5.5]
+item = "iron-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [17.5, 5.5]
+item = "copper-ore"
+at_least = 2
+[[check]]
+kind = "placed"
+name = "splitter"
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [8.5, 2.5] },
+         { name = "transport-belt", from = [9.5, 2.5], to = [9.5, 3.5] },
+         { name = "transport-belt", from = [9.5, 4.5], to = [9.5, 4.5], direction = "east" },
+         { name = "transport-belt", from = [3.5, 8.5], to = [8.5, 8.5] },
+         { name = "transport-belt", from = [9.5, 8.5], to = [9.5, 6.5] },
+         { name = "transport-belt", from = [9.5, 5.5], to = [9.5, 5.5], direction = "east" },
+         { name = "transport-belt", from = [11.5, 5.5], to = [11.5, 5.5], direction = "east" }]
+placements = [{ name = "splitter", position = [10.5, 5], direction = "east" }]
+
+[[solutions]]
+name = "side-loaded-not-split"
+expect = "fail"
+fails_on = ["placed"]
+# merges fine, by side-loading the copper onto the iron line: only the splitter check fails
+lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [8.5, 2.5] },
+         { name = "transport-belt", from = [9.5, 2.5], to = [9.5, 4.5] },
+         { name = "transport-belt", from = [9.5, 5.5], to = [11.5, 5.5], direction = "east" },
+         { name = "transport-belt", from = [3.5, 8.5], to = [9.5, 8.5] },
+         { name = "transport-belt", from = [10.5, 8.5], to = [10.5, 6.5] }]
+
+[[solutions]]
+name = "splitter-facing-west"
+expect = "fail"
+fails_on = ["items_in#1", "items_in#2"]
+lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [8.5, 2.5] },
+         { name = "transport-belt", from = [9.5, 2.5], to = [9.5, 3.5] },
+         { name = "transport-belt", from = [9.5, 4.5], to = [9.5, 4.5], direction = "east" },
+         { name = "transport-belt", from = [3.5, 8.5], to = [8.5, 8.5] },
+         { name = "transport-belt", from = [9.5, 8.5], to = [9.5, 6.5] },
+         { name = "transport-belt", from = [9.5, 5.5], to = [9.5, 5.5], direction = "east" },
+         { name = "transport-belt", from = [11.5, 5.5], to = [11.5, 5.5], direction = "east" }]
+placements = [{ name = "splitter", position = [10.5, 5], direction = "west" }]

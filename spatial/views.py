@@ -11,12 +11,15 @@ LETTER = {"underground-belt": "U", "splitter": "S", "inserter": "I", "burner-ins
           "fast-inserter": "I", "burner-mining-drill": "D", "electric-mining-drill": "D", "stone-furnace": "F",
           "wooden-chest": "C", "iron-chest": "C", "steel-chest": "C", "infinity-chest": "X",
           "small-electric-pole": "P", "medium-electric-pole": "M", "big-electric-pole": "B", "substation": "Z",
-          "electric-energy-interface": "E", "big-rock": "#", "huge-rock": "#"}
+          "electric-energy-interface": "E", "big-rock": "#", "huge-rock": "#",
+          "pipe": "=", "pipe-to-ground": "G", "infinity-pipe": "W", "storage-tank": "T",
+          "assembling-machine-1": "A", "assembling-machine-2": "A"}
 
 LEGEND = ("Legend: . empty   i iron ore  c copper ore  k coal  s stone (resources under nothing)   ~ water   # rock\n"
           "        > v < ^ transport belt flowing that way   U underground belt end   S splitter   I inserter\n"
           "        D mining drill   F furnace   C chest   X infinity chest (a source or a sink)\n"
           "        P small pole  M medium pole  B big pole  Z substation   E power source (unlimited)\n"
+          "        = pipe   G pipe-to-ground   W infinity pipe (a fluid source)   T storage tank   A assembling machine\n"
           "        Lower-case letters under a building are hidden; buildings over 1x1 fill their footprint.")
 
 CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 entity sits at a tile centre, x.5 y.5; "
@@ -24,7 +27,9 @@ CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 e
                "south, west. A belt's direction is the way items flow. An underground belt end has a direction (the "
                "flow) and a type: input (where items go under) or output (where they come up). An inserter's direction "
                "is the side it picks up from; it drops on the opposite side. A mining drill's direction is the side "
-               "it outputs to.")
+               "it outputs to. A pipe-to-ground's direction is the side its above-ground connection is on; it connects "
+               "underground to the next pipe-to-ground beyond it on the opposite side. An assembling machine is placed "
+               "with a recipe (\"recipe\": \"automation-science-pack\").")
 
 
 def _fmt(d: dict) -> str:
@@ -44,7 +49,7 @@ def details(view: dict) -> list[str]:
     out = []
     for e in sorted(view["entities"], key=lambda e: (e["position"]["y"], e["position"]["x"])):
         s = f"{_p(e['position'])} {e['name']}"
-        if e["type"] in ("transport-belt", "splitter", "inserter", "mining-drill") or e["type"] == "underground-belt":
+        if e["type"] in ("transport-belt", "splitter", "inserter", "mining-drill", "underground-belt", "pipe-to-ground"):
             s += f" facing {e['direction']}"
         if e.get("ug"):
             s += f", {e['ug']}" + ("" if e.get("paired") else " (NOT paired)")
@@ -54,10 +59,15 @@ def details(view: dict) -> list[str]:
             s += f", outputs onto tile {_tile(e['drop'])}"
         if "left" in e and (e["left"] or e["right"]):
             s += f", left lane: {_fmt(e['left'])}; right lane: {_fmt(e['right'])}"
+        if e["type"] == "assembling-machine":
+            s += f", recipe: {e.get('recipe') or 'none'}"
+        if e.get("fluid") is not None and "fluid" in e:
+            s += f", fluid: {_fmt(e['fluid'])}"
         for k in ("contents", "fuel", "input", "output"):
             if e.get(k):
                 s += f", {k}: {_fmt(e[k])}"
-        if e.get("status") and e["type"] not in ("transport-belt", "underground-belt", "splitter", "electric-pole"):
+        if e.get("status") and e["type"] not in ("transport-belt", "underground-belt", "splitter", "electric-pole",
+                                                  "pipe", "pipe-to-ground", "infinity-pipe", "storage-tank"):
             s += f" [{e['status']}]"
         if e.get("locked"):
             s += " (given, can't be moved)"
@@ -69,7 +79,8 @@ def details(view: dict) -> list[str]:
 
 # The statuses the game marks with an icon over the entity (alt mode). Idle or waiting states are not alerts.
 ALERT_STATUS = {"no_power": "no power", "low_power": "low power", "no_fuel": "no fuel",
-                "waiting_for_space_in_destination": "output full", "no_minable_resources": "nothing to mine"}
+                "waiting_for_space_in_destination": "output full", "no_minable_resources": "nothing to mine",
+                "item_ingredient_shortage": "missing ingredients", "no_recipe": "no recipe", "full_output": "output full"}
 
 
 def alerts(view: dict) -> list[str]:

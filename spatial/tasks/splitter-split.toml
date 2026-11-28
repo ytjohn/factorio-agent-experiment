@@ -1,0 +1,102 @@
+id = "splitter-split"
+title = "Split one belt into two"
+goal = "Iron ore is dropped on (3.5,5.5). Using the splitter, send it to both the belt starting at (14.5,2.5) and the belt starting at (14.5,8.5), so both chests, (17.5,2.5) and (17.5,8.5), get iron ore."
+area = [[0, 0], [19, 11]]
+ticks = 1800
+allowed = { "transport-belt" = 30, "splitter" = 1 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 5.5]
+infinity = { "iron-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 5.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [2.5, 6.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 8]
+
+[[given]]
+name = "transport-belt"
+position = [14.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 2.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [16.5, 2.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [17.5, 2.5]
+[[given]]
+name = "transport-belt"
+position = [14.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 8.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [16.5, 8.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [17.5, 8.5]
+[[given]]
+name = "medium-electric-pole"
+position = [16.5, 5.5]
+[[given]]
+name = "electric-energy-interface"
+position = [18, 5]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [17.5, 2.5]
+item = "iron-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [17.5, 8.5]
+item = "iron-ore"
+at_least = 2
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 5.5], to = [7.5, 5.5] },
+         { name = "transport-belt", from = [9.5, 4.5], to = [10.5, 4.5] },
+         { name = "transport-belt", from = [11.5, 4.5], to = [11.5, 3.5] },
+         { name = "transport-belt", from = [11.5, 2.5], to = [13.5, 2.5] },
+         { name = "transport-belt", from = [9.5, 5.5], to = [10.5, 5.5] },
+         { name = "transport-belt", from = [11.5, 5.5], to = [11.5, 7.5] },
+         { name = "transport-belt", from = [11.5, 8.5], to = [13.5, 8.5] }]
+placements = [{ name = "splitter", position = [8.5, 5], direction = "east" }]
+
+[[solutions]]
+name = "no-splitter-one-side"
+expect = "fail"
+fails_on = ["items_in#2"]
+lines = [{ name = "transport-belt", from = [3.5, 5.5], to = [10.5, 5.5] },
+         { name = "transport-belt", from = [11.5, 5.5], to = [11.5, 3.5] },
+         { name = "transport-belt", from = [11.5, 2.5], to = [13.5, 2.5] }]
+
+[[solutions]]
+name = "splitter-input-on-the-wrong-half"
+expect = "fail"
+fails_on = ["items_in#2"]
+# the splitter sits one tile too far south: the input belt feeds its top half, the bottom output reaches nothing
+lines = [{ name = "transport-belt", from = [3.5, 5.5], to = [7.5, 5.5] },
+         { name = "transport-belt", from = [9.5, 5.5], to = [10.5, 5.5] },
+         { name = "transport-belt", from = [11.5, 5.5], to = [11.5, 3.5] },
+         { name = "transport-belt", from = [11.5, 2.5], to = [13.5, 2.5] }]
+placements = [{ name = "splitter", position = [8.5, 6], direction = "east" }]

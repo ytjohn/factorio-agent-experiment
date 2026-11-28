@@ -6,7 +6,7 @@ import hashlib
 
 from views import ALERT_STATUS, CONVENTIONS
 
-VIEW_VERSION = "alerts-2-lanes"   # bump when what a view shows changes (part of the prompt hash)
+VIEW_VERSION = "alerts-2-lanes-fluids"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
@@ -27,7 +27,12 @@ RULES = """Game mechanics:
   needs power.
 - Electric poles connect by wire to other poles within reach and power anything that overlaps their supply area:
   small pole: reach 7.5, supply area 5x5; medium pole: reach 9, supply 7x7; big pole: reach 30, supply 4x4.
-- A furnace smelts ore into plates when it has fuel and ore; an inserter feeding it puts ore in its input."""
+- A furnace smelts ore into plates when it has fuel and ore; an inserter feeding it puts ore in its input.
+- Pipes connect to every pipe next to them, so two pipe lines side by side join into one. A pipe system holds one
+  fluid: where two fluids' lines join, only one of them flows. A pipe-to-ground pair carries fluid under up to 9
+  tiles between its ends, in a straight line; its above-ground side faces away from its partner.
+- An assembling machine makes its recipe when it has power and the ingredients; inserters put ingredients in and
+  take products out. Red science (automation-science-pack) takes a copper plate and an iron gear wheel."""
 
 ONESHOT_ANSWER = ("Answer with the complete list of placements as a JSON array in a ```json block, e.g.\n"
                   "```json\n[{\"name\": \"transport-belt\", \"position\": [3.5, 1.5], \"direction\": \"east\"},\n"
@@ -72,7 +77,8 @@ PLACEMENT = {"type": "object", "properties": {
     "name": {"type": "string"},
     "position": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
     "direction": {"type": "string", "enum": ["north", "east", "south", "west"]},
-    "type": {"type": "string", "enum": ["input", "output"], "description": "underground belts only"}},
+    "type": {"type": "string", "enum": ["input", "output"], "description": "underground belts only"},
+    "recipe": {"type": "string", "description": "assembling machines only"}},
     "required": ["name", "position"]}
 
 TOOLS = [

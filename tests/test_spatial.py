@@ -41,6 +41,7 @@ def bare_attempt(task_id="sideload-lane"):
     ({"name": "inserter", "position": None}, "position must be"),
     ({"name": "inserter", "position": [1.5]}, "position must be"),
     ({"name": "inserter", "position": [1.5, 1.5], "type": ["input"]}, "type must be"),
+    ({"name": "inserter", "position": [1.5, 1.5], "recipe": ["gear"]}, "recipe must be"),
     ("inserter", "must be an object"),
     (None, "must be an object"),
 ])
@@ -151,6 +152,19 @@ def test_a_model_outage_keeps_the_usage_and_closes_the_surface(g):
         R.run_loop(g, model, T.load("sideload-lane"), "grid", "none", 6, [], meta)
     assert meta["in"] == 100 and meta["turns"] == 2
     assert surfaces(g) == before
+
+
+@pytest.mark.grader
+def test_a_recipe_the_machine_cannot_make_is_refused(g):
+    a = T.Attempt(g, T.load("red-science"))
+    try:
+        bad = a.place([{"name": "assembling-machine-1", "position": [7.5, 5.5], "recipe": "no-such-recipe"}])
+        assert "cannot set recipe" in bad[0]["error"] and not a.placements()
+        ok = a.place([{"name": "assembling-machine-1", "position": [7.5, 5.5], "recipe": "automation-science-pack"}])
+        assert ok[0].get("recipe") == "automation-science-pack"
+        assert a.placements()[0]["recipe"] == "automation-science-pack"
+    finally:
+        a.close()
 
 
 @pytest.mark.grader

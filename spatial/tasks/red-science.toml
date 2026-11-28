@@ -1,0 +1,154 @@
+id = "red-science"
+title = "Red science from plates and gears"
+goal = "Copper plates arrive on the belt along y=2.5 and iron gear wheels on the belt along y=8.5. Build an assembling machine making red science (automation-science-pack), feed it both, and put its output on the belt starting at (12.5,5.5), which carries it to the chest at (17.5,5.5). The substation powers the whole area."
+area = [[0, 0], [19, 11]]
+ticks = 3600
+allowed = { "assembling-machine-1" = 1, "inserter" = 3, "transport-belt" = 6 }
+
+[[given]]
+name = "infinity-chest"
+position = [0.5, 2.5]
+infinity = { "copper-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [1.5, 2.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [0.5, 8.5]
+infinity = { "iron-gear-wheel" = 50 }
+[[given]]
+name = "inserter"
+position = [1.5, 8.5]
+direction = "west"
+[[given]]
+name = "transport-belt"
+position = [2.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [3.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [4.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [5.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [6.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [7.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [8.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [2.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [3.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [4.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [5.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [6.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [7.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [8.5, 8.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [12.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [13.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [14.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 5.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [16.5, 5.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [17.5, 5.5]
+[[given]]
+name = "substation"
+position = [9, 10]
+[[given]]
+name = "electric-energy-interface"
+position = [14, 9]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [17.5, 5.5]
+item = "automation-science-pack"
+at_least = 2
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [10.5, 5.5], to = [11.5, 5.5] }]
+placements = [{ name = "assembling-machine-1", position = [7.5, 5.5], recipe = "automation-science-pack" },
+              { name = "inserter", position = [7.5, 3.5], direction = "north" },
+              { name = "inserter", position = [7.5, 7.5], direction = "south" },
+              { name = "inserter", position = [9.5, 5.5], direction = "west" }]
+
+[[solutions]]
+name = "no-recipe"
+expect = "fail"
+fails_on = ["items_in"]
+lines = [{ name = "transport-belt", from = [10.5, 5.5], to = [11.5, 5.5] }]
+placements = [{ name = "assembling-machine-1", position = [7.5, 5.5] },
+              { name = "inserter", position = [7.5, 3.5], direction = "north" },
+              { name = "inserter", position = [7.5, 7.5], direction = "south" },
+              { name = "inserter", position = [9.5, 5.5], direction = "west" }]
+
+[[solutions]]
+name = "gears-never-fed"
+expect = "fail"
+fails_on = ["items_in"]
+lines = [{ name = "transport-belt", from = [10.5, 5.5], to = [11.5, 5.5] }]
+placements = [{ name = "assembling-machine-1", position = [7.5, 5.5], recipe = "automation-science-pack" },
+              { name = "inserter", position = [7.5, 3.5], direction = "north" },
+              { name = "inserter", position = [7.5, 7.5], direction = "north" },
+              { name = "inserter", position = [9.5, 5.5], direction = "west" }]
+
+[[solutions]]
+name = "output-inserter-reversed"
+expect = "fail"
+fails_on = ["items_in"]
+lines = [{ name = "transport-belt", from = [10.5, 5.5], to = [11.5, 5.5] }]
+placements = [{ name = "assembling-machine-1", position = [7.5, 5.5], recipe = "automation-science-pack" },
+              { name = "inserter", position = [7.5, 3.5], direction = "north" },
+              { name = "inserter", position = [7.5, 7.5], direction = "south" },
+              { name = "inserter", position = [9.5, 5.5], direction = "east" }]

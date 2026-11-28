@@ -43,6 +43,7 @@ def _lua_val(v) -> str:
 
 SETUP_LUA = """
 local T={t}
+game.forces.player.enable_all_recipes()
 local s=game.create_surface(T.surface,{{width=T.w,height=T.h}})
 s.generate_with_lab_tiles=true s.always_day=true
 s.request_to_generate_chunks({{T.cx,T.cy}},T.r) s.force_generate_chunk_requests()
@@ -61,6 +62,7 @@ for i,g in pairs(T.given) do
     if g.fuel then for k,n in pairs(g.fuel) do e.insert{{name=k,count=n}} end end
     if g.items then for k,n in pairs(g.items) do e.insert{{name=k,count=n}} end end
     if g.recipe then e.set_recipe(g.recipe) end
+    if g.fluid then e.set_infinity_pipe_filter{{name=g.fluid,percentage=1,mode='at-least'}} end
     if g.infinity then local j=1 for k,n in pairs(g.infinity) do
         e.set_infinity_container_filter(j,{{name=k,count=n,mode='exactly'}}) j=j+1 end end
     if g.locked~=false then e.minable_flag=false e.destructible=false end
@@ -88,7 +90,12 @@ for i,p in pairs({placements}) do
     r.error='cannot place there'..(#hit>0 and (': '..table.concat(hit,', ')..' in the way') or '')
   else
     local e=s.create_entity(spec)
-    if e then r.position=e.position r.direction=e.direction r.unit=e.unit_number
+    if e and p.recipe then
+      local ok=e.type=='assembling-machine' and pcall(function() e.set_recipe(p.recipe) end)
+      if ok then r.recipe=p.recipe else e.destroy() e=nil r.error='cannot set recipe '..tostring(p.recipe)..' on '..p.name end
+    end
+    if r.error then
+    elseif e then r.position=e.position r.direction=e.direction r.unit=e.unit_number
       if e.type=='underground-belt' then r.type=e.belt_to_ground_type r.paired=e.underground_belt_neighbour~=nil end
     else r.error='cannot place there' end
   end
@@ -130,6 +137,10 @@ for _,e in pairs(s.find_entities_filtered{{area=A}}) do
       o.held=e.held_stack.valid_for_read and e.held_stack.name or nil end
     if e.type=='mining-drill' then o.drop=e.drop_position end
     if e.type=='container' or e.type=='infinity-container' then o.contents=cont(e.get_inventory(defines.inventory.chest)) end
+    if e.type=='pipe' or e.type=='pipe-to-ground' or e.type=='storage-tank' or e.type=='infinity-pipe' then
+      local t={{}} for k,v in pairs(e.get_fluid_contents()) do t[k]=math.floor(v+0.5) end o.fluid=t end
+    if e.type=='assembling-machine' then local r=e.get_recipe() o.recipe=r and r.name or nil
+      o.input=cont(e.get_inventory(defines.inventory.crafter_input)) o.output=cont(e.get_inventory(defines.inventory.crafter_output)) end
     if e.type=='furnace' then o.fuel=cont(e.get_fuel_inventory()) o.input=cont(e.get_inventory(defines.inventory.crafter_input))
       o.output=cont(e.get_inventory(defines.inventory.crafter_output)) end
     if e.type=='mining-drill' or e.type=='inserter' then local f=e.get_fuel_inventory() if f then o.fuel=cont(f) end end
@@ -183,6 +194,18 @@ for i,c in pairs({checks}) do
       else bad[#bad+1]={{name=e.name,x=e.position.x,y=e.position.y,status=st}} end end end
     r.of=n r.good=good r.bad=bad
     r.ok=n>0 and good>=(c.at_least or n)
+  elseif c.kind=='fluid_in' then
+    local e=at(c.at)
+    if not e then r.ok=false r.why='nothing there'
+    else local t={{}} local other={{}} for k,v in pairs(e.get_fluid_contents()) do t[k]=v if k~=c.fluid then other[#other+1]=k end end
+      r.fluids=t r.ok=#other==0 and (t[c.fluid] or 0)>=(c.at_least or 1) end
+  elseif c.kind=='lanes_filled' then
+    local e=at(c.at)
+    if not e or (e.type~='transport-belt' and e.type~='underground-belt' and e.type~='splitter') then r.ok=false r.why='no belt there'
+    else r.left=lane(e.get_transport_line(1)) r.right=lane(e.get_transport_line(2))
+      local n=c.at_least or 1 r.ok=(r.left[c.item] or 0)>=n and (r.right[c.item] or 0)>=n end
+  elseif c.kind=='placed' then
+    r.count=s.count_entities_filtered{{area=A,name=c.name}} r.ok=r.count>=(c.at_least or 1)
   elseif c.kind=='nothing_on_ground' then
     local n=0 for _,e in pairs(s.find_entities_filtered{{area=A,type='item-entity'}}) do n=n+e.stack.count end
     r.on_ground=n r.ok=n==0
@@ -261,6 +284,9 @@ class Attempt:
         typ = p.get("type")
         if typ is not None and typ not in ("input", "output"):
             return {"i": i, "name": name, "error": 'type must be "input" or "output"'}
+        recipe = p.get("recipe")
+        if recipe is not None and not isinstance(recipe, str):
+            return {"i": i, "name": name, "error": "recipe must be a string"}
         if name not in allowed:
             return {"i": i, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"}
         # Placing over your own entity of the same kind replaces it (turns a belt, swaps an underground's type),
@@ -276,6 +302,8 @@ class Attempt:
             spec["replace"] = old
         if typ:
             spec["type"] = typ
+        if recipe:
+            spec["recipe"] = recipe
         r = self.g.lua(PLACE_LUA.format(surface=json.dumps(self.surface), placements=_lua_val([spec])))[0]
         r["i"] = i
         if r.get("replaced"):                  # the old one is gone whether or not the new one went down
@@ -321,7 +349,8 @@ class Attempt:
     def placements(self) -> list[dict]:
         """The model's current placements, as place() takes them."""
         return [{"name": p["name"], "position": [p["position"]["x"], p["position"]["y"]],
-                 "direction": DIRNAME.get(p.get("direction")), **({"type": p["type"]} if p.get("type") else {})}
+                 "direction": DIRNAME.get(p.get("direction")), **({"type": p["type"]} if p.get("type") else {}),
+                 **({"recipe": p["recipe"]} if p.get("recipe") else {})}
                 for p in self.mine.values()]
 
     def reset(self) -> "Attempt":

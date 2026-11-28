@@ -1,0 +1,63 @@
+id = "pipe-cross"
+title = "Two pipe lines, a corner and a crossing"
+goal = "Water from the infinity pipe at (1.5,3.5) must reach the pipe at (16.5,10.5), and crude oil from the infinity pipe at (10.5,0.5) must reach the pipe at (10.5,12.5). Each end pipe must hold only its own fluid."
+area = [[0, 0], [19, 14]]
+ticks = 600
+allowed = { "pipe" = 40, "pipe-to-ground" = 4 }
+
+[[given]]
+name = "infinity-pipe"
+position = [1.5, 3.5]
+fluid = "water"
+[[given]]
+name = "infinity-pipe"
+position = [10.5, 0.5]
+fluid = "crude-oil"
+[[given]]
+name = "pipe"
+position = [16.5, 10.5]
+[[given]]
+name = "pipe"
+position = [10.5, 12.5]
+
+[[check]]
+kind = "fluid_in"
+at = [16.5, 10.5]
+fluid = "water"
+at_least = 10
+[[check]]
+kind = "fluid_in"
+at = [10.5, 12.5]
+fluid = "crude-oil"
+at_least = 10
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "pipe", from = [2.5, 3.5], to = [8.5, 3.5] },
+         { name = "pipe", from = [12.5, 3.5], to = [16.5, 3.5] },
+         { name = "pipe", from = [16.5, 4.5], to = [16.5, 9.5] },
+         { name = "pipe", from = [10.5, 1.5], to = [10.5, 11.5] }]
+placements = [{ name = "pipe-to-ground", position = [9.5, 3.5], direction = "west" },
+              { name = "pipe-to-ground", position = [11.5, 3.5], direction = "east" }]
+
+[[solutions]]
+name = "cross-on-the-surface"
+expect = "fail"
+fails_on = ["fluid_in#1"]
+lines = [{ name = "pipe", from = [2.5, 3.5], to = [9.5, 3.5] },
+         { name = "pipe", from = [11.5, 3.5], to = [16.5, 3.5] },
+         { name = "pipe", from = [16.5, 4.5], to = [16.5, 9.5] },
+         { name = "pipe", from = [10.5, 1.5], to = [10.5, 11.5] }]
+
+[[solutions]]
+name = "pipe-to-ground-facing-in"
+expect = "fail"
+fails_on = ["fluid_in#1"]
+lines = [{ name = "pipe", from = [2.5, 3.5], to = [8.5, 3.5] },
+         { name = "pipe", from = [12.5, 3.5], to = [16.5, 3.5] },
+         { name = "pipe", from = [16.5, 4.5], to = [16.5, 9.5] },
+         { name = "pipe", from = [10.5, 1.5], to = [10.5, 11.5] }]
+placements = [{ name = "pipe-to-ground", position = [9.5, 3.5], direction = "east" },
+              { name = "pipe-to-ground", position = [11.5, 3.5], direction = "west" }]
+

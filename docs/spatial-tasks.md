@@ -181,6 +181,25 @@ rules.
 | power-drills | power 6 electric drills from a given pole | pole reach and supply area; big vs medium |
 | port-underground | feed a template's underground exit port from outside | pair an entrance with an existing exit |
 
+### Second task set (2026-11-28)
+
+The steps between the first set and the final exam: fluids, splitters, and a first assembler.
+
+| id | goal | the rule it tests | wrong solutions (what they fail) |
+|---|---|---|---|
+| pipe-cross | water and crude oil to their own end pipes; the water line turns a corner and crosses the crude line | pipes join whatever is next to them; one fluid per system; pipe-to-ground faces its above-ground side | crossing on the surface (crude reaches the water's end); pipe-to-ground facing inward (joins the crude line) |
+| drills-both-lanes | four electric drills on ore either side of a given belt, both lanes carrying ore at the end | a drill drops on the near lane of the belt in front of it | all four on one side; the south pair facing away |
+| splitter-merge | iron and copper ore from two belts into one, by a splitter, both into the end chest | a splitter's two inputs and outputs, its 2-tile footprint | side-loading instead (only the splitter check fails); splitter facing back |
+| splitter-split | one belt into two, both end chests getting ore | the same, splitting | one route only; the input on the wrong half of the splitter |
+| red-science | an assembling machine making red science from a copper plate belt and a gear belt, output to a belt and chest | recipe on placement; inserters into and out of a machine | no recipe; gear inserter facing the wrong way; output inserter reversed |
+
+New in the grader for these: infinity pipes as fluid sources (`fluid` on a given entity), a `recipe` on placements
+(refused if the machine can't make it), and the checks `fluid_in` (only that fluid, at least so much), `lanes_filled`
+(both lanes carry the item) and `placed` (at least one of an entity in the area, so a splitter task can't be passed
+by side-loading). All recipes are unlocked. The views show fluids, pipe-to-ground facing, recipes and machine
+inputs and outputs, and alert on missing ingredients and no recipe; the rules (stated only with `--rules stated`)
+gain lines on pipes and assemblers. View version `alerts-2-lanes-fluids`.
+
 Each task gets two or three variants (mirrored, a different distance or obstacle) so a model can't pass by
 remembering one layout. A generator for variants comes later; for RL, a generated training set is kept apart from
 the hand-made evaluation set.
