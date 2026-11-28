@@ -148,11 +148,22 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
             except json.JSONDecodeError:
                 args = {}
             if name == "place":
-                res = a.place(args.get("placements") or [])
-                place_errors += sum(1 for r in res if r.get("error"))
-                out = json.dumps(res)
+                # Until 2026-11-28 a call without a "placements" list (Qwen often sends one bare placement) became
+                # an empty list and came back "[]", no error: the model thought it had placed something. Say so.
+                if not isinstance(args.get("placements"), list) or not args["placements"]:
+                    place_errors += 1
+                    out = json.dumps([{"error": 'nothing placed: place takes {"placements": [{"name": ..., '
+                                                '"position": [x, y], "direction": ...}, ...]}, a list of objects '
+                                                'with position as a list of two numbers'}])
+                else:
+                    res = a.place(args["placements"])
+                    place_errors += sum(1 for r in res if r.get("error"))
+                    out = json.dumps(res)
             elif name == "remove":
-                out = json.dumps(a.remove(args.get("positions") or []))
+                if not isinstance(args.get("positions"), list) or not args["positions"]:
+                    out = json.dumps([{"error": 'nothing removed: remove takes {"positions": [[x, y], ...]}'}])
+                else:
+                    out = json.dumps(a.remove(args["positions"]))
             elif name == "look":
                 if looks >= loops:
                     out = f"No looks left (you had {loops}). Submit when ready."
