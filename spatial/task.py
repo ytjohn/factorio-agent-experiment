@@ -325,6 +325,21 @@ class Attempt:
         return {"task": self.t["id"], "passed": all(r.get("ok") for r in res), "checks": res,
                 "placement_errors": len(self.errors)}
 
+    def placements(self) -> list[dict]:
+        """The model's current placements, as place() takes them."""
+        return [{"name": p["name"], "position": [p["position"]["x"], p["position"]["y"]],
+                 "direction": DIRNAME.get(p.get("direction")), **({"type": p["type"]} if p.get("type") else {})}
+                for p in self.mine.values()]
+
+    def reset(self) -> "Attempt":
+        """The same placements on a fresh surface: every item gone from belts, the ground and machines, the given
+        entities as at the start. Returns the new attempt; this one is closed."""
+        b = Attempt(self.g, self.t)
+        b.place(self.placements())
+        b.errors = self.errors
+        self.close()
+        return b
+
     def close(self) -> None:
         self.g.lua(f"game.delete_surface({json.dumps(self.surface)}) rcon.print(1)")
 

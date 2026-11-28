@@ -36,8 +36,9 @@ ONESHOT_ANSWER = ("Answer with the complete list of placements as a JSON array i
                   "You get no feedback before that.")
 
 LOOP_ANSWER = ("Use the tools: place (a list of placements), remove (your own placements, by position), look (runs the "
-               "game for {look_s} seconds and shows the area again: where items went, what each machine is doing), and "
-               "submit when you are done. You can look {loops} times. Placing over one of your own entities of the "
+               "game for {look_s} seconds and shows the area again: where items went, what each machine is doing), reset "
+               "(clears every item from belts, the ground and machines and puts the given entities back as they started, "
+               "keeping your placements; it uses no game time and no look), and submit when you are done. You can look {loops} times. Placing over one of your own entities of the "
                "same kind replaces it (to turn a belt, place it again facing the new way). After submit, your "
                "placements are graded by the game. Placement errors come back at once.")
 
@@ -75,6 +76,10 @@ TOOLS = [
                                           "positions": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}},
                                           "required": ["positions"]}}},
     {"type": "function", "function": {"name": "look", "description": "Run the game a while and show the area again.",
+                                      "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "reset", "description": "Clear every item from belts, the ground and "
+                                      "machines, and put the given entities back as they started. Your placements "
+                                      "stay. Uses no game time and no look.",
                                       "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "submit", "description": "Done: grade what is placed.",
                                       "parameters": {"type": "object", "properties": {}}}},

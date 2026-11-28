@@ -117,7 +117,7 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
     msg = P.user_message(t, V.render(a.view(), a.area, view), "loop", rules, loops, LOOK_TICKS // 60)
     messages = [{"role": "system", "content": P.SYSTEM}, {"role": "user", "content": msg}]
     usage: dict = {}
-    looks, turns, submitted, place_errors = 0, 0, False, 0
+    looks, turns, submitted, place_errors, resets = 0, 0, False, 0, 0
     while turns < MAX_TURNS and not submitted:
         turns += 1
         resp = model.chat(messages, P.TOOLS)
@@ -149,6 +149,10 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
                     looks += 1
                     a.run(LOOK_TICKS)
                     out = V.render(a.view(), a.area, view) + f"\n(looks left: {loops - looks})"
+            elif name == "reset":
+                a = a.reset()
+                resets += 1
+                out = "Reset: the area is back to its start with your placements; no items anywhere."
             elif name == "submit":
                 submitted = True
                 out = "Submitted."
@@ -158,12 +162,10 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
             log.append(messages[-1])
             if submitted:
                 break
-    final = [{"name": p["name"], "position": [p["position"]["x"], p["position"]["y"]],
-              "direction": T.DIRNAME.get(p.get("direction")), **({"type": p["type"]} if p.get("type") else {})}
-             for p in a.mine.values()]
+    final = a.placements()
     a.close()
     return final, {**usage, "turns": turns, "looks": looks, "submitted": submitted,
-                   "placement_errors_during": place_errors}
+                   "placement_errors_during": place_errors, "resets": resets}
 
 
 def grade(g, t: dict, placements: list) -> dict:

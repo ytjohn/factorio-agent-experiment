@@ -85,9 +85,12 @@ class Replay:
         self.view_kind = rec["row"].get("view", "grid")
         self.loops = loops if loops is not None else (rec["row"].get("loops") or 6)
         self.mismatches = 0
+        self.on_reset = None          # called with the new Attempt after a reset (the surface changes)
+        self.attempt = None
 
     def run(self, a: T.Attempt, on_turn=None, on_call=None, look_frames: int = 1, on_frame=None) -> None:
         looks = 0
+        self.attempt = a
         for i, turn in enumerate(turns(self.rec)):
             if on_turn:
                 on_turn(i, turn)
@@ -109,6 +112,11 @@ class Replay:
                             if on_frame and k < look_frames - 1:
                                 on_frame(a.view(), (k + 1) * step)
                         out = V.render(a.view(), a.area, self.view_kind) + f"\n(looks left: {self.loops - looks})"
+                elif name == "reset":
+                    a = self.attempt = a.reset()
+                    if self.on_reset:
+                        self.on_reset(a)
+                    out = "Reset: the area is back to its start with your placements; no items anywhere."
                 elif name == "submit":
                     out = "Submitted."
                 else:
@@ -214,7 +222,7 @@ def watch(paths: list[Path], port: int, rcon_port: int, step: float, speed: floa
                 s = summary(c["name"], c["args"], out)
                 mark = "" if matched is not False else "  (differs from the record)"
                 if c["name"] == "look":
-                    alerts = V.alerts(a.view())
+                    alerts = V.alerts(rp.attempt.view())
                     s += ": " + ("; ".join(alerts) if alerts else "no alerts")
                 _chat(g, f"  > {_short(s, 300)}{mark}", "1,1,1" if matched is not False else "1,0.4,0.4")
                 print(f"  > {_short(s, 200)}{mark}", flush=True)
@@ -228,6 +236,7 @@ def watch(paths: list[Path], port: int, rcon_port: int, step: float, speed: floa
                 return orig_run(ticks, timeout=max(timeout, ticks / 60 / speed + 60))
 
             a.g.run_ticks = run_ticks
+            rp.on_reset = lambda n: (_bring_players(g, n.surface, n.area), _chat(g, "  > reset: a fresh surface, same placements", "1,1,0.6"))
             try:
                 rp.run(a, on_turn=on_turn, on_call=on_call)
             finally:
@@ -238,7 +247,7 @@ def watch(paths: list[Path], port: int, rcon_port: int, step: float, speed: floa
             _chat(g, "[replay] final placements on a fresh surface, run for the grade…", "1,0.8,0.2")
             b = T.Attempt(g, t)
             _bring_players(g, b.surface, b.area)
-            a.close()
+            rp.attempt.close()
             b.place(rec["placements"])
             g.run_ticks(t.get("ticks", 1800), timeout=t.get("ticks", 1800) / 60 / speed + 60)
             res = b.grade()
@@ -287,7 +296,7 @@ def export(path: Path, out: Path, port: int, rcon_port: int, frames: int) -> Pat
                           "view": _slim(view), "alerts": V.alerts(view)})
 
         def on_call(c, res, matched):
-            v = a.view()
+            v = rp.attempt.view()
             s = {"kind": c["name"], "turn": cur["turn"], "label": summary(c["name"], c["args"], res),
                  "view": _slim(v), "alerts": V.alerts(v), "result": res, "matched": matched,
                  "args": c["args"] if c["name"] in ("place", "remove") else None}
@@ -299,7 +308,7 @@ def export(path: Path, out: Path, port: int, rcon_port: int, frames: int) -> Pat
             steps.append(s)
 
         rp.run(a, on_turn=on_turn, on_call=on_call, look_frames=frames, on_frame=on_frame)
-        a.close()
+        rp.attempt.close()
         b = T.Attempt(g, t)
         b.place(rec["placements"])
         b.run()
