@@ -202,6 +202,7 @@ gain lines on pipes and assemblers. View version `alerts-2-lanes-fluids`.
 
 Opus 5.5 one shot, grid, no rules, x3: 15/15, 10–17 s and about $0.035 an attempt (row 20261128T133701). Every
 new task is solvable from the first view, without looking.
+Qwen Flash-Next with notes, looping: 14/15 on the new tasks (see the section on all 13 tasks below).
 
 Each task gets two or three variants (mirrored, a different distance or obstacle) so a model can't pass by
 remembering one layout. A generator for variants comes later; for RL, a generated training set is kept apart from
@@ -464,6 +465,39 @@ The same three arms after the fixes above (commit e26c510), run at once on three
   is 5/10, against 10/10 thinking and 8/10 notes (both notes failures in the first run had the silent calls).
 - One malformed `place` per arm in side-loading, each corrected on the next turn.
 - Notes are the cheaper default for long play sessions; the thinking arm is the upper bound.
+
+## All 13 tasks with notes (2026-11-28, Qwen Flash-Next, grid, loop, 6 looks, notes, x3)
+
+The notes arm as the default, over both task sets, on the current prompt (hash cab9c195eee0). Two graders at once;
+rows 20261128T164800 (underground-obstacle and the five new tasks) and 20261128T171732 (the other seven). A first
+launch was lost to a network outage: all of its attempts came back as errors, not failures, as intended, and were
+deleted. The second launch started both halves in the same second and they collided on the run id; run ids now
+get a `-2` suffix when taken.
+
+| task | passed | turns | malformed or refused calls | minutes (max) |
+|---|---|---|---|---|
+| belt-straight, inserter-feed | 6/6 | 3 each | 0 | 0.3 |
+| belt-turn | 3/3 | 3, 6, 4 | 0 | 0.6 |
+| port-underground | 3/3 | 8, 3, 3 | 0 | 0.5 |
+| power-drills | 3/3 | 3, 3, 4 | 2 in one | 0.5 |
+| sideload-lane | 3/3 | 17, 20, 25 | 1–3 each | 11 |
+| two-items-two-ports | 3/3 | 19, 3, 3 | 0 | 5.6 |
+| underground-obstacle | 3/3 | 3, 3, 6 | 0 | 1.0 |
+| pipe-cross | 3/3 | 11, 3, 3 | 1 in one | 2.6 |
+| drills-both-lanes | 3/3 | 3 each | 0 | 0.5 |
+| splitter-merge | 2/3 | 9, 16, 11 | 6 in the failure | 4.7 |
+| splitter-split | 3/3 | 8, 5, 7 | 1 in one | 1.8 |
+| red-science | 3/3 | 3, 3, 16 | 1 in one | 3.1 |
+
+- 38/39. The new tasks are mostly easy for Qwen: drills-both-lanes and red-science pass from the first view in 5 of
+  6, and pipe-cross in 2 of 3.
+- The splitters are the hard part: every splitter attempt needed 5–16 turns. The one failure (splitter-merge#1)
+  placed the splitter, then turned its top output south into the bottom output, a side-load that mixes the lanes;
+  1 iron reached the chest in the window. It also sent three `place` calls without the list, each answered with
+  the error, and two refused placements (no splitter left; an underground belt not allowed).
+- Side-loading with notes: 3/3 again (8/8 on the fixed harness), at 17–25 turns, slower than the 14-turn mean of
+  the memory rerun.
+- Every failure and slow attempt here is a model failure; none came from the harness.
 
 ## Planned: the final exam (green science from plates)
 

@@ -250,7 +250,14 @@ def main() -> int:
     run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r"[:/]", "_", a.model)}-{a.view}-{a.mode}-{a.rules}" + (
         f"-mem-{a.memory}" if a.memory != "none" else "")
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / run_id).mkdir()
+    base, n = run_id, 1
+    while True:   # two runs started in the same second get -2, -3, ...
+        try:
+            (RESULTS / run_id).mkdir()
+            break
+        except FileExistsError:
+            n += 1
+            run_id = f"{base}-{n}"
     out = RESULTS / f"{run_id}.jsonl"
     passed = errors = 0
     with Instance(port=a.port, rcon_port=a.port - 6982) as g:
