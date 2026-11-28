@@ -51,14 +51,17 @@ lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [14.5, 1.5] }]
 [[solutions]]
 name = "belts-backwards"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [14.5, 1.5], to = [3.5, 1.5] }]
 
 [[solutions]]
 name = "gap-at-the-drill"
 expect = "fail"
+fails_on = ["items_in", "nothing_on_ground"]
 lines = [{ name = "transport-belt", from = [4.5, 1.5], to = [14.5, 1.5] }]
 
 [[solutions]]
 name = "wrong-row"
 expect = "fail"
+fails_on = ["items_in", "nothing_on_ground"]
 lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [14.5, 2.5] }]

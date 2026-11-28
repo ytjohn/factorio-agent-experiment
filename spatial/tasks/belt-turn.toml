@@ -51,6 +51,7 @@ lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [6.5, 1.5] },
 [[solutions]]
 name = "corner-not-turned"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [7.5, 1.5] },
          { name = "transport-belt", from = [7.5, 2.5], to = [7.5, 8.5] },
          { name = "transport-belt", from = [7.5, 9.5], to = [12.5, 9.5] }]
@@ -58,6 +59,7 @@ lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [7.5, 1.5] },
 [[solutions]]
 name = "down-leg-backwards"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [6.5, 1.5] },
          { name = "transport-belt", from = [7.5, 8.5], to = [7.5, 1.5] },
          { name = "transport-belt", from = [7.5, 9.5], to = [12.5, 9.5] }]

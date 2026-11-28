@@ -374,7 +374,7 @@ Through the Anthropic SDK (`claude_model.py`), one shot only: no loop, no looks.
   one. Most attempts run to 30 turns.
 - So far neither small "decision" model (Raon, LFM3) carries a belt across a gap of tiles.
 
-## What the loop keeps between turns (2026-11-28, Qwen Flash-Next, grid, 6 looks, lanes view, x5)
+## What the loop keeps between turns (first run, before the harness fixes below; 2026-11-28, Qwen Flash-Next, grid, 6 looks, lanes view, x5)
 
 The harness has been sending back only the model's reply text and tool calls; the thinking was logged but dropped,
 and Qwen leaves the text empty on most turns. `run.py --memory`: `none` (as before), `thinking` (each earlier turn's
@@ -397,6 +397,30 @@ Rows 20261128T042631-…-grid-loop-none{,-mem-thinking,-mem-notes}.
   still re-argues the rule from scratch in its thinking, and passed fewer side-loading attempts (3/5, noise at 5).
 - The cost is context: the thinking arm's prompts run 190k–460k tokens per side-loading attempt, against
   90k–350k. Keeping only the last few turns' thinking, or trimming it, is the next thing to try before a long session.
+
+## Harness fixes (2026-11-28, from a code review and the thinking-arm runs)
+
+Every loop score before commit aed6fc1 is affected by the first of these, mostly Qwen's; the memory comparison
+above is being rerun on the fixed harness.
+
+- **Silent no-op calls.** A `place` without its `"placements"` list (Qwen often sends one bare placement, position
+  as a string) became an empty list and came back `[]` with no error; the model believed it had placed something.
+  162+ such calls in 47 attempts, in every Qwen loop run, and in every failure of the memory and thinking-arm runs
+  (both notes side-loading failures, the grid thinking side-loading failure, the JSON thinking inserter-feed
+  failure, where Qwen "placed" the right inserter six times, then submitted an empty area). Now an error with the
+  shape it wants. Arguments that aren't an object (`[]`, `null`, bad JSON) and list-valued names, directions or
+  types are error results too, never an exception that ends the attempt.
+- **Allowance spent on refused placements.** A batch reserved the allowance before the game ruled on each placement,
+  so a valid placement after a refused one could be turned away as over budget, and the same placements sent one by
+  one gave a different result. `place` now goes one at a time, as a player would.
+- **Outages counted as failures.** An attempt that ends in an exception (model host, grader) is now recorded with
+  `passed: null` and the tokens used so far, isn't counted in the score line, and makes `run.py` exit non-zero.
+  Surfaces are closed however an attempt ends.
+- **The grader's own test checks causes.** Each wrong solution states the checks it must fail (`fails_on`), and any
+  solution placing with errors is wrong unless it says how many; before, any failure counted as the right one.
+  `tests/test_spatial.py` covers the validation, the allowance (both tests fail on the old code), recovery in the
+  loop, an outage, and runs `check_tasks.py`.
+- Replays answer calls as `run.py` does now, so a record from before the fix shows its silent calls as mismatches.
 
 ## Planned: the final exam (green science from plates)
 

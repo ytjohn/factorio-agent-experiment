@@ -96,108 +96,132 @@ def parse_placements(text: str) -> list | None:
     return None
 
 
-def run_oneshot(g, model: Model, t: dict, view: str, rules: str, log: list) -> tuple[list, dict]:
+def run_oneshot(g, model: Model, t: dict, view: str, rules: str, log: list, meta: dict) -> list:
+    """meta is filled in as the attempt goes (tokens used, turns), so it survives a failed call."""
     a = T.Attempt(g, t)
-    msg = P.user_message(t, V.render(a.view(), a.area, view), "oneshot", rules)
-    a.close()
+    try:
+        msg = P.user_message(t, V.render(a.view(), a.area, view), "oneshot", rules)
+    finally:
+        a.close()
     messages = [{"role": "system", "content": P.SYSTEM}, {"role": "user", "content": msg}]
-    usage: dict = {}
+    meta["turns"] = 1
     resp = model.chat(messages)
-    _usage(resp, usage)
+    _usage(resp, meta)
     m = resp["choices"][0]["message"]
     log += messages + [{"role": "assistant", "content": m.get("content"),
                         "reasoning": m.get("reasoning") or m.get("reasoning_content"),
                         "finish_reason": resp["choices"][0].get("finish_reason")}]
     placements = parse_placements(m.get("content") or "")
-    return placements or [], {**usage, "turns": 1, "parsed": placements is not None,
-                              "finish_reason": resp["choices"][0].get("finish_reason")}
+    meta.update(parsed=placements is not None, finish_reason=resp["choices"][0].get("finish_reason"))
+    return placements or []
 
 
-def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: list,
-             memory: str = "none") -> tuple[list, dict]:
+def _close(a) -> None:
+    """Close an attempt's surface without hiding the error that ended it (a dead grader can't close anything)."""
+    try:
+        a.close()
+    except Exception:
+        pass
+
+
+BAD_PLACE = ('nothing placed: place takes {"placements": [{"name": ..., "position": [x, y], "direction": ...}, ...]}, '
+             'a list of objects with position as a list of two numbers')
+BAD_REMOVE = 'nothing removed: remove takes {"positions": [[x, y], ...]}'
+
+
+def tool_args(c: dict) -> dict | None:
+    """A tool call's arguments as an object, or None when they aren't one (bad JSON, a list, null...)."""
+    try:
+        args = json.loads((c.get("function") or {}).get("arguments") or "{}")
+    except (json.JSONDecodeError, TypeError):
+        return None
+    return args if isinstance(args, dict) else None
+
+
+def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: list, meta: dict,
+             memory: str = "none") -> list:
     """memory: what the model gets back of its own earlier turns. "none": its reply text and tool calls (the
     OpenAI-style default; the thinking is dropped). "thinking": the thinking too, as text at the front of its reply
     (plain text, not <think> tags, which a chat template may strip). "notes": as "none", but told so and asked to
-    keep a Notes line in its reply text."""
+    keep a Notes line in its reply text.
+
+    meta is filled in as the attempt goes (tokens, turns, looks...), so it survives a failed call; the attempt's
+    surface is closed however the loop ends."""
     a = T.Attempt(g, t)
-    msg = P.user_message(t, V.render(a.view(), a.area, view), "loop", rules, loops, LOOK_TICKS // 60, memory)
-    messages = [{"role": "system", "content": P.SYSTEM}, {"role": "user", "content": msg}]
-    usage: dict = {}
-    looks, turns, submitted, place_errors, resets = 0, 0, False, 0, 0
-    while turns < MAX_TURNS and not submitted:
-        turns += 1
-        resp = model.chat(messages, P.TOOLS)
-        _usage(resp, usage)
-        m = resp["choices"][0]["message"]
-        calls = m.get("tool_calls") or []
-        thought = m.get("reasoning") or m.get("reasoning_content")
-        content = m.get("content") or ""
-        log.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
-                    "reasoning": thought})
-        if memory == "thinking" and thought:
-            content = f"(My reasoning on this turn:)\n{thought}\n\n{content}".rstrip()
-        messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})})
-        if not calls:
-            messages.append({"role": "user", "content": "Use the tools: place, remove, look, or submit when done."})
-            log.append(messages[-1])
-            continue
-        for c in calls:
-            name = c["function"]["name"]
-            try:
-                args = json.loads(c["function"].get("arguments") or "{}")
-            except json.JSONDecodeError:
-                args = {}
-            if name == "place":
-                # Until 2026-11-28 a call without a "placements" list (Qwen often sends one bare placement) became
-                # an empty list and came back "[]", no error: the model thought it had placed something. Say so.
-                if not isinstance(args.get("placements"), list) or not args["placements"]:
-                    place_errors += 1
-                    out = json.dumps([{"error": 'nothing placed: place takes {"placements": [{"name": ..., '
-                                                '"position": [x, y], "direction": ...}, ...]}, a list of objects '
-                                                'with position as a list of two numbers'}])
+    try:
+        msg = P.user_message(t, V.render(a.view(), a.area, view), "loop", rules, loops, LOOK_TICKS // 60, memory)
+        messages = [{"role": "system", "content": P.SYSTEM}, {"role": "user", "content": msg}]
+        meta.update(turns=0, looks=0, submitted=False, placement_errors_during=0, resets=0)
+        while meta["turns"] < MAX_TURNS and not meta["submitted"]:
+            meta["turns"] += 1
+            resp = model.chat(messages, P.TOOLS)
+            _usage(resp, meta)
+            m = resp["choices"][0]["message"]
+            calls = m.get("tool_calls") or []
+            thought = m.get("reasoning") or m.get("reasoning_content")
+            content = m.get("content") or ""
+            log.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
+                        "reasoning": thought})
+            if memory == "thinking" and thought:
+                content = f"(My reasoning on this turn:)\n{thought}\n\n{content}".rstrip()
+            messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})})
+            if not calls:
+                messages.append({"role": "user", "content": "Use the tools: place, remove, look, or submit when done."})
+                log.append(messages[-1])
+                continue
+            for c in calls:
+                name = (c.get("function") or {}).get("name")
+                args = tool_args(c)
+                if name == "place":
+                    # Until 2026-11-28 a call without a "placements" list (Qwen often sends one bare placement)
+                    # became an empty list and came back "[]", no error: the model thought it had placed something.
+                    if args is None or not isinstance(args.get("placements"), list) or not args["placements"]:
+                        meta["placement_errors_during"] += 1
+                        out = json.dumps([{"error": BAD_PLACE}])
+                    else:
+                        res = a.place(args["placements"])
+                        meta["placement_errors_during"] += sum(1 for r in res if r.get("error"))
+                        out = json.dumps(res)
+                elif name == "remove":
+                    if args is None or not isinstance(args.get("positions"), list) or not args["positions"]:
+                        out = json.dumps([{"error": BAD_REMOVE}])
+                    else:
+                        out = json.dumps(a.remove(args["positions"]))
+                elif name == "look":
+                    if meta["looks"] >= loops:
+                        out = f"No looks left (you had {loops}). Submit when ready."
+                    else:
+                        meta["looks"] += 1
+                        a.run(LOOK_TICKS)
+                        out = V.render(a.view(), a.area, view) + f"\n(looks left: {loops - meta['looks']})"
+                elif name == "reset":
+                    a = a.reset()
+                    meta["resets"] += 1
+                    out = "Reset: the area is back to its start with your placements; no items anywhere."
+                elif name == "submit":
+                    meta["submitted"] = True
+                    out = "Submitted."
                 else:
-                    res = a.place(args["placements"])
-                    place_errors += sum(1 for r in res if r.get("error"))
-                    out = json.dumps(res)
-            elif name == "remove":
-                if not isinstance(args.get("positions"), list) or not args["positions"]:
-                    out = json.dumps([{"error": 'nothing removed: remove takes {"positions": [[x, y], ...]}'}])
-                else:
-                    out = json.dumps(a.remove(args["positions"]))
-            elif name == "look":
-                if looks >= loops:
-                    out = f"No looks left (you had {loops}). Submit when ready."
-                else:
-                    looks += 1
-                    a.run(LOOK_TICKS)
-                    out = V.render(a.view(), a.area, view) + f"\n(looks left: {loops - looks})"
-            elif name == "reset":
-                a = a.reset()
-                resets += 1
-                out = "Reset: the area is back to its start with your placements; no items anywhere."
-            elif name == "submit":
-                submitted = True
-                out = "Submitted."
-            else:
-                out = f"unknown tool {name}"
-            messages.append({"role": "tool", "tool_call_id": c.get("id"), "content": out})
-            log.append(messages[-1])
-            if submitted:
-                break
-    final = a.placements()
-    a.close()
-    return final, {**usage, "turns": turns, "looks": looks, "submitted": submitted,
-                   "placement_errors_during": place_errors, "resets": resets}
+                    out = f"unknown tool {name}"
+                messages.append({"role": "tool", "tool_call_id": c.get("id"), "content": out})
+                log.append(messages[-1])
+                if meta["submitted"]:
+                    break
+        return a.placements()
+    finally:
+        _close(a)
 
 
 def grade(g, t: dict, placements: list) -> dict:
     """The final placements on a fresh surface, run for the task's ticks."""
     a = T.Attempt(g, t)
-    res = a.place(placements)
-    a.run()
-    out = a.grade()
+    try:
+        res = a.place(placements)
+        a.run()
+        out = a.grade()
+    finally:
+        a.close()
     out["placement_errors_final"] = [r for r in res if r.get("error")]
-    a.close()
     return out
 
 
@@ -228,22 +252,26 @@ def main() -> int:
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / run_id).mkdir()
     out = RESULTS / f"{run_id}.jsonl"
-    passed = 0
+    passed = errors = 0
     with Instance(port=a.port, rcon_port=a.port - 6982) as g:
         for tid in ids:
             t = T.load(tid)
             for rep in range(a.repeat):
                 log: list = []
+                meta: dict = {}
                 t0 = time.time()
                 try:
                     if a.mode == "oneshot":
-                        placements, meta = run_oneshot(g, model, t, a.view, a.rules, log)
+                        placements = run_oneshot(g, model, t, a.view, a.rules, log, meta)
                     else:
-                        placements, meta = run_loop(g, model, t, a.view, a.rules, a.loops, log, a.memory)
+                        placements = run_loop(g, model, t, a.view, a.rules, a.loops, log, meta, a.memory)
                     res = grade(g, t, placements)
                     err = None
-                except Exception as exc:              # a failed call is a recorded failure, not a crash
-                    placements, meta, res, err = [], {}, {"passed": False, "checks": []}, f"{type(exc).__name__}: {exc}"
+                except Exception as exc:
+                    # Not the model's failure: the model host, the grader or the harness broke. Recorded with
+                    # passed None (not counted either way) and the tokens used so far; the run exits non-zero.
+                    placements, res, err = [], {"passed": None, "checks": []}, f"{type(exc).__name__}: {exc}"
+                    errors += 1
                 row = {"run": run_id, "model": a.model, "view": a.view, "mode": a.mode, "rules": a.rules,
                        "loops": a.loops if a.mode == "loop" else None,
                        "memory": a.memory if a.mode == "loop" else None, "effort": a.effort or None, "task": tid,
@@ -255,16 +283,17 @@ def main() -> int:
                     f.write(json.dumps(row) + "\n")
                 (RESULTS / run_id / f"{tid}-{rep}.json").write_text(json.dumps(
                     {"row": row, "placements": placements, "messages": log}, indent=1, default=str))
-                passed += res["passed"]
+                passed += bool(res["passed"])
                 fails = [c["kind"] for c in res["checks"] if not c.get("ok")]
-                print(f"{'PASS' if res['passed'] else 'fail'} {tid}#{rep}  {row['secs']}s  turns {meta.get('turns')}  "
+                print(f"{'ERROR' if err else 'PASS' if res['passed'] else 'fail'} {tid}#{rep}  {row['secs']}s  turns {meta.get('turns')}  "
                       f"tokens {meta.get('in', 0)}/{meta.get('out', 0)}"
                       + (f"  failed: {','.join(fails)}" if fails else "")
                       + (f"  placement errors {row['placement_errors']}" if row["placement_errors"] else "")
                       + (f"  ERROR {err[:120]}" if err else ""), flush=True)
     total = len(ids) * a.repeat
-    print(f"{passed}/{total} passed -> {out.relative_to(ROOT)}")
-    return 0
+    print(f"{passed}/{total - errors} passed" + (f", {errors} not counted (errors)" if errors else "")
+          + f" -> {out.relative_to(ROOT)}")
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":

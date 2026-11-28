@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""The grader's own test: every task's reference solution passes and every wrong one fails.
+"""The grader's own test: every task's reference solution passes and every wrong one fails for the stated reason.
+
+A wrong solution names the checks it must fail (`fails_on = ["lanes_split"]`; a kind the task uses twice is
+numbered, `lane_only#2`); failing a different check, or
+passing, is wrong. Any solution placing with errors is wrong unless it states how many (`placement_errors = 1`), so a
+broken fixture can't pass as a geometry test.
 
     .venv/bin/python spatial/check_tasks.py [task ...]
 """
@@ -12,9 +17,9 @@ import task as T  # noqa: E402
 from instance import Instance  # noqa: E402
 
 
-def main(ids: list[str]) -> int:
+def main(ids: list[str], port: int = 34297) -> int:
     bad = 0
-    with Instance() as g:
+    with Instance(port=port, rcon_port=port - 6982) as g:
         for tid in ids or T.all_tasks():
             t = T.load(tid)
             if not t["solutions"]:
@@ -27,12 +32,28 @@ def main(ids: list[str]) -> int:
                 res = a.grade()
                 a.close()
                 got = "pass" if res["passed"] else "fail"
-                ok = got == sol["expect"]
-                bad += not ok
+                kinds = [c["kind"] for c in t["check"]]      # a kind used twice is named with its number: lane_only#2
+                failed = sorted({c["kind"] + (f"#{c['i']}" if kinds.count(c["kind"]) > 1 else "")
+                                 for c in res["checks"] if not c.get("ok") and c["kind"] != "within_budget"}
+                                | ({"within_budget"} if any(c["kind"] == "within_budget" and not c.get("ok")
+                                                            for c in res["checks"]) else set()))
+                problems = []
+                if got != sol["expect"]:
+                    problems.append(f"{got}, expected {sol['expect']}")
+                if sol["expect"] == "fail":
+                    want = sorted(set(sol.get("fails_on") or []))
+                    if not want:
+                        problems.append("no fails_on stated")
+                    elif failed != want:
+                        problems.append(f"failed on {failed}, expected {want}")
+                if len(errs) != sol.get("placement_errors", 0):
+                    problems.append(f"{len(errs)} placement errors, expected {sol.get('placement_errors', 0)}: "
+                                    + "; ".join(str(e.get("error")) for e in errs)[:200])
+                bad += bool(problems)
                 why = "; ".join(f"{c['kind']}: {({k: v for k, v in c.items() if k not in ('i', 'kind', 'ok')})}"
                                 for c in res["checks"] if not c.get("ok"))
-                print(f"{'ok ' if ok else 'BAD'} {tid}/{sol['name']}: {got} (expected {sol['expect']})"
-                      + (f" placement errors {len(errs)}" if errs else "") + (f" | {why}"[:300] if why else ""))
+                print(f"{'BAD' if problems else 'ok '} {tid}/{sol['name']}: {got} on {failed or '-'}"
+                      + (f" | {' / '.join(problems)}" if problems else "") + (f" | {why}"[:300] if why else ""))
     print("all good" if not bad else f"{bad} wrong")
     return 1 if bad else 0
 

@@ -77,6 +77,7 @@ placements = [{ name = "underground-belt", position = [8.5, 3.5], direction = "e
 [[solutions]]
 name = "two-entrances"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [3.5, 3.5], to = [7.5, 3.5] },
          { name = "transport-belt", from = [11.5, 3.5], to = [15.5, 3.5] }]
 placements = [{ name = "underground-belt", position = [8.5, 3.5], direction = "east", type = "input" },
@@ -85,6 +86,7 @@ placements = [{ name = "underground-belt", position = [8.5, 3.5], direction = "e
 [[solutions]]
 name = "pair-facing-west"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [3.5, 3.5], to = [7.5, 3.5] },
          { name = "transport-belt", from = [11.5, 3.5], to = [15.5, 3.5] }]
 placements = [{ name = "underground-belt", position = [10.5, 3.5], direction = "west", type = "input" },

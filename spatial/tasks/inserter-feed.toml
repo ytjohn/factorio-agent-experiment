@@ -70,9 +70,11 @@ placements = [{ name = "inserter", position = [9.5, 3.5], direction = "west" }]
 [[solutions]]
 name = "inserter-reversed"
 expect = "fail"
+fails_on = ["items_in"]
 placements = [{ name = "inserter", position = [9.5, 3.5], direction = "east" }]
 
 [[solutions]]
 name = "inserter-beside-the-belt"
 expect = "fail"
+fails_on = ["items_in"]
 placements = [{ name = "inserter", position = [8.5, 4.5], direction = "north" }]

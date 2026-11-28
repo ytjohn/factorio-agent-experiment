@@ -11,7 +11,7 @@ Design: [docs/spatial-tasks.md](../docs/spatial-tasks.md).
 | `run.py` | Put the tasks to a model through otari, one shot or the harness loop; results in `results/` |
 | `replay.py` | Replay a recorded attempt: `watch` in Factorio (join on port 34299, base game, no mods), or `export` a page that steps through it (`replays/`) |
 | `replay_template.html` | The page `replay.py export` fills in |
-| `check_tasks.py` | The grader's own test: every reference passes, every wrong solution fails (all 8 tasks in ~13 s) |
+| `check_tasks.py` | The grader's own test: every reference passes, every wrong solution fails on the checks it names (`fails_on`), no unstated placement errors (all 8 tasks in ~13 s). Also run by `tests/test_spatial.py` (`uv run --with pytest pytest -q tests`) |
 
     .venv/bin/python spatial/check_tasks.py [task ...]
 

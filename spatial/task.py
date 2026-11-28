@@ -226,62 +226,12 @@ class Attempt:
         return c
 
     def place(self, placements: list[dict]) -> list[dict]:
-        """Apply placements; returns one result per placement (position, or error). Refused ones count as errors."""
-        allowed = self.t.get("allowed", {})
-        (x0, y0), (x1, y1) = self.area
-        counts = self._counts()
-        ok_specs, results = [], []
-        for i, p in enumerate(placements if isinstance(placements, list) else [placements]):
-            if not isinstance(p, dict):
-                results.append({"i": i + 1, "error": "each placement must be an object with name, position, direction"})
-                continue
-            name = p.get("name")
-            try:
-                pos = _pos(p.get("position"))
-            except (TypeError, KeyError, ValueError, IndexError):
-                results.append({"i": i + 1, "name": name, "error": "position must be [x, y]"})
-                continue
-            d = p.get("direction")
-            if d is not None and d not in DIRS:
-                results.append({"i": i + 1, "name": name, "error": f"direction must be one of {list(DIRS)}"})
-                continue
-            if name not in allowed:
-                results.append({"i": i + 1, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"})
-                continue
-            # Placing over your own entity of the same kind replaces it (turns a belt, swaps an underground's type),
-            # as in the game; it doesn't use up the allowance.
-            old = next((u for u, m in self.mine.items() if m["name"] == name
-                        and abs(m["position"]["x"] - pos[0]) < 0.01 and abs(m["position"]["y"] - pos[1]) < 0.01), None)
-            if old is None and counts.get(name, 0) >= allowed[name]:
-                results.append({"i": i + 1, "name": name, "error": f"no {name} left (allowed {allowed[name]})"})
-                continue
-            if not (x0 <= pos[0] <= x1 and y0 <= pos[1] <= y1):
-                results.append({"i": i + 1, "name": name, "error": f"outside the area {self.area}"})
-                continue
-            spec = {"name": name, "position": pos, "dir": DIRS.get(d)}
-            if old is not None:
-                spec["replace"] = old
-                self.mine.pop(old)
-            else:
-                counts[name] = counts.get(name, 0) + 1
-            if p.get("type"):
-                spec["type"] = p["type"]
-            ok_specs.append((i + 1, p, spec))
-        if ok_specs:
-            res = self.g.lua(PLACE_LUA.format(surface=json.dumps(self.surface),
-                                              placements=_lua_val([s for _, _, s in ok_specs])))
-            for (i, p, spec), r in zip(ok_specs, res):
-                r["i"] = i
-                if r.get("error"):
-                    if "replace" not in spec:
-                        counts[spec["name"]] -= 1
-                else:
-                    want = spec["position"]
-                    if abs(r["position"]["x"] - want[0]) > 0.01 or abs(r["position"]["y"] - want[1]) > 0.01:
-                        r["snapped_from"] = want
-                    self.mine[r["unit"]] = {"name": spec["name"], **r}
-                results.append(r)
-        results.sort(key=lambda r: r["i"])
+        """Apply placements in order, one at a time, as a player would: each is checked against the allowance left
+        after the ones before it were placed or refused, so a batch gives the same result as the same placements
+        sent one by one. Returns one result per placement (where it went, or why not); refused ones count as errors.
+        Malformed input is an error result, never an exception."""
+        results = [self._place_one(i + 1, p)
+                   for i, p in enumerate(placements if isinstance(placements, list) else [placements])]
         self.errors += [r for r in results if r.get("error")]
         out = []
         for r in results:                       # as a player would read it: where it went, which way, or why not
@@ -292,6 +242,49 @@ class Attempt:
                 o["position"] = [o["position"]["x"], o["position"]["y"]]
             out.append(o)
         return out
+
+    def _place_one(self, i: int, p) -> dict:
+        allowed = self.t.get("allowed", {})
+        (x0, y0), (x1, y1) = self.area
+        if not isinstance(p, dict):
+            return {"i": i, "error": "each placement must be an object with name, position, direction"}
+        name = p.get("name")
+        if not isinstance(name, str):
+            return {"i": i, "error": "name must be a string"}
+        try:
+            pos = _pos(p.get("position"))
+        except (TypeError, KeyError, ValueError, IndexError, AttributeError):
+            return {"i": i, "name": name, "error": "position must be [x, y]"}
+        d = p.get("direction")
+        if d is not None and (not isinstance(d, str) or d not in DIRS):
+            return {"i": i, "name": name, "error": f"direction must be one of {list(DIRS)}"}
+        typ = p.get("type")
+        if typ is not None and typ not in ("input", "output"):
+            return {"i": i, "name": name, "error": 'type must be "input" or "output"'}
+        if name not in allowed:
+            return {"i": i, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"}
+        # Placing over your own entity of the same kind replaces it (turns a belt, swaps an underground's type),
+        # as in the game; it doesn't use up the allowance.
+        old = next((u for u, m in self.mine.items() if m["name"] == name
+                    and abs(m["position"]["x"] - pos[0]) < 0.01 and abs(m["position"]["y"] - pos[1]) < 0.01), None)
+        if old is None and self._counts().get(name, 0) >= allowed[name]:
+            return {"i": i, "name": name, "error": f"no {name} left (allowed {allowed[name]})"}
+        if not (x0 <= pos[0] <= x1 and y0 <= pos[1] <= y1):
+            return {"i": i, "name": name, "error": f"outside the area {self.area}"}
+        spec = {"name": name, "position": pos, "dir": DIRS.get(d)}
+        if old is not None:
+            spec["replace"] = old
+        if typ:
+            spec["type"] = typ
+        r = self.g.lua(PLACE_LUA.format(surface=json.dumps(self.surface), placements=_lua_val([spec])))[0]
+        r["i"] = i
+        if r.get("replaced"):                  # the old one is gone whether or not the new one went down
+            self.mine.pop(old, None)
+        if not r.get("error"):
+            if abs(r["position"]["x"] - pos[0]) > 0.01 or abs(r["position"]["y"] - pos[1]) > 0.01:
+                r["snapped_from"] = pos
+            self.mine[r["unit"]] = {"name": name, **r}
+        return r
 
     def remove(self, positions: list) -> list[dict]:
         good, bad = [], []

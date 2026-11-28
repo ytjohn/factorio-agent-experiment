@@ -100,10 +100,12 @@ placements = [{ name = "underground-belt", position = [7.5, 4.5], direction = "e
 [[solutions]]
 name = "entrance-as-output"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [3.5, 4.5], to = [6.5, 4.5] }]
 placements = [{ name = "underground-belt", position = [7.5, 4.5], direction = "east", type = "output" }]
 
 [[solutions]]
 name = "belt-into-the-wall"
 expect = "fail"
+fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [3.5, 4.5], to = [7.5, 4.5] }]

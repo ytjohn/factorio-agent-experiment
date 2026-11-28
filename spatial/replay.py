@@ -31,6 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import run as R  # noqa: E402
 import task as T  # noqa: E402
 import views as V  # noqa: E402
 from instance import Instance  # noqa: E402
@@ -61,10 +62,7 @@ def turns(rec: dict) -> list[dict]:
             continue
         calls = []
         for c in m.get("tool_calls") or []:
-            try:
-                args = json.loads(c["function"].get("arguments") or "{}")
-            except json.JSONDecodeError:
-                args = {}
+            args = R.tool_args(c)               # None when the arguments aren't an object, as in run.py
             calls.append({"name": c["function"]["name"], "args": args, "recorded": results.get(c.get("id"))})
         out.append({"content": m.get("content") or "", "reasoning": m.get("reasoning") or "", "calls": calls})
     return out
@@ -96,10 +94,16 @@ class Replay:
                 on_turn(i, turn)
             for c in turn["calls"]:
                 name, args = c["name"], c["args"]
+                # The same answers as run.py's loop, so a replay of a record matches it call for call. Records made
+                # before 2026-11-28 got "[]" for a call without its list; those calls now show as mismatches.
                 if name == "place":
-                    out = json.dumps(a.place(args.get("placements") or []))
+                    ps = (args or {}).get("placements")
+                    out = (json.dumps(a.place(ps)) if isinstance(ps, list) and ps
+                           else json.dumps([{"error": R.BAD_PLACE}]))
                 elif name == "remove":
-                    out = json.dumps(a.remove(args.get("positions") or []))
+                    ps = (args or {}).get("positions")
+                    out = (json.dumps(a.remove(ps)) if isinstance(ps, list) and ps
+                           else json.dumps([{"error": R.BAD_REMOVE}]))
                 elif name == "look":
                     if looks >= self.loops:
                         out = f"No looks left (you had {self.loops}). Submit when ready."
@@ -140,7 +144,7 @@ def _same(a: str, b: str) -> bool:
 def summary(name: str, args: dict, out: str) -> str:
     """One line for a call and its result."""
     if name == "place":
-        ps = args.get("placements") or []
+        ps = (args or {}).get("placements") or []
         try:
             res = json.loads(out)
         except json.JSONDecodeError:
@@ -155,7 +159,7 @@ def summary(name: str, args: dict, out: str) -> str:
             s += f" — {len(bad)} refused: " + "; ".join(sorted({r['error'] for r in bad}))[:200]
         return s
     if name == "remove":
-        return f"remove {len(args.get('positions') or [])} position(s)"
+        return f"remove {len((args or {}).get('positions') or [])} position(s)"
     return name
 
 
