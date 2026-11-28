@@ -329,6 +329,51 @@ there) and 0 of 8 in one shot (grid, no rules).
 - 6 of the 8 one-shot answers ran out at the 16,384-token limit while still thinking, so they placed nothing.
 - Speed: 5 to 19 minutes per loop attempt, about 7,000 thinking tokens a turn.
 
+## A reset tool in the loop (2026-11-27, GLM Flash, 6 looks, lanes view, x3)
+
+`reset` puts the same placements on a fresh surface: no items on belts, the ground or in machines, the given
+entities as at the start, no game time and no look used. Rows 212231 (grid) and 214146 (JSON).
+
+| GLM, loop, 6 looks | grid | JSON | side-loading (both) |
+|---|---|---|---|
+| alerts | 18/24 | 20/24 | 3 of 6 |
+| alerts + lanes | 17/24 | 17/24 | 0 of 6 |
+| alerts + lanes + reset | 17/24 | 16/24 | 0 of 6 |
+
+- GLM found the tool and used it for the right reason ("Leftover mixed items are stuck at the belt end, blocking
+  the coal merge. Let me reset items and check again", sideload-lane-2, grid, turn 10): 6 resets across the
+  side-loading attempts, one each on belt-turn and two-items.
+- On a clean surface it builds the same coal route that loops back into itself, so the mixing comes straight back.
+  Leftover ore was not what cost GLM side-loading; its layouts were. Port-underground on JSON fell from 3/3 to 1/3,
+  within noise at three repeats.
+
+## Claude one shot (2026-11-27, Sonnet 5.5 and Opus 5.5, adaptive thinking, no rules, x3)
+
+Through the Anthropic SDK (`claude_model.py`), one shot only: no loop, no looks. Rows 213718 and 214006 (Sonnet),
+214249 and 214732 (Opus). About $2.07 in all.
+
+| One shot, no rules | grid | JSON | per attempt | cost (48 attempts) |
+|---|---|---|---|---|
+| Qwen Flash-Next (for comparison) | 14/24 | 13/24 | minutes | local |
+| Sonnet 5.5 | 21/24 | 21/24 | ~7 s | ~$0.59 |
+| Opus 5.5 | 24/24 | 24/24 | ~12 s | ~$1.48 |
+
+- With no look and no rules, Opus passes everything, and Sonnet comes within one of Qwen's looping score (22) in
+  seconds instead of minutes.
+- Sonnet's six misses are all side-loading and two-items. Its reasoning names the mechanic correctly ("An inserter
+  places items on the lane farthest from itself … coal has to go on the right (south) lane"); the route it then
+  writes doesn't deliver the coal there. Execution, not understanding.
+
+## LFM3 (2026-11-27, Liquid lfm-3-1.7b via OpenRouter)
+
+0 of 24 in one shot (grid) and 0 of 8 in the loop (grid).
+
+- One shot: every answer used all 8,192 output tokens on thinking and placed nothing.
+- Loop: it drives the tools (look, place, remove, reset, submit) but doesn't build a line. In belt-straight it
+  puts one belt beside the drill and one beside the chest, never the tiles between, then removes and re-places the far
+  one. Most attempts run to 30 turns.
+- So far neither small "decision" model (Raon, LFM3) carries a belt across a gap of tiles.
+
 ## Planned: the final exam (green science from plates)
 
 Proposed 2026-11-27: build logistic (green) science from an inbound supply of iron and copper plates, with all the

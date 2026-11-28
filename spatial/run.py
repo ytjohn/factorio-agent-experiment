@@ -200,7 +200,7 @@ def main() -> int:
         model = Model(a.model, a.effort or None, a.max_tokens)
     ids = [x for x in a.tasks.split(",") if x] or T.all_tasks()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{a.model.replace(':', '_')}-{a.view}-{a.mode}-{a.rules}"
+    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r"[:/]", "_", a.model)}-{a.view}-{a.mode}-{a.rules}"
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / run_id).mkdir()
     out = RESULTS / f"{run_id}.jsonl"
