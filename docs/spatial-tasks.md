@@ -422,6 +422,27 @@ above is being rerun on the fixed harness.
   loop, an outage, and runs `check_tasks.py`.
 - Replays answer calls as `run.py` does now, so a record from before the fix shows its silent calls as mismatches.
 
+## What the loop keeps between turns, rerun on the fixed harness (2026-11-28, Qwen Flash-Next, grid, x5)
+
+The same three arms after the fixes above (commit e26c510), run at once on three graders. Rows
+20261128T103750-…-grid-loop-none{,-mem-thinking,-mem-notes}.
+
+| Qwen, loop | side-loading | two-items | side-loading: turns / output tokens / minutes (mean) | turns re-discussing the lane rule | thinking per turn |
+|---|---|---|---|---|---|
+| none | 1/5 | 5/5 | 25 / 92k / 23 | 63% | 11,700 chars |
+| notes | 5/5 | 5/5 | 14 / 35k / 12 | 37% | 7,000 chars |
+| thinking | 5/5 | 5/5 | 16 / 28k / 10 | 29% | 4,900 chars |
+
+- The finding holds and gets sharper: what the loop drops between turns is what keeps Qwen rediscovering the
+  mechanics. Either way of carrying it over takes side-loading from 1/5 to 5/5 and halves the time.
+- With the silent calls gone, notes do as well as the thinking: the first run's two notes failures were the bug.
+  Notes cut the re-arguing less (37% of turns against 29%) but cost far less context: side-loading prompts of
+  50k–180k tokens, against 190k–620k with the thinking sent back.
+- The baseline fell from 4/5 to 1/5 side-loading; three of its four failures ran to 25–30 turns. Over both runs it
+  is 5/10, against 10/10 thinking and 8/10 notes (both notes failures in the first run had the silent calls).
+- One malformed `place` per arm in side-loading, each corrected on the next turn.
+- Notes are the cheaper default for long play sessions; the thinking arm is the upper bound.
+
 ## Planned: the final exam (green science from plates)
 
 Proposed 2026-11-27: build logistic (green) science from an inbound supply of iron and copper plates, with all the
