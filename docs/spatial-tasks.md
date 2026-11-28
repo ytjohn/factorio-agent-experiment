@@ -542,7 +542,8 @@ science pack (inserter + transport belt). Six recipes; gears feed two of them.
 
 The task, as built:
 - Area 26x20. One plate belt runs up the left side and along the top (y=2.5): iron on one lane, copper on the
-  other, both dropped from the belt's sides so the lanes stay split in the mirrored variants too.
+  other, both dropped from the belt's sides so the lanes stay split in the mirrored variants too. Four iron and
+  two copper sources (about 3.3 iron and 1.7 copper a second), so the supply doesn't limit the factory.
 - The packs go into a given chest at (24.5,13.5) through its given inserter, which picks up from (22.5,13.5).
 - Two substations power the whole area. The goal states the six recipes.
 - Allowed: 8 assembling-machine-1, 20 inserters, 6 long-handed inserters, 40 belts, 4 underground belts.
@@ -553,8 +554,8 @@ The task, as built:
   check_tasks leaves them out of `fails_on`; a fixture can state its credit (`credit = 6`).
 
 The reference is six machines in a square, all by direct insertion; the gear machine feeds both the inserter and the
-belt machines. It delivers 9 packs in the 3 minutes (66 cable, 19 circuits, 31 gears, 16 inserters, 20 belts,
-10 packs made). The wrong solutions:
+belt machines. It delivers 12 packs in the 3 minutes (72 cable, 21 circuits, 35 gears, 18 inserters, 24 belts,
+13 packs made). The wrong solutions:
 
 | fixture | what's wrong | credit |
 |---|---|---|
@@ -566,4 +567,9 @@ All pass check_tasks in all four variants. New with it:
 - the `made` check and partial credit (`credit` on rows, in run.py's output);
 - `L` for the long-handed inserter in the legend (view version `alerts-2-lanes-fluids-long`);
 - a rules line on its reach.
+
+A first Opus run (row 20261128T181600, 7/12) had one source of each plate. Every failure was the same: the belt
+machine sat at the end of the plate belt, the machines upstream used up the iron (one inserter, about 0.8 a second),
+and no belts were made, so no packs. That measured the supply, not the factory. Replayed with the four iron
+sources, the failed layout delivers 12 packs.
 

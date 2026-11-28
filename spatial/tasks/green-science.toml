@@ -5,8 +5,33 @@ area = [[0, 0], [26, 20]]
 ticks = 10800
 allowed = { "assembling-machine-1" = 8, "inserter" = 20, "long-handed-inserter" = 6, "transport-belt" = 40, "underground-belt" = 4 }
 
-# both sources drop from a side of the belt (onto its far lane), so the lanes also come out split when mirrored;
-# an inserter dropping from behind always uses the right lane
+# The plates come from 4 iron and 2 copper sources, so the supply (about 3.3 iron and 1.7 copper a second) isn't
+# what limits the factory. All drop from a side of the belt (onto its far lane), so the lanes also come out split
+# when mirrored; an inserter dropping from behind always uses the right lane.
+[[given]]
+name = "infinity-chest"
+position = [0.5, 14.5]
+infinity = { "iron-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [1.5, 14.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [0.5, 15.5]
+infinity = { "iron-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [1.5, 15.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [0.5, 16.5]
+infinity = { "iron-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [1.5, 16.5]
+direction = "west"
 [[given]]
 name = "infinity-chest"
 position = [0.5, 17.5]
@@ -22,6 +47,14 @@ infinity = { "copper-plate" = 50 }
 [[given]]
 name = "inserter"
 position = [3.5, 16.5]
+direction = "east"
+[[given]]
+name = "infinity-chest"
+position = [4.5, 17.5]
+infinity = { "copper-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [3.5, 17.5]
 direction = "east"
 [[given]]
 name = "transport-belt"
