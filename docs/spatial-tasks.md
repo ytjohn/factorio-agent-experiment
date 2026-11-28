@@ -200,6 +200,9 @@ by side-loading). All recipes are unlocked. The views show fluids, pipe-to-groun
 inputs and outputs, and alert on missing ingredients and no recipe; the rules (stated only with `--rules stated`)
 gain lines on pipes and assemblers. View version `alerts-2-lanes-fluids`.
 
+Opus 5.5 one shot, grid, no rules, x3: 15/15, 10–17 s and about $0.035 an attempt (row 20261128T133701). Every
+new task is solvable from the first view, without looking.
+
 Each task gets two or three variants (mirrored, a different distance or obstacle) so a model can't pass by
 remembering one layout. A generator for variants comes later; for RL, a generated training set is kept apart from
 the hand-made evaluation set.
