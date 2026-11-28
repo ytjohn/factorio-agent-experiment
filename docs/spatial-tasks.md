@@ -316,3 +316,15 @@ up to ~10 minutes for a host that drops out, and fails at once on an HTTP error 
   ("from the north side … the near lane — the north lane = right lane (looking east, right = south)"). The wall
   moves from knowing the mechanic to applying it to coordinates.
 - One grid side-loading pass took 4 turns and 112 s (`…182753…--sideload-lane-2`); the others took 20 and more.
+
+## Raon-1-nano (2026-11-27, KRAFTON, 3B, Q8_0 on fran's llama.cpp)
+
+A small model tuned for following instructions. 0 of 6 in the harness loop (belt-straight and belt-turn, stopped
+there) and 0 of 8 in one shot (grid, no rules).
+
+- Belt-straight in one shot: about 31,000 characters of thinking, then one belt on the drill's output tile. It
+  reasons that a single belt pointing east carries the ore ("items flow east from belt tile"); a belt line as a
+  chain of tiles never comes up. In the loop it does the same, sees "output full" and the ore on the ground, and
+  submits.
+- 6 of the 8 one-shot answers ran out at the 16,384-token limit while still thinking, so they placed nothing.
+- Speed: 5 to 19 minutes per loop attempt, about 7,000 thinking tokens a turn.
