@@ -63,6 +63,68 @@ def test_tool_args_object():
     assert R.tool_args({"function": {"arguments": '{"placements": []}'}}) == {"placements": []}
 
 
+# ---------------------------------------------------------------- variants, without a game
+
+def _strip(t):
+    return {k: v for k, v in t.items() if k not in ("id", "variant")}
+
+
+@pytest.mark.parametrize("tid", T.all_tasks())
+@pytest.mark.parametrize("op", ["mx", "my"])
+def test_a_mirror_twice_is_the_task(tid, op):
+    t = T.load(tid)
+    back = T.transform(T.transform(t, op), op)
+    for sol in t["solutions"]:      # lines get an explicit direction; compare what they place
+        sol.pop("variant", None)
+    for sol in back["solutions"]:
+        sol.pop("variant", None)
+    assert [T.expand(s) for s in back["solutions"]] == [T.expand(s) for s in t["solutions"]]
+    for s_ in (t, back):
+        for sol in s_["solutions"]:
+            sol.pop("lines", None)
+    assert _strip(back) == _strip(t)
+
+
+def test_mirror_moves_positions_directions_and_the_goal():
+    t = T.load("port-underground~mx")
+    (x0, _), (x1, _) = t["area"]
+    assert "on the left takes coal" in t["goal"] and "flowing west" in t["goal"] and "on the right" in t["goal"]
+    assert "({},4.5)".format(T._fmt(x0 + x1 - 12.5)) in t["goal"]
+    base = T.load("port-underground")
+    for g, b in zip(t["given"], base["given"]):
+        assert g["position"][0] == x0 + x1 - T._pos(b["position"])[0]
+        assert g.get("direction") == {"east": "west", "west": "east"}.get(b.get("direction"), b.get("direction"))
+
+
+def test_shift_moves_everything_and_keeps_directions():
+    t, base = T.load("sideload-lane~shift"), T.load("sideload-lane")
+    dx, dy = T.SHIFT
+    assert t["area"] == [[base["area"][0][0] + dx, base["area"][0][1] + dy], [base["area"][1][0] + dx, base["area"][1][1] + dy]]
+    assert f"y={T._fmt(5.5 + dy)}" in t["goal"] and f"({T._fmt(15.5 + dx)},{T._fmt(5.5 + dy)})" in t["goal"]
+    assert [g.get("direction") for g in t["given"]] == [g.get("direction") for g in base["given"]]
+    assert t["check"][0]["at"] == [15.5 + dx, 5.5 + dy]
+
+
+def test_a_one_tile_line_keeps_its_way_when_mirrored():
+    t = {"area": [[0, 0], [10, 10]], "goal": "", "given": [], "resource": [], "obstacle": [], "check": [],
+         "solutions": [{"lines": [{"name": "transport-belt", "from": [2.5, 2.5], "to": [2.5, 2.5]}]}]}
+    assert T.expand(T.transform(t, "mx")["solutions"][0]) == [
+        {"name": "transport-belt", "position": [7.5, 2.5], "direction": "west"}]
+
+
+def test_a_fixture_states_its_result_in_a_variant():
+    sol = next(s for s in T.load("splitter-merge~mx")["solutions"] if s["name"] == "side-loaded-not-split")
+    assert sol["fails_on"] == ["items_in#1", "placed"] and "variant" not in sol
+    sol = next(s for s in T.load("splitter-merge~shift")["solutions"] if s["name"] == "side-loaded-not-split")
+    assert sol["fails_on"] == ["placed"]
+
+
+def test_variant_ids():
+    assert T.with_variants(["a", "b"], ["mx"]) == ["a", "a~mx", "b", "b~mx"]
+    with pytest.raises(ValueError, match="unknown variant"):
+        T.load("belt-straight~rot")
+
+
 # ---------------------------------------------------------------- with a game
 
 @pytest.fixture(scope="module")

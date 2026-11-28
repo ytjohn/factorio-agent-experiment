@@ -234,7 +234,9 @@ def main() -> int:
     ap.add_argument("--loops", type=int, default=6)
     ap.add_argument("--effort", default="medium", help="reasoning_effort sent to the model ('' for none)")
     ap.add_argument("--max-tokens", type=int, default=16384)
-    ap.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")
+    ap.add_argument("--tasks", default="", help="comma-separated task ids (default: all); task~mx is a variant")
+    ap.add_argument("--variants", default="", help=f"also run each task's variants: comma-separated, or 'all' "
+                    f"({','.join(T.VARIANTS)})")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--memory", choices=["none", "thinking", "notes"], default="none",
                     help="loop: what the model gets back of its earlier turns (see run_loop)")
@@ -246,6 +248,9 @@ def main() -> int:
     else:
         model = Model(a.model, a.effort or None, a.max_tokens)
     ids = [x for x in a.tasks.split(",") if x] or T.all_tasks()
+    ids = T.with_variants(ids, list(T.VARIANTS) if a.variants == "all" else [v for v in a.variants.split(",") if v])
+    for tid in ids:
+        T.load(tid)        # an unknown task or variant fails here, before any model call
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r"[:/]", "_", a.model)}-{a.view}-{a.mode}-{a.rules}" + (
         f"-mem-{a.memory}" if a.memory != "none" else "")
@@ -281,7 +286,8 @@ def main() -> int:
                     errors += 1
                 row = {"run": run_id, "model": a.model, "view": a.view, "mode": a.mode, "rules": a.rules,
                        "loops": a.loops if a.mode == "loop" else None,
-                       "memory": a.memory if a.mode == "loop" else None, "effort": a.effort or None, "task": tid,
+                       "memory": a.memory if a.mode == "loop" else None, "effort": a.effort or None,
+                       "task": tid, "base": t["base"], "variant": t["variant"] or None,
                        "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "placement_errors": len(res.get("placement_errors_final") or []), "placements": len(placements),
                        **meta, "secs": round(time.time() - t0, 1), "prompt": P.prompt_hash(a.mode, a.rules, a.memory),

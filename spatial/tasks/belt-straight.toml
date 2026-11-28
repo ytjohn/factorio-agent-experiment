@@ -47,12 +47,22 @@ kind = "nothing_on_ground"
 name = "reference"
 expect = "pass"
 lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [14.5, 1.5] }]
+# The burner drill drops off its centre line, so a single mirror moves its drop a row away from the inserter's
+# pickup: the mirrored task needs a corner. (Turned half round, mx~my, it is a straight line again.)
+[solutions.variant.mx]
+lines = [{ name = "transport-belt", from = [16.5, 2.5], to = [6.5, 2.5] },
+         { name = "transport-belt", from = [5.5, 2.5], to = [5.5, 1.5] }]
+[solutions.variant.my]
+lines = [{ name = "transport-belt", from = [3.5, 5.5], to = [13.5, 5.5] },
+         { name = "transport-belt", from = [14.5, 5.5], to = [14.5, 6.5] }]
 
 [[solutions]]
 name = "belts-backwards"
 expect = "fail"
 fails_on = ["items_in"]
 lines = [{ name = "transport-belt", from = [14.5, 1.5], to = [3.5, 1.5] }]
+# mirrored, this row is not the drill's drop row, so the ore also lands on the ground
+variant = { mx = { fails_on = ["items_in", "nothing_on_ground"] }, my = { fails_on = ["items_in", "nothing_on_ground"] } }
 
 [[solutions]]
 name = "gap-at-the-drill"
@@ -65,3 +75,5 @@ name = "wrong-row"
 expect = "fail"
 fails_on = ["items_in", "nothing_on_ground"]
 lines = [{ name = "transport-belt", from = [3.5, 2.5], to = [14.5, 2.5] }]
+# mirrored, this is the drill's drop row: the ore goes onto the belt, which ends away from the inserter
+variant = { mx = { fails_on = ["items_in"] }, my = { fails_on = ["items_in"] } }

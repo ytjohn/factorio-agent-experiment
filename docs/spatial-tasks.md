@@ -204,9 +204,40 @@ Opus 5.5 one shot, grid, no rules, x3: 15/15, 10–17 s and about $0.035 an atte
 new task is solvable from the first view, without looking.
 Qwen Flash-Next with notes, looping: 14/15 on the new tasks (see the section on all 13 tasks below).
 
-Each task gets two or three variants (mirrored, a different distance or obstacle) so a model can't pass by
-remembering one layout. A generator for variants comes later; for RL, a generated training set is kept apart from
-the hand-made evaluation set.
+Each task has variants so a model can't pass by remembering one layout; see "Variants" below. Variants with a
+different distance or obstacle come later; for RL, a generated training set is kept apart from the hand-made
+evaluation set.
+
+### Variants (2026-11-28)
+
+`task~op` loads a task transformed (task.py `transform`); ops compose (`belt-turn~mx~my` is the task turned half
+round):
+
+| op | what changes |
+|---|---|
+| `mx` | mirrored left-right across the area's centre: positions, directions east/west, the words left/right and east/west in the goal and title |
+| `my` | mirrored top-bottom: likewise north/south, top/bottom |
+| `shift` | the whole task, area included, moved by (+23, +11): every coordinate the model reads or writes is new |
+
+Everything with a position is transformed: given entities, resources, obstacles, the checks' `at`, the
+fixtures' placements and lines (a line gets an explicit direction, so a one-tile line turns with it), and
+coordinates written in the goal as `(x,y)`, `x=` and `y=`. A check naming a lane swaps it under a mirror.
+
+The fixtures run in every variant (`check_tasks.py`, 52 tasks in ~90 s), which tests the transform against the
+game. The game is not mirror-symmetric in two places it found:
+
+- The burner mining drill drops off its centre line, so a single mirror puts its drop a row away from the
+  inserter's pickup: mirrored belt-straight needs a corner, not a straight line (`mx~my` is straight again).
+- An inserter dropping onto a belt from behind always uses the belt's right lane, which a mirror doesn't flip.
+  Mirrored, splitter-merge's side-loading fixture ends with the two ores on separate lanes and the end inserter
+  takes only copper, so it fails on the iron check too, not only on the splitter.
+
+Where the game differs, a fixture states its result per variant (`variant = { mx = { fails_on = [...] } }`, or
+`[solutions.variant.mx]` with its own lines, written in the variant's coordinates). The mirrored variants are
+therefore not always the same puzzle: they also test reading where a machine actually drops.
+
+`run.py --variants mx,my,shift` (or `all`) runs each task followed by its variants; rows record `base` and
+`variant`.
 
 ## What carries over from the play harness
 

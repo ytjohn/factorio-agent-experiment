@@ -6,7 +6,10 @@ numbered, `lane_only#2`); failing a different check, or
 passing, is wrong. Any solution placing with errors is wrong unless it states how many (`placement_errors = 1`), so a
 broken fixture can't pass as a geometry test.
 
-    .venv/bin/python spatial/check_tasks.py [task ...]
+Every task is checked in its variants too (mirrored, shifted: task.VARIANTS), so the transform is tested by the
+same fixtures. `--base` checks the tasks as written only; an id with a variant (`sideload-lane~mx`) is checked as is.
+
+    .venv/bin/python spatial/check_tasks.py [--base] [task ...]
 """
 
 import sys
@@ -17,10 +20,12 @@ import task as T  # noqa: E402
 from instance import Instance  # noqa: E402
 
 
-def main(ids: list[str], port: int = 34297) -> int:
+def main(ids: list[str], port: int = 34297, variants=T.VARIANTS) -> int:
     bad = 0
+    base = [i for i in ids if "~" not in i] or ([] if ids else T.all_tasks())
+    ids = T.with_variants(base, list(variants)) + [i for i in ids if "~" in i]
     with Instance(port=port, rcon_port=port - 6982) as g:
-        for tid in ids or T.all_tasks():
+        for tid in ids:
             t = T.load(tid)
             if not t["solutions"]:
                 print(f"{tid}: NO SOLUTIONS")
@@ -59,4 +64,5 @@ def main(ids: list[str], port: int = 34297) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    args = sys.argv[1:]
+    sys.exit(main([a for a in args if a != "--base"], variants=() if "--base" in args else T.VARIANTS))

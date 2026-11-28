@@ -24,17 +24,111 @@ _ids = itertools.count(1)
 
 
 def load(task_id: str) -> dict:
-    t = tomllib.loads((TASKS / f"{task_id}.toml").read_text())
+    """A task by id. `base~op~op...` is a variant of the task in tasks/base.toml (see VARIANTS), made by transforming
+    every position, direction and the goal text, so its fixtures check the transform too."""
+    base, *ops = task_id.split("~")
+    t = tomllib.loads((TASKS / f"{base}.toml").read_text())
     t.setdefault("given", [])
     t.setdefault("resource", [])
     t.setdefault("obstacle", [])
     t.setdefault("check", [])
     t.setdefault("solutions", [])
+    for op in ops:
+        t = transform(t, op)
+    t["id"], t["base"], t["variant"] = task_id, base, "~".join(ops)
+    for sol in t["solutions"]:     # where the game isn't symmetric, a fixture states its variant: fields that replace its own
+        sol.update(sol.pop("variant", {}).get(t["variant"], {}))
     return t
 
 
 def all_tasks() -> list[str]:
     return sorted(p.stem for p in TASKS.glob("*.toml"))
+
+
+def with_variants(ids: list[str], variants: list[str]) -> list[str]:
+    """Each task followed by its variants: with_variants(["a"], ["mx", "shift"]) -> ["a", "a~mx", "a~shift"]."""
+    return [v for tid in ids for v in [tid, *(f"{tid}~{op}" for op in variants)]]
+
+
+# ---------------------------------------------------------------------- variants
+# mx mirrors left-right, my top-bottom (each across the task area's centre); shift moves the whole task, area and
+# all, by SHIFT. A mirror swaps a belt's left and right lanes, so a check naming a lane swaps it too.
+VARIANTS = ("mx", "my", "shift")
+SHIFT = (23, 11)
+_FLIP = {"mx": {"east": "west", "west": "east", "left": "right", "right": "left"},
+         "my": {"north": "south", "south": "north", "top": "bottom", "bottom": "top"}}
+_NUM = r"(-?\d+(?:\.\d+)?)"
+
+
+def _fmt(v: float) -> str:
+    return f"{v:g}"
+
+
+def transform(t: dict, op: str) -> dict:
+    import copy
+    import re
+    if op not in VARIANTS:
+        raise ValueError(f"unknown variant {op!r} (known: {', '.join(VARIANTS)})")
+    t = copy.deepcopy(t)
+    (x0, y0), (x1, y1) = t["area"]
+    if op == "mx":
+        pt = lambda x, y: (x0 + x1 - x, y)            # noqa: E731
+    elif op == "my":
+        pt = lambda x, y: (x, y0 + y1 - y)            # noqa: E731
+    else:
+        pt = lambda x, y: (x + SHIFT[0], y + SHIFT[1])  # noqa: E731
+    flip = _FLIP.get(op, {})
+
+    def P(p):
+        x, y = _pos(p)
+        return list(pt(x, y))
+
+    def R(r):                                         # a rectangle of tile corners, [[xa, ya], [xb, yb]]
+        (ax, ay), (bx, by) = pt(*r[0]), pt(*r[1])
+        return [[min(ax, bx), min(ay, by)], [max(ax, bx), max(ay, by)]]
+
+    def D(d):
+        return flip.get(d, d)
+
+    def words(text: str) -> str:
+        text = re.sub(r"\(" + _NUM + r",\s*" + _NUM + r"\)",
+                      lambda m: "({},{})".format(*map(_fmt, pt(float(m[1]), float(m[2])))), text)
+        text = re.sub(r"\b([xy])=" + _NUM,
+                      lambda m: f"{m[1]}=" + _fmt(pt(float(m[2]), 0)[0] if m[1] == "x" else pt(0, float(m[2]))[1]),
+                      text)
+        if flip:
+            text = re.sub(r"\b(" + "|".join(flip) + r")\b", lambda m: flip[m[1]], text)
+        return text
+
+    t["area"] = R(t["area"]) if op == "shift" else t["area"]
+    t["goal"], t["title"] = words(t["goal"]), words(t.get("title", ""))
+    for g in t["given"]:
+        g["position"] = P(g["position"])
+        if "direction" in g:
+            g["direction"] = D(g["direction"])
+    for r in t["resource"]:
+        r["area"] = R(r["area"])
+    for o in t["obstacle"]:
+        if "area" in o:
+            o["area"] = R(o["area"])
+        if "position" in o:
+            o["position"] = P(o["position"])
+    for c in t["check"]:
+        if "at" in c:
+            c["at"] = P(c["at"])
+        if "area" in c:
+            c["area"] = R(c["area"])
+        if "lane" in c:
+            c["lane"] = {"left": "right", "right": "left"}[c["lane"]] if op in ("mx", "my") else c["lane"]
+    for sol in t["solutions"]:
+        for p in sol.get("placements", []):
+            p["position"] = P(p["position"])
+            if "direction" in p:
+                p["direction"] = D(p["direction"])
+        for ln in sol.get("lines", []):
+            d = ln.get("direction") or _line_direction(ln)
+            ln["from"], ln["to"], ln["direction"] = P(ln["from"]), P(ln["to"]), D(d)
+    return t
 
 
 def _lua_val(v) -> str:
@@ -231,7 +325,10 @@ class Attempt:
         self.mine: dict[int, dict] = {}          # unit -> placement record (the model's own entities)
         self.errors: list[dict] = []
         pad = 64
-        spec = {"surface": self.surface, "w": int(x1 - x0) + pad, "h": int(y1 - y0) + pad,
+        # a surface of width w spans -w/2..w/2, so a shifted area needs a bigger one
+        w = max(int(x1 - x0) + pad, 2 * int(max(abs(x0), abs(x1))) + 8)
+        h = max(int(y1 - y0) + pad, 2 * int(max(abs(y0), abs(y1))) + 8)
+        spec = {"surface": self.surface, "w": w, "h": h,
                 "cx": (x0 + x1) / 2, "cy": (y0 + y1) / 2, "r": 2,
                 "resources": task["resource"], "obstacles": task["obstacle"],
                 "given": [{**gv, "position": _pos(gv["position"]), "dir": DIRS.get(gv.get("direction"))}
@@ -366,6 +463,13 @@ class Attempt:
         self.g.lua(f"game.delete_surface({json.dumps(self.surface)}) rcon.print(1)")
 
 
+def _line_direction(ln: dict) -> str:
+    """The way a `lines` run faces when it doesn't say: from `from` to `to`, east for a single tile."""
+    (x0, y0), (x1, y1) = ln["from"], ln["to"]
+    dx, dy = (x1 > x0) - (x1 < x0), (y1 > y0) - (y1 < y0)
+    return {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}.get((dx, dy), "east")
+
+
 def expand(solution: dict) -> list[dict]:
     """A solution's placements: explicit `placements`, plus `lines` (a straight run of one entity, each facing the
     way the run goes from `from` to `to`; corners are written as two lines)."""
@@ -377,6 +481,6 @@ def expand(solution: dict) -> list[dict]:
         n = int(round(abs(x1 - x0) + abs(y1 - y0)))
         dx = (x1 > x0) - (x1 < x0)
         dy = (y1 > y0) - (y1 < y0)
-        d = ln.get("direction") or {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}.get((dx, dy), "east")
+        d = ln.get("direction") or _line_direction(ln)
         out += [{"name": ln["name"], "position": [x0 + dx * i, y0 + dy * i], "direction": d} for i in range(n + 1)]
     return out
