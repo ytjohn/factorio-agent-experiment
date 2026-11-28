@@ -113,9 +113,14 @@ def run_oneshot(g, model: Model, t: dict, view: str, rules: str, log: list) -> t
                               "finish_reason": resp["choices"][0].get("finish_reason")}
 
 
-def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: list) -> tuple[list, dict]:
+def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: list,
+             memory: str = "none") -> tuple[list, dict]:
+    """memory: what the model gets back of its own earlier turns. "none": its reply text and tool calls (the
+    OpenAI-style default; the thinking is dropped). "thinking": the thinking too, as text at the front of its reply
+    (plain text, not <think> tags, which a chat template may strip). "notes": as "none", but told so and asked to
+    keep a Notes line in its reply text."""
     a = T.Attempt(g, t)
-    msg = P.user_message(t, V.render(a.view(), a.area, view), "loop", rules, loops, LOOK_TICKS // 60)
+    msg = P.user_message(t, V.render(a.view(), a.area, view), "loop", rules, loops, LOOK_TICKS // 60, memory)
     messages = [{"role": "system", "content": P.SYSTEM}, {"role": "user", "content": msg}]
     usage: dict = {}
     looks, turns, submitted, place_errors, resets = 0, 0, False, 0, 0
@@ -125,8 +130,13 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
         _usage(resp, usage)
         m = resp["choices"][0]["message"]
         calls = m.get("tool_calls") or []
-        messages.append({"role": "assistant", "content": m.get("content") or "", **({"tool_calls": calls} if calls else {})})
-        log.append({**messages[-1], "reasoning": m.get("reasoning") or m.get("reasoning_content")})
+        thought = m.get("reasoning") or m.get("reasoning_content")
+        content = m.get("content") or ""
+        log.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
+                    "reasoning": thought})
+        if memory == "thinking" and thought:
+            content = f"(My reasoning on this turn:)\n{thought}\n\n{content}".rstrip()
+        messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})})
         if not calls:
             messages.append({"role": "user", "content": "Use the tools: place, remove, look, or submit when done."})
             log.append(messages[-1])
@@ -191,6 +201,8 @@ def main() -> int:
     ap.add_argument("--max-tokens", type=int, default=16384)
     ap.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--memory", choices=["none", "thinking", "notes"], default="none",
+                    help="loop: what the model gets back of its earlier turns (see run_loop)")
     ap.add_argument("--port", type=int, default=34297, help="grader game port (RCON is port - 6982)")
     a = ap.parse_args()
     if a.model.startswith("claude-"):
@@ -200,7 +212,8 @@ def main() -> int:
         model = Model(a.model, a.effort or None, a.max_tokens)
     ids = [x for x in a.tasks.split(",") if x] or T.all_tasks()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r"[:/]", "_", a.model)}-{a.view}-{a.mode}-{a.rules}"
+    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r"[:/]", "_", a.model)}-{a.view}-{a.mode}-{a.rules}" + (
+        f"-mem-{a.memory}" if a.memory != "none" else "")
     RESULTS.mkdir(exist_ok=True)
     (RESULTS / run_id).mkdir()
     out = RESULTS / f"{run_id}.jsonl"
@@ -215,16 +228,17 @@ def main() -> int:
                     if a.mode == "oneshot":
                         placements, meta = run_oneshot(g, model, t, a.view, a.rules, log)
                     else:
-                        placements, meta = run_loop(g, model, t, a.view, a.rules, a.loops, log)
+                        placements, meta = run_loop(g, model, t, a.view, a.rules, a.loops, log, a.memory)
                     res = grade(g, t, placements)
                     err = None
                 except Exception as exc:              # a failed call is a recorded failure, not a crash
                     placements, meta, res, err = [], {}, {"passed": False, "checks": []}, f"{type(exc).__name__}: {exc}"
                 row = {"run": run_id, "model": a.model, "view": a.view, "mode": a.mode, "rules": a.rules,
-                       "loops": a.loops if a.mode == "loop" else None, "effort": a.effort or None, "task": tid,
+                       "loops": a.loops if a.mode == "loop" else None,
+                       "memory": a.memory if a.mode == "loop" else None, "effort": a.effort or None, "task": tid,
                        "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "placement_errors": len(res.get("placement_errors_final") or []), "placements": len(placements),
-                       **meta, "secs": round(time.time() - t0, 1), "prompt": P.prompt_hash(a.mode, a.rules),
+                       **meta, "secs": round(time.time() - t0, 1), "prompt": P.prompt_hash(a.mode, a.rules, a.memory),
                        "commit": commit, **({"error": err} if err else {})}
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")

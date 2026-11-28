@@ -374,6 +374,30 @@ Through the Anthropic SDK (`claude_model.py`), one shot only: no loop, no looks.
   one. Most attempts run to 30 turns.
 - So far neither small "decision" model (Raon, LFM3) carries a belt across a gap of tiles.
 
+## What the loop keeps between turns (2026-11-28, Qwen Flash-Next, grid, 6 looks, lanes view, x5)
+
+The harness has been sending back only the model's reply text and tool calls; the thinking was logged but dropped,
+and Qwen leaves the text empty on most turns. `run.py --memory`: `none` (as before), `thinking` (each earlier turn's
+thinking sent back as plain text at the front of its reply), `notes` (as `none`, but told the thinking is dropped and
+asked to start each reply with a "Notes:" line it rewrites in full). The three arms ran at once on three graders.
+Rows 20261128T042631-…-grid-loop-none{,-mem-thinking,-mem-notes}.
+
+| Qwen, loop | side-loading | two-items | side-loading: turns / output tokens / minutes (mean) | turns re-discussing the lane rule |
+|---|---|---|---|---|
+| none | 4/5 | 5/5 | 23 / 75k / 21 | 51% |
+| notes | 3/5 | 5/5 | 17 / 28k / 10 | 51% |
+| thinking | 5/5 | 5/5 | 17 / 29k / 10 | 29% |
+
+("Re-discussing": the turn's thinking mentions a near/far lane or side-loading; side-loading attempts only.)
+
+- It was the harness. With its own thinking in front of it, Qwen stops re-deriving the lane rule on most turns,
+  thinks half as much a turn (about 4,600 characters against 9,800), finishes side-loading in fewer turns and half
+  the time, and passed all ten. In `none`, two of the side-loading passes came on the 30th and last turn.
+- Notes save the same time but not the re-deriving: Qwen writes good notes (coordinates, plan, what to check) but
+  still re-argues the rule from scratch in its thinking, and passed fewer side-loading attempts (3/5, noise at 5).
+- The cost is context: the thinking arm's prompts run 190k–460k tokens per side-loading attempt, against
+  90k–350k. Keeping only the last few turns' thinking, or trimming it, is the next thing to try before a long session.
+
 ## Planned: the final exam (green science from plates)
 
 Proposed 2026-11-27: build logistic (green) science from an inbound supply of iron and copper plates, with all the

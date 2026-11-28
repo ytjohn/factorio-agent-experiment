@@ -43,6 +43,12 @@ LOOP_ANSWER = ("Use the tools: place (a list of placements), remove (your own pl
                "placements are graded by the game. Placement errors come back at once.")
 
 
+# The notes arm of the memory test (run.py --memory notes): what carries over between turns, said outright.
+NOTES = ("Between turns only your reply text and tool calls are kept; your thinking is not. Start every reply's text "
+         "with a line \"Notes:\" followed by what you want to remember: what you learned about how things work here, "
+         "the coordinates you settled on, what you tried and what it did. Rewrite it in full each turn.")
+
+
 def task_text(task: dict, rules: str) -> str:
     allowed = ", ".join(f"{n} x{k}" for n, k in task["allowed"].items())
     parts = [f"Task: {task['title']}", f"Goal: {task['goal']}",
@@ -54,8 +60,11 @@ def task_text(task: dict, rules: str) -> str:
     return "\n".join(parts)
 
 
-def user_message(task: dict, view_text: str, mode: str, rules: str, loops: int = 3, look_s: int = 30) -> str:
+def user_message(task: dict, view_text: str, mode: str, rules: str, loops: int = 3, look_s: int = 30,
+                 memory: str = "none") -> str:
     answer = ONESHOT_ANSWER if mode == "oneshot" else LOOP_ANSWER.format(loops=loops, look_s=look_s)
+    if memory == "notes":
+        answer += "\n\n" + NOTES
     return "\n".join([task_text(task, rules), "", "The area now:", view_text, "", answer])
 
 
@@ -86,8 +95,8 @@ TOOLS = [
 ]
 
 
-def prompt_hash(mode: str, rules: str) -> str:
-    h = hashlib.sha256("\x00".join([SYSTEM, RULES if rules == "stated" else "", CONVENTIONS,
+def prompt_hash(mode: str, rules: str, memory: str = "none") -> str:
+    h = hashlib.sha256("\x00".join([*([NOTES] if memory == "notes" else []), SYSTEM, RULES if rules == "stated" else "", CONVENTIONS,
                                     ONESHOT_ANSWER if mode == "oneshot" else LOOP_ANSWER, str(TOOLS),
                                     VIEW_VERSION, str(ALERT_STATUS)]).encode())
     return h.hexdigest()[:12]
