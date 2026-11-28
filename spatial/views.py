@@ -16,7 +16,7 @@ LETTER = {"underground-belt": "U", "splitter": "S", "inserter": "I", "burner-ins
           "assembling-machine-1": "A", "assembling-machine-2": "A"}
 
 LEGEND = ("Legend: . empty   i iron ore  c copper ore  k coal  s stone (resources under nothing)   ~ water   # rock\n"
-          "        > v < ^ transport belt flowing that way   U underground belt end   S splitter   I inserter\n"
+          "        > v < ^ transport belt flowing that way   U underground belt end   S splitter   I inserter   L long-handed inserter\n"
           "        D mining drill   F furnace   C chest   X infinity chest (a source or a sink)\n"
           "        P small pole  M medium pole  B big pole  Z substation   E power source (unlimited)\n"
           "        = pipe   G pipe-to-ground   W infinity pipe (a fluid source)   T storage tank   A assembling machine\n"

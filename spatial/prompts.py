@@ -6,7 +6,7 @@ import hashlib
 
 from views import ALERT_STATUS, CONVENTIONS
 
-VIEW_VERSION = "alerts-2-lanes-fluids"   # bump when what a view shows changes (part of the prompt hash)
+VIEW_VERSION = "alerts-2-lanes-fluids-long"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
@@ -32,7 +32,8 @@ RULES = """Game mechanics:
   fluid: where two fluids' lines join, only one of them flows. A pipe-to-ground pair carries fluid under up to 9
   tiles between its ends, in a straight line; its above-ground side faces away from its partner.
 - An assembling machine makes its recipe when it has power and the ingredients; inserters put ingredients in and
-  take products out. Red science (automation-science-pack) takes a copper plate and an iron gear wheel."""
+  take products out. Red science (automation-science-pack) takes a copper plate and an iron gear wheel.
+- A long-handed inserter reaches twice as far: it picks up 2 tiles behind it and drops 2 tiles ahead."""
 
 ONESHOT_ANSWER = ("Answer with the complete list of placements as a JSON array in a ```json block, e.g.\n"
                   "```json\n[{\"name\": \"transport-belt\", \"position\": [3.5, 1.5], \"direction\": \"east\"},\n"

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The grader's own test: every task's reference solution passes and every wrong one fails for the stated reason.
 
-A wrong solution names the checks it must fail (`fails_on = ["lanes_split"]`; a kind the task uses twice is
+Partial-credit checks (`credit = true`) don't count toward fails_on; a solution can state how many it earns
+(`credit = 3`). A wrong solution names the checks it must fail (`fails_on = ["lanes_split"]`; a kind the task uses twice is
 numbered, `lane_only#2`); failing a different check, or
 passing, is wrong. Any solution placing with errors is wrong unless it states how many (`placement_errors = 1`), so a
 broken fixture can't pass as a geometry test.
@@ -39,7 +40,8 @@ def main(ids: list[str], port: int = 34297, variants=T.VARIANTS) -> int:
                 got = "pass" if res["passed"] else "fail"
                 kinds = [c["kind"] for c in t["check"]]      # a kind used twice is named with its number: lane_only#2
                 failed = sorted({c["kind"] + (f"#{c['i']}" if kinds.count(c["kind"]) > 1 else "")
-                                 for c in res["checks"] if not c.get("ok") and c["kind"] != "within_budget"}
+                                 for c in res["checks"]
+                                 if not c.get("ok") and not c.get("credit") and c["kind"] != "within_budget"}
                                 | ({"within_budget"} if any(c["kind"] == "within_budget" and not c.get("ok")
                                                             for c in res["checks"]) else set()))
                 problems = []
@@ -51,6 +53,8 @@ def main(ids: list[str], port: int = 34297, variants=T.VARIANTS) -> int:
                         problems.append("no fails_on stated")
                     elif failed != want:
                         problems.append(f"failed on {failed}, expected {want}")
+                if "credit" in sol and res["credit"] and res["credit"][0] != sol["credit"]:
+                    problems.append(f"partial credit {res['credit'][0]}/{res['credit'][1]}, expected {sol['credit']}")
                 if len(errs) != sol.get("placement_errors", 0):
                     problems.append(f"{len(errs)} placement errors, expected {sol.get('placement_errors', 0)}: "
                                     + "; ".join(str(e.get("error")) for e in errs)[:200])
@@ -58,6 +62,7 @@ def main(ids: list[str], port: int = 34297, variants=T.VARIANTS) -> int:
                 why = "; ".join(f"{c['kind']}: {({k: v for k, v in c.items() if k not in ('i', 'kind', 'ok')})}"
                                 for c in res["checks"] if not c.get("ok"))
                 print(f"{'BAD' if problems else 'ok '} {tid}/{sol['name']}: {got} on {failed or '-'}"
+                      + (f" credit {res['credit'][0]}/{res['credit'][1]}" if res["credit"] else "")
                       + (f" | {' / '.join(problems)}" if problems else "") + (f" | {why}"[:300] if why else ""))
     print("all good" if not bad else f"{bad} wrong")
     return 1 if bad else 0

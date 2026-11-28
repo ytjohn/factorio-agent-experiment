@@ -288,7 +288,7 @@ def main() -> int:
                        "loops": a.loops if a.mode == "loop" else None,
                        "memory": a.memory if a.mode == "loop" else None, "effort": a.effort or None,
                        "task": tid, "base": t["base"], "variant": t["variant"] or None,
-                       "repeat": rep, "passed": res["passed"], "checks": res["checks"],
+                       "repeat": rep, "passed": res["passed"], "checks": res["checks"], "credit": res.get("credit"),
                        "placement_errors": len(res.get("placement_errors_final") or []), "placements": len(placements),
                        **meta, "secs": round(time.time() - t0, 1), "prompt": P.prompt_hash(a.mode, a.rules, a.memory),
                        "commit": commit, **({"error": err} if err else {})}
@@ -297,10 +297,12 @@ def main() -> int:
                 (RESULTS / run_id / f"{tid}-{rep}.json").write_text(json.dumps(
                     {"row": row, "placements": placements, "messages": log}, indent=1, default=str))
                 passed += bool(res["passed"])
-                fails = [c["kind"] for c in res["checks"] if not c.get("ok")]
+                fails = [c["kind"] for c in res["checks"] if not c.get("ok") and not c.get("credit")]
+                cr = res.get("credit")
                 print(f"{'ERROR' if err else 'PASS' if res['passed'] else 'fail'} {tid}#{rep}  {row['secs']}s  turns {meta.get('turns')}  "
                       f"tokens {meta.get('in', 0)}/{meta.get('out', 0)}"
                       + (f"  failed: {','.join(fails)}" if fails else "")
+                      + (f"  credit {cr[0]}/{cr[1]}" if cr else "")
                       + (f"  placement errors {row['placement_errors']}" if row["placement_errors"] else "")
                       + (f"  ERROR {err[:120]}" if err else ""), flush=True)
     total = len(ids) * a.repeat

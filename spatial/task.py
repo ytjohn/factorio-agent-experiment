@@ -300,6 +300,8 @@ for i,c in pairs({checks}) do
       local n=c.at_least or 1 r.ok=(r.left[c.item] or 0)>=n and (r.right[c.item] or 0)>=n end
   elseif c.kind=='placed' then
     r.count=s.count_entities_filtered{{area=A,name=c.name}} r.ok=r.count>=(c.at_least or 1)
+  elseif c.kind=='made' then
+    r.count=game.forces.player.get_item_production_statistics(s).get_input_count(c.item) r.ok=r.count>=(c.at_least or 1)
   elseif c.kind=='nothing_on_ground' then
     local n=0 for _,e in pairs(s.find_entities_filtered{{area=A,type='item-entity'}}) do n=n+e.stack.count end
     r.on_ground=n r.ok=n==0
@@ -440,7 +442,13 @@ class Attempt:
                                           checks=_lua_val(self.t["check"])))
         budget = {"kind": "within_budget", "placed": self._counts(), "ok": True}
         res.append(budget)
-        return {"task": self.t["id"], "passed": all(r.get("ok") for r in res), "checks": res,
+        # a check with `credit = true` is partial credit only: reported, not needed to pass
+        for r in res:
+            if r.get("i") and self.t["check"][r["i"] - 1].get("credit"):
+                r["credit"] = True
+        credit = [r for r in res if r.get("credit")]
+        return {"task": self.t["id"], "passed": all(r.get("ok") for r in res if not r.get("credit")), "checks": res,
+                "credit": [sum(bool(r.get("ok")) for r in credit), len(credit)] if credit else None,
                 "placement_errors": len(self.errors)}
 
     def placements(self) -> list[dict]:

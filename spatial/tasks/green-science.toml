@@ -1,0 +1,313 @@
+id = "green-science"
+title = "Green science from plates"
+goal = "Iron and copper plates arrive on the belt that runs up the left side from (2.5,17.5) and along the top, y=2.5, to (19.5,2.5): iron on one lane, copper on the other. Build the factory for logistic science packs (green science) from these plates and get the packs into the chest at (24.5,13.5); its inserter picks up from (22.5,13.5). The substations power the whole area. Logistic science is made from an inserter and a transport belt; an inserter from an electronic circuit, an iron gear wheel and an iron plate; a transport belt (2 per craft) from an iron gear wheel and an iron plate; an electronic circuit from an iron plate and 3 copper cable; copper cable (2 per craft) from a copper plate; an iron gear wheel from 2 iron plates. Partial credit for each of these made."
+area = [[0, 0], [26, 20]]
+ticks = 10800
+allowed = { "assembling-machine-1" = 8, "inserter" = 20, "long-handed-inserter" = 6, "transport-belt" = 40, "underground-belt" = 4 }
+
+# both sources drop from a side of the belt (onto its far lane), so the lanes also come out split when mirrored;
+# an inserter dropping from behind always uses the right lane
+[[given]]
+name = "infinity-chest"
+position = [0.5, 17.5]
+infinity = { "iron-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [1.5, 17.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [4.5, 16.5]
+infinity = { "copper-plate" = 50 }
+[[given]]
+name = "inserter"
+position = [3.5, 16.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [2.5, 17.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 16.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 15.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 14.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 13.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 12.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 11.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 10.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 9.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 8.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 7.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 6.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 5.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 4.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 3.5]
+direction = "north"
+[[given]]
+name = "transport-belt"
+position = [2.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [3.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [4.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [5.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [6.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [7.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [8.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [9.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [10.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [11.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [12.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [13.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [14.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [15.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [16.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [17.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [18.5, 2.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [19.5, 2.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [23.5, 13.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [24.5, 13.5]
+[[given]]
+name = "substation"
+position = [1, 12]
+[[given]]
+name = "substation"
+position = [16, 12]
+[[given]]
+name = "electric-energy-interface"
+position = [24, 18]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [24.5, 13.5]
+item = "logistic-science-pack"
+at_least = 3
+
+[[check]]
+kind = "made"
+item = "copper-cable"
+credit = true
+
+[[check]]
+kind = "made"
+item = "electronic-circuit"
+credit = true
+
+[[check]]
+kind = "made"
+item = "iron-gear-wheel"
+credit = true
+
+[[check]]
+kind = "made"
+item = "inserter"
+credit = true
+
+[[check]]
+kind = "made"
+item = "transport-belt"
+credit = true
+
+[[check]]
+kind = "made"
+item = "logistic-science-pack"
+credit = true
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [12.5, 9.5], to = [12.5, 12.5] },
+         { name = "transport-belt", from = [12.5, 13.5], to = [22.5, 13.5] }]
+placements = [{ name = "assembling-machine-1", position = [5.5, 5.5], recipe = "iron-gear-wheel" },
+              { name = "assembling-machine-1", position = [9.5, 5.5], recipe = "inserter" },
+              { name = "assembling-machine-1", position = [13.5, 5.5], recipe = "electronic-circuit" },
+              { name = "assembling-machine-1", position = [17.5, 5.5], recipe = "copper-cable" },
+              { name = "assembling-machine-1", position = [5.5, 9.5], recipe = "transport-belt" },
+              { name = "assembling-machine-1", position = [9.5, 9.5], recipe = "logistic-science-pack" },
+              { name = "inserter", position = [5.5, 3.5], direction = "north" },
+              { name = "inserter", position = [9.5, 3.5], direction = "north" },
+              { name = "inserter", position = [13.5, 3.5], direction = "north" },
+              { name = "inserter", position = [17.5, 3.5], direction = "north" },
+              { name = "inserter", position = [3.5, 9.5], direction = "west" },
+              { name = "inserter", position = [7.5, 5.5], direction = "west" },
+              { name = "inserter", position = [5.5, 7.5], direction = "north" },
+              { name = "inserter", position = [9.5, 7.5], direction = "north" },
+              { name = "inserter", position = [7.5, 9.5], direction = "west" },
+              { name = "inserter", position = [11.5, 5.5], direction = "east" },
+              { name = "inserter", position = [15.5, 5.5], direction = "east" },
+              { name = "inserter", position = [11.5, 9.5], direction = "west" }]
+
+[[solutions]]
+name = "no-belts-for-the-packs"
+expect = "fail"
+# the gear inserter into the belt machine faces the wrong way: no belts, so no packs
+fails_on = ["items_in"]
+lines = [{ name = "transport-belt", from = [12.5, 9.5], to = [12.5, 12.5] },
+         { name = "transport-belt", from = [12.5, 13.5], to = [22.5, 13.5] }]
+placements = [{ name = "assembling-machine-1", position = [5.5, 5.5], recipe = "iron-gear-wheel" },
+              { name = "assembling-machine-1", position = [9.5, 5.5], recipe = "inserter" },
+              { name = "assembling-machine-1", position = [13.5, 5.5], recipe = "electronic-circuit" },
+              { name = "assembling-machine-1", position = [17.5, 5.5], recipe = "copper-cable" },
+              { name = "assembling-machine-1", position = [5.5, 9.5], recipe = "transport-belt" },
+              { name = "assembling-machine-1", position = [9.5, 9.5], recipe = "logistic-science-pack" },
+              { name = "inserter", position = [5.5, 3.5], direction = "north" },
+              { name = "inserter", position = [9.5, 3.5], direction = "north" },
+              { name = "inserter", position = [13.5, 3.5], direction = "north" },
+              { name = "inserter", position = [17.5, 3.5], direction = "north" },
+              { name = "inserter", position = [3.5, 9.5], direction = "west" },
+              { name = "inserter", position = [7.5, 5.5], direction = "west" },
+              { name = "inserter", position = [5.5, 7.5], direction = "south" },
+              { name = "inserter", position = [9.5, 7.5], direction = "north" },
+              { name = "inserter", position = [7.5, 9.5], direction = "west" },
+              { name = "inserter", position = [11.5, 5.5], direction = "east" },
+              { name = "inserter", position = [15.5, 5.5], direction = "east" },
+              { name = "inserter", position = [11.5, 9.5], direction = "west" }]
+
+[[solutions]]
+name = "packs-not-delivered"
+expect = "fail"
+# the output belt stops a tile short of the chest's inserter: every intermediate and pack made, none delivered
+fails_on = ["items_in"]
+credit = 6
+lines = [{ name = "transport-belt", from = [12.5, 9.5], to = [12.5, 12.5] },
+         { name = "transport-belt", from = [12.5, 13.5], to = [21.5, 13.5] }]
+placements = [{ name = "assembling-machine-1", position = [5.5, 5.5], recipe = "iron-gear-wheel" },
+              { name = "assembling-machine-1", position = [9.5, 5.5], recipe = "inserter" },
+              { name = "assembling-machine-1", position = [13.5, 5.5], recipe = "electronic-circuit" },
+              { name = "assembling-machine-1", position = [17.5, 5.5], recipe = "copper-cable" },
+              { name = "assembling-machine-1", position = [5.5, 9.5], recipe = "transport-belt" },
+              { name = "assembling-machine-1", position = [9.5, 9.5], recipe = "logistic-science-pack" },
+              { name = "inserter", position = [5.5, 3.5], direction = "north" },
+              { name = "inserter", position = [9.5, 3.5], direction = "north" },
+              { name = "inserter", position = [13.5, 3.5], direction = "north" },
+              { name = "inserter", position = [17.5, 3.5], direction = "north" },
+              { name = "inserter", position = [3.5, 9.5], direction = "west" },
+              { name = "inserter", position = [7.5, 5.5], direction = "west" },
+              { name = "inserter", position = [5.5, 7.5], direction = "north" },
+              { name = "inserter", position = [9.5, 7.5], direction = "north" },
+              { name = "inserter", position = [7.5, 9.5], direction = "west" },
+              { name = "inserter", position = [11.5, 5.5], direction = "east" },
+              { name = "inserter", position = [15.5, 5.5], direction = "east" },
+              { name = "inserter", position = [11.5, 9.5], direction = "west" }]
+
+[[solutions]]
+name = "wrong-final-recipe"
+expect = "fail"
+# the last machine makes red science: it never gets its ingredients
+fails_on = ["items_in"]
+lines = [{ name = "transport-belt", from = [12.5, 9.5], to = [12.5, 12.5] },
+         { name = "transport-belt", from = [12.5, 13.5], to = [22.5, 13.5] }]
+placements = [{ name = "assembling-machine-1", position = [5.5, 5.5], recipe = "iron-gear-wheel" },
+              { name = "assembling-machine-1", position = [9.5, 5.5], recipe = "inserter" },
+              { name = "assembling-machine-1", position = [13.5, 5.5], recipe = "electronic-circuit" },
+              { name = "assembling-machine-1", position = [17.5, 5.5], recipe = "copper-cable" },
+              { name = "assembling-machine-1", position = [5.5, 9.5], recipe = "transport-belt" },
+              { name = "assembling-machine-1", position = [9.5, 9.5], recipe = "automation-science-pack" },
+              { name = "inserter", position = [5.5, 3.5], direction = "north" },
+              { name = "inserter", position = [9.5, 3.5], direction = "north" },
+              { name = "inserter", position = [13.5, 3.5], direction = "north" },
+              { name = "inserter", position = [17.5, 3.5], direction = "north" },
+              { name = "inserter", position = [3.5, 9.5], direction = "west" },
+              { name = "inserter", position = [7.5, 5.5], direction = "west" },
+              { name = "inserter", position = [5.5, 7.5], direction = "north" },
+              { name = "inserter", position = [9.5, 7.5], direction = "north" },
+              { name = "inserter", position = [7.5, 9.5], direction = "west" },
+              { name = "inserter", position = [11.5, 5.5], direction = "east" },
+              { name = "inserter", position = [15.5, 5.5], direction = "east" },
+              { name = "inserter", position = [11.5, 9.5], direction = "west" }]

@@ -530,22 +530,40 @@ get a `-2` suffix when taken.
   the memory rerun.
 - Every failure and slow attempt here is a model failure; none came from the harness.
 
-## Planned: the final exam (green science from plates)
+## The final exam: green science from plates (task green-science, 2026-11-28)
 
-Proposed 2026-11-27: build logistic (green) science from an inbound supply of iron and copper plates, with all the
-inserters, belts and assemblers it might need. A handful of assemblers feed other assemblers, which is where the
-play sessions broke down (sa-2 and the green-science stall in docs/timeline.md).
+Proposed 2026-11-27: build logistic (green) science from an inbound supply of iron and copper plates. A handful of
+assemblers feed other assemblers, which is where the play sessions broke down (sa-2 and the green-science stall in
+docs/timeline.md).
 
-The chain (base game): copper cable (copper plate), electronic circuit (iron plate + 3 cable), iron gear (2 iron
-plate), inserter (circuit + gear + iron plate), transport belt (gear + iron plate, makes 2), logistic science pack
-(inserter + transport belt). Six recipes; cable, circuit and gear feed two of them each.
+The chain (base game): copper cable (copper plate, makes 2), electronic circuit (iron plate + 3 cable), iron gear
+(2 iron plate), inserter (circuit + gear + iron plate), transport belt (gear + iron plate, makes 2), logistic
+science pack (inserter + transport belt). Six recipes; gears feed two of them.
 
-What it needs from the harness first:
-- `recipe` on a placement (assemblers come in without one), and long-handed inserters in the allowance.
-- Plates in by belt (one belt with iron and copper on separate lanes, or two belts), so lanes matter as well as
-  machine-to-machine insertion.
-- A longer run (assembler 1 is slow; minutes of game time) and power for all of it.
-- Partial credit from the force's production statistics: gears, cable, circuits, inserters, belts, packs, each
-  made or not. A pass is N packs in the output chest. Partial credit is where models will separate, since few may
-  pass outright.
-- A bigger area, so the grid view and the token budget grow; the JSON view may matter more here.
+The task, as built:
+- Area 26x20. One plate belt runs up the left side and along the top (y=2.5): iron on one lane, copper on the
+  other, both dropped from the belt's sides so the lanes stay split in the mirrored variants too.
+- The packs go into a given chest at (24.5,13.5) through its given inserter, which picks up from (22.5,13.5).
+- Two substations power the whole area. The goal states the six recipes.
+- Allowed: 8 assembling-machine-1, 20 inserters, 6 long-handed inserters, 40 belts, 4 underground belts.
+- 3 minutes of game time (10800 ticks).
+- A pass is at least 3 packs in the chest.
+- Partial credit: one `made` check per item (cable, circuit, gear, inserter, belt, pack), read from the surface's
+  production statistics, marked `credit = true`. They are reported (`credit 4/6`) but not needed to pass, and
+  check_tasks leaves them out of `fails_on`; a fixture can state its credit (`credit = 6`).
+
+The reference is six machines in a square, all by direct insertion; the gear machine feeds both the inserter and the
+belt machines. It delivers 9 packs in the 3 minutes (66 cable, 19 circuits, 31 gears, 16 inserters, 20 belts,
+10 packs made). The wrong solutions:
+
+| fixture | what's wrong | credit |
+|---|---|---|
+| no-belts-for-the-packs | the gear inserter into the belt machine faces the wrong way | 4/6 |
+| packs-not-delivered | the output belt stops a tile short of the chest's inserter | 6/6 |
+| wrong-final-recipe | the last machine makes red science | 5/6 |
+
+All pass check_tasks in all four variants. New with it:
+- the `made` check and partial credit (`credit` on rows, in run.py's output);
+- `L` for the long-handed inserter in the legend (view version `alerts-2-lanes-fluids-long`);
+- a rules line on its reach.
+
