@@ -4,7 +4,8 @@
     doppler run -p ytnoc -c prd --only-secrets OTARI_FLEET_API_KEY -- \\
       .venv/bin/python spatial/run.py --model or-glm-flash --view grid --mode oneshot --rules none [--tasks a,b] [--repeat 1]
 
-Models go through otari's OpenAI-compatible API (GLM, local Qwen, others). Each attempt's final placements are graded
+Models go through otari's OpenAI-compatible API (GLM, local Qwen, others); claude-* models through the Anthropic SDK
+(claude_model.py, key ANTHROPIC_API_KEY). Each attempt's final placements are graded
 on a fresh surface (so looking in loop mode doesn't change the grade). Results: spatial/results/<run>.jsonl, one row
 per attempt; transcripts in spatial/results/<run>/.
 """
@@ -190,8 +191,13 @@ def main() -> int:
     ap.add_argument("--max-tokens", type=int, default=16384)
     ap.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--port", type=int, default=34297, help="grader game port (RCON is port - 6982)")
     a = ap.parse_args()
-    model = Model(a.model, a.effort or None, a.max_tokens)
+    if a.model.startswith("claude-"):
+        from claude_model import ClaudeModel   # the Anthropic SDK; key ANTHROPIC_API_KEY
+        model = ClaudeModel(a.model, a.effort or None, a.max_tokens)
+    else:
+        model = Model(a.model, a.effort or None, a.max_tokens)
     ids = [x for x in a.tasks.split(",") if x] or T.all_tasks()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{a.model.replace(':', '_')}-{a.view}-{a.mode}-{a.rules}"
@@ -199,7 +205,7 @@ def main() -> int:
     (RESULTS / run_id).mkdir()
     out = RESULTS / f"{run_id}.jsonl"
     passed = 0
-    with Instance() as g:
+    with Instance(port=a.port, rcon_port=a.port - 6982) as g:
         for tid in ids:
             t = T.load(tid)
             for rep in range(a.repeat):
