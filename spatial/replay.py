@@ -6,6 +6,9 @@ Watch it in Factorio (join with the client, mods off; the grader runs the base g
 
     .venv/bin/python spatial/replay.py watch spatial/results/<run>/sideload-lane-1.json [more.json ...]
 
+  An attempt's record is spatial/results/<run>/<task>-<repeat>.json; give the run's folder or its .jsonl to
+  replay all of its attempts in order.
+
   It starts its own grader on port 34299 (all interfaces), waits for you to join, makes you a spectator on the
   attempt's surface, and plays the calls in order: the game holds still between calls (--step seconds) while the
   model's words go to chat, and each look runs its 30 game seconds at normal speed. After the last call it rebuilds
@@ -46,6 +49,33 @@ def load_record(path: Path) -> dict:
     row = d["row"]
     return {"path": path, "row": row, "task": T.load(row["task"]), "messages": d.get("messages") or [],
             "placements": d.get("placements") or []}
+
+
+def attempt_files(paths: list[Path]) -> list[Path]:
+    """The attempt records to replay. Each argument is an attempt's .json, a run's folder (all its attempts), or the
+    run's .jsonl of rows (its attempts, in the order they ran). Checked before any grader starts."""
+    out = []
+    for p in paths:
+        if p.suffix == ".jsonl":
+            rows = [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+            out += [p.with_suffix("") / f"{r['task']}-{r['repeat']}.json" for r in rows]
+        elif p.is_dir():
+            out += sorted(p.glob("*.json"))
+        else:
+            out.append(p)
+    for f in out:
+        if not f.is_file():
+            raise SystemExit(f"no attempt record {f} (give an attempt's .json, its run folder, or the run's .jsonl)")
+        try:
+            d = json.loads(f.read_text())
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"{f} is not an attempt record ({exc}); an attempt's .json is in the run's folder, "
+                             f"spatial/results/<run>/<task>-<repeat>.json")
+        if not isinstance(d, dict) or "row" not in d:
+            raise SystemExit(f"{f} is not an attempt record (no row); see spatial/results/<run>/<task>-<repeat>.json")
+    if not out:
+        raise SystemExit("no attempts to replay")
+    return out
 
 
 def turns(rec: dict) -> list[dict]:
@@ -345,17 +375,21 @@ def main() -> int:
     w.add_argument("--live", action="store_true",
                    help="let the game run during the holds too (belts keep moving; results can drift from the record)")
     e = sub.add_parser("export", help="write a page that steps through the attempt")
-    e.add_argument("record", type=Path)
-    e.add_argument("-o", "--out", type=Path)
+    e.add_argument("records", nargs="+", type=Path)
+    e.add_argument("-o", "--out", type=Path, help="the page, when there is one attempt")
     e.add_argument("--port", type=int, default=34299)
     e.add_argument("--rcon-port", type=int, default=27317)
     e.add_argument("--frames", type=int, default=6, help="frames per look")
     a = ap.parse_args()
+    records = attempt_files(a.records)
     if a.cmd == "watch":
-        return watch(a.records, a.port, a.rcon_port, a.step, a.speed, not a.no_wait, a.hold, a.live)
-    out = a.out or HERE / "replays" / f"{a.record.parent.name}--{a.record.stem}.html"
-    out.parent.mkdir(exist_ok=True)
-    export(a.record, out, a.port, a.rcon_port, a.frames)
+        return watch(records, a.port, a.rcon_port, a.step, a.speed, not a.no_wait, a.hold, a.live)
+    if a.out and len(records) > 1:
+        raise SystemExit("-o takes one attempt; without it each page goes to spatial/replays/")
+    for rec in records:
+        out = a.out or HERE / "replays" / f"{rec.parent.name}--{rec.stem}.html"
+        out.parent.mkdir(exist_ok=True)
+        export(rec, out, a.port, a.rcon_port, a.frames)
     return 0
 
 
