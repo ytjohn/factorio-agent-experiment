@@ -579,11 +579,34 @@ Ten deliver 12 packs, the most one pack machine makes in 3 minutes (12 s a pack)
 machine and deliver 33. No differences between the variants.
 
 
+## The long Qwen run (2026-11-28, Qwen Flash-Next, grid, loop, 6 looks, notes, all variants, x3)
+
+All 13 tasks with their mirrored (mx, my) and shifted copies, 3 attempts each: 168 attempts on three graders. Rows
+20261128T190209, 20261128T190212 and 20261128T190215. 8.3M tokens in and 5.5M out; a mean of 6.8 turns an attempt.
+
+| task | passed |
+|---|---|
+| the other 11 tasks | 132/132 |
+| splitter-merge | 7/12 |
+| green-science | 0/11 (1 ERROR), credit 0–2 of 6 |
+| by variant: base / mx / my / shift | 38/41, 38/42, 37/42, 38/42 |
+
+- 151/167, and one ERROR row (green-science#0: the connection to m5cave dropped after 21 turns; not scored).
+- The variants make no difference to Qwen: 37–38 of 42 in every frame. Mirroring and shifting test whether a model
+  learned the task or a picture of it; Qwen learned the task.
+- sideload-lane 12/12, the task it failed most in earlier runs, at 8–18 turns and 5–24 minutes each.
+- splitter-merge's five failures (items_in, base#2, mx#0, my#0, my#2, shift#1) spread over every frame, so this is
+  the task, not a variant.
+- green-science: every attempt used all 30 turns, at 45–69 minutes each. 7 of 11 made at least one intermediate,
+  only ever the first-step ones: copper cable in 4, gear wheels in 4, both in 2 (my#1, shift#1). None made an
+  electronic circuit, an inserter or a transport belt, so no attempt got as far as a pack. Opus one shot makes all
+  six in every attempt.
+
 ## Inkling 2 Mini (2026-11-28, Thinking Machines, via OpenRouter, grid, loop, 6 looks, notes, all variants, x3)
 
-The same protocol as the long Qwen Flash-Next run (13 tasks x base/mx/my/shift x3 = 168 attempts), through otari as
+The same protocol as the long Qwen run above (13 tasks x base/mx/my/shift x3 = 168 attempts), through otari as
 `openrouter:thinkingmachines/inkling-2-mini`, medium reasoning effort. Rows 20261128T222429, 20261128T222431 and
-20261128T222433, three graders at once; the Qwen column is rows 20261128T190209 and 20261128T190212, done, and green-science, running. Otari first refused the model (402: no price, `require_pricing` on); it now
+20261128T222433, three graders at once; the Qwen column is the long Qwen run above. Otari first refused the model (402: no price, `require_pricing` on); it now
 has $0.06/$0.24 per million in/out. 17.6M tokens in and 8.3M out, about $3 at that price; no ERROR rows.
 
 | task | Inkling | Qwen Flash-Next (same protocol) |
@@ -596,7 +619,7 @@ has $0.06/$0.24 per million in/out. 17.6M tokens in and 8.3M out, about $3 at th
 | sideload-lane | 7/12 | 12/12 |
 | two-items-two-ports | 5/12 | 12/12 |
 | red-science | 0/12 | 12/12 |
-| green-science | 0/12, credit 0/6 in all | 0/5 so far, still running |
+| green-science | 0/12, credit 0/6 in all | 0/11, credit 0–2 of 6 |
 | by variant: base / mx / my / shift | 31/42, 31/42, 30/42, 29/42 | |
 
 - 121/168. A mean of 12.6 turns an attempt, twice Qwen's, and 48 of the 168 used all 30 turns.
