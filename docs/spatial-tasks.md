@@ -578,3 +578,36 @@ Opus 5.5 one shot, grid, no rules, x3 on the task and each variant, with the fou
 Ten deliver 12 packs, the most one pack machine makes in 3 minutes (12 s a pack); two built more than one pack
 machine and deliver 33. No differences between the variants.
 
+
+## Inkling 2 Mini (2026-11-28, Thinking Machines, via OpenRouter, grid, loop, 6 looks, notes, all variants, x3)
+
+The same protocol as the long Qwen Flash-Next run (13 tasks x base/mx/my/shift x3 = 168 attempts), through otari as
+`openrouter:thinkingmachines/inkling-2-mini`, medium reasoning effort. Rows 20261128T222429, 20261128T222431 and
+20261128T222433, three graders at once; the Qwen column is rows 20261128T190209 and 20261128T190212, done, and green-science, running. Otari first refused the model (402: no price, `require_pricing` on); it now
+has $0.06/$0.24 per million in/out. 17.6M tokens in and 8.3M out, about $3 at that price; no ERROR rows.
+
+| task | Inkling | Qwen Flash-Next (same protocol) |
+|---|---|---|
+| pipe-cross, drills-both-lanes, belt-turn, inserter-feed, port-underground, power-drills | 72/72 | 72/72 |
+| underground-obstacle | 11/12 | 12/12 |
+| splitter-merge | 9/12 | 7/12 |
+| splitter-split | 9/12 | 12/12 |
+| belt-straight | 8/12 | 12/12 |
+| sideload-lane | 7/12 | 12/12 |
+| two-items-two-ports | 5/12 | 12/12 |
+| red-science | 0/12 | 12/12 |
+| green-science | 0/12, credit 0/6 in all | 0/5 so far, still running |
+| by variant: base / mx / my / shift | 31/42, 31/42, 30/42, 29/42 | |
+
+- 121/168. A mean of 12.6 turns an attempt, twice Qwen's, and 48 of the 168 used all 30 turns.
+- red-science 0/12: in no attempt is there an inserter taking from the assembler, so no pack ever leaves it. In 5
+  of the 12 two inserters feed it; in the other 7 the inserters face the wrong way and move items belt to belt.
+- belt-straight: the four failures are all variants (mx, my x2, shift). The belt runs the right way but misses
+  the drill's drop tile or the chest by a tile, and nothing arrives; the model submitted each without looking at
+  the result.
+- two-items-two-ports: the first item reaches its lane (`lane_only` #1 passes); the second never arrives, and 6 of
+  the 7 failures ran out of turns.
+- sideload-lane: 7/12, all failures `lanes_split`, the old side-loading confusion.
+- green-science: every attempt ran to 30 turns (one to 27) and made none of the six intermediates.
+- The variants cost Inkling little more than the base (29–31 of 42 each): its failures are in the task, not the
+  frame.
