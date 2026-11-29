@@ -634,3 +634,27 @@ has $0.06/$0.24 per million in/out. 17.6M tokens in and 8.3M out, about $3 at th
 - green-science: every attempt ran to 30 turns (one to 27) and made none of the six intermediates.
 - The variants cost Inkling little more than the base (29–31 of 42 each): its failures are in the task, not the
   frame.
+
+## Qwen3.5-9B and Granite 4.2 8B (2026-11-29, via OpenRouter, grid, loop, 6 looks, notes, all variants, x3)
+
+The same protocol again, both at once on six graders: Qwen3.5-9B rows 20261129T102025, T102027 and T102029;
+Granite rows T102031, T102033 and T102035 (the smoke attempts T101858 are kept apart). No ERROR rows.
+
+| | Qwen3.5-9B | Granite 4.2 8B | Inkling 2 Mini |
+|---|---|---|---|
+| passed | 20/168 | 10/168 | 121/168 |
+| base / mx / my / shift | 5, 1, 8, 6 of 42 | 5, 1, 0, 4 of 42 | 31, 31, 30, 29 |
+| passing tasks | power-drills 8, belt-straight 7, inserter-feed 3, drills-both-lanes 2 | belt-straight 6, power-drills 3, inserter-feed 1 | |
+| mean turns, looks | 15.1, 1.7 | 10.7, 1.5 | 12.6, 3.8 |
+| refused placements an attempt | 34.4 | 13.2 | 1.4 |
+| submitted | 133 | 164 | 145 |
+| tokens in / out | 22.6M / 11.0M | 6.9M / 2.3M | 17.6M / 8.3M |
+
+- Both fail even belt-turn and pipe-cross, which every earlier model passed 12/12. Below this size the harness
+  measures the tool use, not the layout.
+- Qwen3.5-9B keeps placing and rarely removes: its most common refusals are "no transport-belt left" (1250),
+  placing on its own or a given entity (about 1300), and "no pipe left" (599). It looks at the result in fewer
+  than 2 turns an attempt, so it doesn't see the belts it has already laid.
+- Granite makes up entity names (`inserter2`, `belt1`, `splitter1`, `belt2`: 330 placements) and places the given
+  entities again (electric-mining-drill 308, small-electric-pole 221, both given and not allowed), so most of its
+  refusals are "not allowed here". It submits almost every attempt (164 of 168), usually without having looked.
