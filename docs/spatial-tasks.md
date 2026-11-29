@@ -573,3 +573,8 @@ machine sat at the end of the plate belt, the machines upstream used up the iron
 and no belts were made, so no packs. That measured the supply, not the factory. Replayed with the four iron
 sources, the failed layout delivers 12 packs.
 
+Opus 5.5 one shot, grid, no rules, x3 on the task and each variant, with the four iron sources (row
+20261128T184121): 12/12, all with 6/6 credit and no placement errors. 5k–20k output tokens, 45–190 s an attempt.
+Ten deliver 12 packs, the most one pack machine makes in 3 minutes (12 s a pack); two built more than one pack
+machine and deliver 33. No differences between the variants.
+
