@@ -33,3 +33,4 @@ tmp/
 # spatial grader runtime (its own Factorio write-data)
 spatial/.runtime/
 spatial/results/*/
+workshop/results/*/

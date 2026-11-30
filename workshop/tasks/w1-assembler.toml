@@ -1,0 +1,88 @@
+id = "w1-assembler"
+title = "Operate an assembler"
+goal = "Make iron gear wheels in gear-asm from the iron plates in plate-chest, and deliver 10 gears to out-chest. The assembler has no recipe set yet. A gear takes 2 iron plates. The substation powers the assembler. Everything is within reach of agent_1 where it stands."
+area = [[0, 0], [16, 12]]
+ticks = 3600   # 60 s; 10 gears take 10 s in an assembler 1
+
+[[bodies]]
+start = [7.5, 8.5]
+
+[[given]]
+id = "plate-chest"
+name = "wooden-chest"
+position = [3.5, 4.5]
+items = { "iron-plate" = 40 }
+
+[[given]]
+id = "gear-asm"
+name = "assembling-machine-1"
+position = [7.5, 4.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [11.5, 4.5]
+
+[[given]]
+name = "substation"
+position = [7, 10]
+
+[[given]]
+name = "electric-energy-interface"
+position = [13, 10]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "iron-gear-wheel"
+at_least = 10
+
+[[check]]
+kind = "made"
+item = "iron-gear-wheel"
+at_least = 10
+credit = true
+
+[[solutions]]
+name = "reference"
+steps = [
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 10 } },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]
+
+[[solutions]]
+name = "no-recipe"
+fails_on = ["items_in#1", "made#2"]
+errors = 1
+steps = [
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = 1200 },
+]
+
+[[solutions]]
+name = "collected-too-soon"
+fails_on = ["items_in#1", "made#2"]   # 4 s makes 3 or 4 of the 10
+steps = [
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = 240 },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]
+
+[[solutions]]
+name = "wrong-recipe"
+fails_on = ["items_in#1", "made#2"]
+errors = 1
+steps = [
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "copper-cable" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = 1200 },
+]

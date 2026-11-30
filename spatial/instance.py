@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -34,10 +35,23 @@ end)
 """
 
 
+def mod_zip(name: str) -> Path:
+    """The newest built zip of one of this repo's mods (mod-source/*/dist/<name>_<version>.zip)."""
+    def version(p: Path):
+        return tuple(int(x) for x in p.stem.rsplit("_", 1)[1].split("."))
+    zips = sorted(Path(__file__).resolve().parent.parent.glob(f"mod-source/*/dist/{name}_*.zip"), key=version)
+    if not zips:
+        raise FileNotFoundError(f"no built zip for mod {name} under mod-source/*/dist")
+    return zips[-1]
+
+
 class Instance:
     def __init__(self, port: int = 34297, rcon_port: int = 27315, speed: float = 60.0, host: str = "127.0.0.1",
-                 max_players: int = 1):
+                 max_players: int = 1, mods: tuple[str, ...] = ()):
+        """`mods`: extra mods to load from mod-source/*/dist (the newest zip of each), e.g. ("fv_embodied_agent",)
+        for the workshop's bodies. None by default: the spatial tasks run on the base game alone."""
         self.port, self.rcon_port, self.speed, self.host, self.max_players = port, rcon_port, speed, host, max_players
+        self.mods = tuple(mods)
         self.dir = RUNTIME / str(port)
         self.password = secrets.token_hex(12)
         self.proc: subprocess.Popen | None = None
@@ -47,9 +61,14 @@ class Instance:
     def _write_runtime(self) -> list[str]:
         d = self.dir
         (d / "mods").mkdir(parents=True, exist_ok=True)
+        for old in (d / "mods").glob("*.zip"):
+            old.unlink()
+        for m in self.mods:
+            shutil.copy(mod_zip(m), d / "mods")
         (d / "mods/mod-list.json").write_text(json.dumps({"mods": [
             {"name": n, "enabled": n == "base"}
-            for n in ("base", "elevated-rails", "quality", "recycler", "space-age")]}))
+            for n in ("base", "elevated-rails", "quality", "recycler", "space-age")]
+            + [{"name": m, "enabled": True} for m in self.mods]}))
         sc = d / "scenarios/spatial"
         sc.mkdir(parents=True, exist_ok=True)
         (sc / "control.lua").write_text(CONTROL_LUA)

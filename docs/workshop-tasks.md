@@ -1,6 +1,7 @@
 # Workshop tasks: can a model run machines with bodies?
 
-Status: design, 2026-11-29, decisions recorded ("Decisions" below). Nothing built yet. Code would go in `workshop/` next to `spatial/`, sharing its grader.
+Status: design, 2026-11-29, decisions recorded ("Decisions" below). Built (2026-11-29): steps 1 and 2 of "Order of
+work" and the hand arm's runner, in `workshop/` (see workshop/README.md); no model has run yet.
 
 ## Why
 

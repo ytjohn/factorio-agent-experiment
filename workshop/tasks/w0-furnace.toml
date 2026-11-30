@@ -1,0 +1,75 @@
+id = "w0-furnace"
+title = "Smelt iron"
+goal = "Smelt the iron ore in ore-chest into iron plates in furnace, and deliver 20 iron plates to out-chest. The furnace has its coal. Everything is within reach of agent_1 where it stands."
+area = [[0, 0], [16, 10]]
+ticks = 7200   # 120 s; 20 plates take 64 s in a stone furnace
+
+[[bodies]]
+start = [3.5, 7.5]
+
+[[given]]
+id = "ore-chest"
+name = "wooden-chest"
+position = [4.5, 4.5]
+items = { "iron-ore" = 50 }
+
+[[given]]
+id = "furnace"
+name = "stone-furnace"
+position = [8, 4]
+fuel = { "coal" = 20 }
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [11.5, 4.5]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "iron-plate"
+at_least = 20
+
+[[check]]
+kind = "made"
+item = "iron-plate"
+at_least = 20
+credit = true
+
+[[solutions]]
+name = "reference"
+steps = [
+  { body = "agent_1", take = { from = "ore-chest", item = "iron-ore", count = "all" } },
+  { body = "agent_1", put = { into = "furnace", item = "iron-ore", count = "all" } },
+  { body = "agent_1", wait = { machine = "furnace", output = "iron-plate", at_least = 20 } },
+  { body = "agent_1", take = { from = "furnace", item = "iron-plate", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-plate", count = "all" } },
+]
+
+[[solutions]]
+name = "never-collects"
+fails_on = ["items_in#1"]
+steps = [
+  { body = "agent_1", take = { from = "ore-chest", item = "iron-ore", count = "all" } },
+  { body = "agent_1", put = { into = "furnace", item = "iron-ore", count = "all" } },
+  { body = "agent_1", wait = 4800 },
+]
+
+[[solutions]]
+name = "too-little-ore"
+fails_on = ["items_in#1", "made#2"]
+steps = [
+  { body = "agent_1", take = { from = "ore-chest", item = "iron-ore", count = 10 } },
+  { body = "agent_1", put = { into = "furnace", item = "iron-ore", count = "all" } },
+  { body = "agent_1", wait = 3000 },
+  { body = "agent_1", take = { from = "furnace", item = "iron-plate", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-plate", count = "all" } },
+]
+
+[[solutions]]
+name = "ore-in-the-chest"
+fails_on = ["items_in#1", "made#2"]
+steps = [
+  { body = "agent_1", take = { from = "ore-chest", item = "iron-ore", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-ore", count = "all" } },
+]
