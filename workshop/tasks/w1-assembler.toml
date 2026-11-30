@@ -86,3 +86,16 @@ steps = [
   { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
   { body = "agent_1", wait = 1200 },
 ]
+
+[[solutions]]
+name = "job-once"
+steps = [
+  { body = "agent_1", job = { name = "gears", steps = [
+    { set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+    { take = { from = "plate-chest", item = "iron-plate", count = 20 } },
+    { put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+    { wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 10 } },
+    { take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+    { put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+  ] } },
+]

@@ -28,6 +28,11 @@ STEP_TICKS = 30
 SPACING = 400                # attempt origins along x, far apart
 FIRST_X = 3000               # well outside the start area the map generated before lab tiles were turned on
 VERBS = ("walk", "take", "put", "set_recipe", "wait")
+JOB_KEYS = ("name", "steps", "repeat", "stop_when")
+MAX_JOB_STEPS = 30
+JOB_TRIES = 3                # a job step that fails this many times in a row ends the job as stuck
+JOB_RETRY_TICKS = 300        # and after each failure the job waits 5 s and starts its pass again
+REACH = 10                   # a character's reach_distance
 
 
 class StepError(Exception):
@@ -154,6 +159,7 @@ class Attempt:
                            "for n in pairs(prototypes.recipe) do r[#r+1]=n end "
                            "rcon.print(helpers.table_to_json({items=i,recipes=r}))")
         self.bodies: dict[str, dict] = {}
+        self.job_ends = 0
         for i, b in enumerate(task["bodies"]):
             r = self._call("agent", "create_agent")
             if not r["ok"]:
@@ -161,7 +167,7 @@ class Attempt:
             iface = r["result"]["interface_name"]
             name = f"agent_{i + 1}"
             self.bodies[name] = {"name": name, "iface": iface, "id": r["result"]["agent_id"], "queue": [],
-                                 "current": None, "log": []}
+                                 "current": None, "log": [], "job": None, "jobs": []}
             r = self._call(iface, "teleport", self._gpos(b["start"]))
             if not r["ok"]:
                 raise RuntimeError(f"teleport {name}: {r['result']}")
@@ -206,6 +212,8 @@ class Attempt:
         b = self.bodies.get(body)
         if not b:
             raise StepError(f"no body {body!r}: the bodies are {', '.join(self.bodies)}")
+        if b.get("job"):
+            raise StepError(f"{body} is on job {b['job']['name']!r}: cancel it first, or give the order to another body")
         self._check(step)
         entry = {"step": step, "status": "queued"}
         b["log"].append(entry)
@@ -374,18 +382,165 @@ class Attempt:
             return math.dist((pos["x"], pos["y"]), entry["goal"]) < 0.6
         raise AssertionError(verb)
 
+    # ------------------------------------------------------------------ jobs
+    def give_job(self, body: str, job: dict) -> str:
+        """Give a body a job: steps it runs in order, once or over and over (docs/workshop-tasks.md, Jobs). Checked
+        here and refused with the reason; run by advance(), which reports when the job ends."""
+        b = self.bodies.get(body)
+        if not b:
+            raise StepError(f"no body {body!r}: the bodies are {', '.join(self.bodies)}")
+        if b.get("job"):
+            raise StepError(f"{body} is already on job {b['job']['name']!r}: cancel it first")
+        if not isinstance(job, dict):
+            raise StepError("a job is {\"steps\": [step, ...], \"repeat\": true or a number, \"stop_when\": ...}")
+        unknown = set(job) - set(JOB_KEYS)
+        if unknown:
+            raise StepError(f"a job has only {', '.join(JOB_KEYS)}, not {', '.join(sorted(unknown))}")
+        steps = job.get("steps")
+        if not isinstance(steps, list) or not steps or len(steps) > MAX_JOB_STEPS:
+            raise StepError(f"a job's steps are a list of 1 to {MAX_JOB_STEPS} steps")
+        clean = []
+        for i, st in enumerate(steps, 1):
+            if isinstance(st, dict) and "wait_until" in st and "wait" not in st:
+                st = {("wait" if k == "wait_until" else k): v for k, v in st.items()}
+            st = json.loads(json.dumps(st))
+            try:
+                self._check(st)
+            except StepError as exc:
+                raise StepError(f"step {i}: {exc}") from None
+            clean.append(st)
+        rep = job.get("repeat", False)
+        if not (isinstance(rep, bool) or (isinstance(rep, int) and rep >= 1)):
+            raise StepError("repeat is true (until stop_when or time is up), false (once), or a number of passes")
+        stop = job.get("stop_when")
+        if stop is not None:
+            self._check_stop(stop)
+        self._check_reach(b, clean, rep)
+        name = str(job.get("name") or f"job {len(b['jobs']) + 1}")[:40]
+        b["job"] = {"name": name, "steps": clean, "repeat": rep, "stop_when": stop, "passes": 0, "fails": 0,
+                    "status": "running", "t0": self.used(), "trace": [], "retry_at": 0}
+        b["jobs"].append(b["job"])
+        return (f"{name} started on {body}: {len(clean)} steps, "
+                + ("repeating" + (f" until {_say_stop(stop)}" if stop else " until time is up") if rep is True
+                   else f"{rep} passes" if rep is not False and rep > 1 else "once"))
+
+    def _check_stop(self, stop) -> None:
+        if isinstance(stop, dict) and set(stop) <= {"made", "at_least"} and isinstance(stop.get("made"), str) \
+                and isinstance(stop.get("at_least"), int):
+            self._name("items", stop["made"], "stop_when")
+            return
+        if isinstance(stop, dict) and set(stop) <= {"in", "item", "at_least"} and stop.get("in") in self.ids \
+                and isinstance(stop.get("item"), str) and isinstance(stop.get("at_least"), int):
+            self._name("items", stop["item"], "stop_when")
+            return
+        raise StepError("stop_when is {\"made\": item, \"at_least\": n} (made since the start) or "
+                        "{\"in\": chest id, \"item\": item, \"at_least\": n}")
+
+    def _check_reach(self, b: dict, steps: list, rep) -> None:
+        """Refuse a step that can't reach its machine from where the step before it leaves the body."""
+        def where(st):
+            arg = st["walk"]
+            return self.ids[arg]["position"] if isinstance(arg, str) else arg
+        queued_walks = [e["step"]["walk"] for e in b["queue"] if "walk" in e["step"]]
+        here = ((self.ids[queued_walks[-1]]["position"] if isinstance(queued_walks[-1], str) else queued_walks[-1])
+                if queued_walks else
+                next((bb["position"] for bb in self.state()["bodies"] if bb["name"] == b["name"]), None))
+        last_walk = next((where(st) for st in reversed(steps) if "walk" in st), None)
+        starts = [here] + ([last_walk] if rep is not False and last_walk is not None else [])
+        for start in starts:
+            pos = start
+            for i, st in enumerate(steps, 1):
+                verb = next(k for k in st if k in VERBS)
+                if verb == "walk":
+                    pos = where(st)
+                    continue
+                gid = st[verb].get("from") or st[verb].get("into") or st[verb].get("machine") \
+                    if isinstance(st[verb], dict) else None
+                if gid and pos is not None and math.dist(pos, self.ids[gid]["position"]) > REACH:
+                    after = "where the body starts" if pos is here else "the walk before it"
+                    raise StepError(f"step {i} ({verb} {gid}) is out of reach from {after} "
+                                    f"({math.dist(pos, self.ids[gid]['position']):.0f} tiles; a body reaches {REACH}): "
+                                    f"walk to {gid} first")
+
+    def cancel(self, body: str) -> str:
+        b = self.bodies.get(body)
+        if not b:
+            raise StepError(f"no body {body!r}: the bodies are {', '.join(self.bodies)}")
+        had_job = bool(b.get("job"))
+        if had_job:
+            self._end_job(b, "cancelled", "cancelled", [])
+        orders = [e for e in b["queue"] if not e.get("job")]
+        for e in orders:
+            e["status"], e["result"] = "cancelled", "cancelled"
+        b["queue"].clear()
+        self._call(b["iface"], "stop_walking")
+        said = (["its job"] if had_job else []) + ([f"{len(orders)} order{'s' * (len(orders) != 1)}"] if orders else [])
+        return f"{body} stopped " + (" and ".join(said) if said else "nothing (it was idle)")
+
+    def _refill(self, b: dict) -> None:
+        job = b["job"]
+        b["queue"] = [{"step": json.loads(json.dumps(st)), "status": "queued", "job": True, "k": k}
+                      for k, st in enumerate(job["steps"], 1)]
+
+    def _stop_met(self, stop) -> bool:
+        if stop is None:
+            return False
+        if "made" in stop:
+            now = self.state()["made"]
+            return now.get(stop["made"], 0) - self.made0.get(stop["made"], 0) >= stop["at_least"]
+        return self._contents(self.ids[stop["in"]], "chest").get(stop["item"], 0) >= stop["at_least"]
+
+    def _end_job(self, b: dict, status: str, why: str, events: list) -> None:
+        job = b["job"]
+        job["status"], job["why"], job["t1"] = status, why, self.used()
+        b["job"] = None
+        b["queue"].clear()
+        self.job_ends += 1
+        if status != "cancelled":
+            events.append(f"{b['name']}'s job {job['name']!r} {status} after {job['passes']} pass"
+                          f"{'' if job['passes'] == 1 else 'es'} at {self.used() / 60:.1f} s: {why}")
+
+    def _job_step_failed(self, b: dict, entry: dict, exc: StepError, events: list) -> None:
+        job = b["job"]
+        job["fails"] += 1
+        job["trace"].append(f"{self.used() / 60:.1f} s pass {job['passes'] + 1} step {entry['k']} failed: {exc}")
+        b["queue"].clear()
+        if job["fails"] >= JOB_TRIES:
+            self._end_job(b, "stuck", f"step {entry['k']} ({_say(entry['step'])}) failed {JOB_TRIES} times "
+                                      f"in a row: {exc}", events)
+        else:
+            job["retry_at"] = self.used() + JOB_RETRY_TICKS
+
+    def _pass_done(self, b: dict, events: list) -> None:
+        job = b["job"]
+        job["passes"] += 1
+        job["fails"] = 0
+        if self._stop_met(job["stop_when"]):
+            self._end_job(b, "finished", f"{_say_stop(job['stop_when'])} is met", events)
+        elif job["repeat"] is False or (job["repeat"] is not True and job["passes"] >= job["repeat"]):
+            self._end_job(b, "finished", "all its passes are done", events)
+        else:
+            job["retry_at"] = self.used() + 1       # the next pass starts after the game has run a little
+
+    # ------------------------------------------------------------------ the clock
     def advance(self, max_ticks: int | None = None) -> list[str]:
-        """Run the bodies' queues until one of the bodies that had orders finishes or fails, or the budget (or
+        """Run the bodies until one that had plain orders finishes or fails them, a job ends, or the budget (or
         max_ticks) runs out. Returns what happened, one line per event."""
         events: list[str] = []
-        active = [b for b in self.bodies.values() if b["queue"]]
+        plain = [b for b in self.bodies.values() if b["queue"] and not b.get("job")]
+        if not plain and not any(b.get("job") for b in self.bodies.values()) and not max_ticks:
+            return events
+        ends0 = self.job_ends
         stop_at = min(self.budget, self.used() + max_ticks) if max_ticks else self.budget
-        while active:
-            for b in active:
-                self._step_through(b, events)
-            if any(not b["queue"] for b in active):
-                events += [f"{b['name']} has done its orders" for b in active
-                           if not b["queue"] and b["log"][-1]["status"] == "done"]
+        while True:
+            for b in self.bodies.values():
+                if b["queue"] or b.get("job"):
+                    self._step_through(b, events)
+            done = [b for b in plain if not b["queue"]]
+            if done:
+                events += [f"{b['name']} has done its orders" for b in done if b["log"][-1]["status"] == "done"]
+                break
+            if self.job_ends > ends0:
                 break
             if self.used() >= stop_at:
                 events.append("time is up" if self.used() >= self.budget else f"{max_ticks} ticks passed")
@@ -394,6 +549,12 @@ class Attempt:
         return events
 
     def _step_through(self, b: dict, events: list[str]) -> None:
+        job = b.get("job")
+        if job and not b["queue"]:
+            if self.used() < job["retry_at"]:
+                return
+            self._refill(b)
+        was_job = bool(b["queue"]) and bool(b["queue"][0].get("job"))   # else orders given before the job
         while b["queue"]:
             entry = b["queue"][0]
             verb = next(k for k in entry["step"] if k in VERBS)
@@ -409,12 +570,19 @@ class Attempt:
                 entry["status"] = "done"
                 b["queue"].pop(0)
             except StepError as exc:
+                if entry.get("job"):
+                    self._job_step_failed(b, entry, exc, events)
+                    return
                 entry["status"], entry["result"] = "failed", str(exc)
                 for rest in b["queue"][1:]:
                     rest["status"], rest["result"] = "not run", "an earlier step failed"
                 b["queue"].clear()
                 events.append(f"{b['name']}: {exc}")
+                if job:
+                    self._end_job(b, "stuck", f"it never started: an order before it failed ({exc})", events)
                 return
+        if job and was_job:
+            self._pass_done(b, events)
 
     # ------------------------------------------------------------------ the model's view and the grade
     def view(self) -> str:
@@ -441,7 +609,16 @@ class Attempt:
         lines.append("Bodies:")
         for b in s["bodies"]:
             q = self.bodies[b["name"]]["queue"]
-            doing = f"doing {_say(q[0]['step'])}" + (f", {len(q) - 1} more queued" if len(q) > 1 else "") if q else "idle"
+            jb = self.bodies[b["name"]].get("job")
+            if jb and q and not q[0].get("job"):
+                doing = f"doing {_say(q[0]['step'])}, {len(q) - 1} more orders queued, then job {jb['name']!r}"
+            elif jb:
+                doing = (f"on job {jb['name']!r} (pass {jb['passes'] + 1}"
+                         + (f", step {q[0]['k']})" if q else ", between passes)"))
+            elif q:
+                doing = f"doing {_say(q[0]['step'])}" + (f", {len(q) - 1} more queued" if len(q) > 1 else "")
+            else:
+                doing = "idle"
             lines.append(f"  {b['name']} at {_p(b['position'])}, carrying {_items(b['inventory'])}, {doing}")
         return "\n".join(lines)
 
@@ -491,6 +668,12 @@ def _items(d: dict) -> str:
 def _say(step: dict) -> str:
     verb = next(k for k in step if k in VERBS)
     return f"{verb} {json.dumps(step[verb])}"
+
+
+def _say_stop(stop) -> str:
+    if "made" in stop:
+        return f"{stop['at_least']} {stop['made']} made"
+    return f"{stop['at_least']} {stop['item']} in {stop['in']}"
 
 
 def _short(x) -> str:

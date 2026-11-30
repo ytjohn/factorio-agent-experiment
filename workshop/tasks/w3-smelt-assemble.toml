@@ -1,0 +1,154 @@
+id = "w3-smelt-assemble"
+title = "Smelt and assemble"
+goal = "Deliver 20 copper cable and 10 iron gear wheels to out-chest. The ore is in iron-ore-chest and copper-ore-chest next to two stone furnaces, which have their coal; the assemblers cable-asm and gear-asm (no recipe set) and out-chest are about 18 tiles east, out of reach from the furnaces. A gear takes 2 iron plates; one copper plate makes 2 cable. A plate takes 3.2 s in a furnace."
+area = [[0, 0], [28, 12]]
+ticks = 6000   # 100 s; 20 iron plates take 64 s in one furnace
+
+[[bodies]]
+start = [3.5, 5.5]
+
+[[given]]
+id = "iron-ore-chest"
+name = "wooden-chest"
+position = [1.5, 2.5]
+items = { "iron-ore" = 30 }
+
+[[given]]
+id = "iron-furnace"
+name = "stone-furnace"
+position = [5, 3]
+fuel = { "coal" = 20 }
+
+[[given]]
+id = "copper-ore-chest"
+name = "wooden-chest"
+position = [1.5, 7.5]
+items = { "copper-ore" = 20 }
+
+[[given]]
+id = "copper-furnace"
+name = "stone-furnace"
+position = [5, 8]
+fuel = { "coal" = 20 }
+
+[[given]]
+id = "gear-asm"
+name = "assembling-machine-1"
+position = [21.5, 3.5]
+
+[[given]]
+id = "cable-asm"
+name = "assembling-machine-1"
+position = [21.5, 7.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [25.5, 5.5]
+
+[[given]]
+name = "substation"
+position = [18, 5]
+
+[[given]]
+name = "electric-energy-interface"
+position = [18, 10]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "copper-cable"
+at_least = 20
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "iron-gear-wheel"
+at_least = 10
+
+[[check]]
+kind = "made"
+item = "iron-plate"
+at_least = 20
+credit = true
+
+[[check]]
+kind = "made"
+item = "copper-plate"
+at_least = 10
+credit = true
+
+[[solutions]]
+name = "reference"
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = 20 } },
+  { body = "agent_1", put = { into = "iron-furnace", item = "iron-ore", count = "all" } },
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "copper-furnace", item = "copper-ore", count = "all" } },
+  { body = "agent_1", wait = { machine = "copper-furnace", output = "copper-plate", at_least = 10 } },
+  { body = "agent_1", take = { from = "copper-furnace", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "cable-asm" },
+  { body = "agent_1", set_recipe = { machine = "cable-asm", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", put = { into = "cable-asm", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "iron-furnace" },
+  { body = "agent_1", wait = { machine = "iron-furnace", output = "iron-plate", at_least = 20 } },
+  { body = "agent_1", take = { from = "iron-furnace", item = "iron-plate", count = "all" } },
+  { body = "agent_1", walk = "gear-asm" },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 10 } },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", take = { from = "cable-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "copper-cable", count = "all" } },
+]
+
+[[solutions]]
+name = "no-walk"                # the assemblers are out of reach from the furnaces
+fails_on = ["items_in#1", "items_in#2"]
+errors = 1
+steps = [
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "copper-furnace", item = "copper-ore", count = "all" } },
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = 20 } },
+  { body = "agent_1", put = { into = "iron-furnace", item = "iron-ore", count = "all" } },
+  { body = "agent_1", wait = { machine = "iron-furnace", output = "iron-plate", at_least = 20 } },
+  { body = "agent_1", take = { from = "iron-furnace", item = "iron-plate", count = "all" } },
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+]
+
+[[solutions]]
+name = "ore-to-the-assembler"   # the ore goes straight to the assemblers: nothing smelted
+fails_on = ["items_in#1", "items_in#2", "made#3", "made#4"]
+errors = 1
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = 20 } },
+  { body = "agent_1", walk = "gear-asm" },
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-ore", count = "all" } },
+]
+
+[[solutions]]
+name = "job-ferry"              # the jobs arm: a job that smelts and ferries in two batches
+steps = [
+  { body = "agent_1", job = { name = "ferry", repeat = true, stop_when = { in = "out-chest", item = "iron-gear-wheel", at_least = 10 }, steps = [
+    { walk = "iron-furnace" },
+    { take = { from = "iron-ore-chest", item = "iron-ore", count = 10 } },
+    { put = { into = "iron-furnace", item = "iron-ore", count = "all" } },
+    { take = { from = "copper-ore-chest", item = "copper-ore", count = 5 } },
+    { put = { into = "copper-furnace", item = "copper-ore", count = "all" } },
+    { wait = { machine = "iron-furnace", output = "iron-plate", at_least = 10 } },
+    { take = { from = "iron-furnace", item = "iron-plate", count = "all" } },
+    { take = { from = "copper-furnace", item = "copper-plate", count = "all" } },
+    { walk = "gear-asm" },
+    { set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+    { set_recipe = { machine = "cable-asm", recipe = "copper-cable" } },
+    { put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+    { put = { into = "cable-asm", item = "copper-plate", count = "all" } },
+    { wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 5 } },
+    { take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+    { take = { from = "cable-asm", item = "copper-cable", count = "all" } },
+    { put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+    { put = { into = "out-chest", item = "copper-cable", count = "all" } },
+  ] } },
+]

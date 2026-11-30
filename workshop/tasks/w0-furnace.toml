@@ -73,3 +73,26 @@ steps = [
   { body = "agent_1", take = { from = "ore-chest", item = "iron-ore", count = "all" } },
   { body = "agent_1", put = { into = "out-chest", item = "iron-ore", count = "all" } },
 ]
+
+[[solutions]]
+name = "job-batches"            # the jobs arm: five ore a pass, until 20 plates are in the chest
+steps = [
+  { body = "agent_1", job = { name = "smelter", repeat = true, stop_when = { in = "out-chest", item = "iron-plate", at_least = 20 }, steps = [
+    { take = { from = "ore-chest", item = "iron-ore", count = 5 } },
+    { put = { into = "furnace", item = "iron-ore", count = "all" } },
+    { wait = { machine = "furnace", output = "iron-plate", at_least = 5 } },
+    { take = { from = "furnace", item = "iron-plate", count = "all" } },
+    { put = { into = "out-chest", item = "iron-plate", count = "all" } },
+  ] } },
+]
+
+[[solutions]]
+name = "job-stuck"              # takes plates from the ore chest: none there, three times, and the job ends stuck
+fails_on = ["items_in#1", "made#2"]
+errors = 1
+steps = [
+  { body = "agent_1", job = { name = "wrong chest", repeat = true, steps = [
+    { take = { from = "ore-chest", item = "iron-plate", count = "all" } },
+    { put = { into = "out-chest", item = "iron-plate", count = "all" } },
+  ] } },
+]

@@ -1,0 +1,91 @@
+id = "w2-order"
+title = "Fulfill an order"
+goal = "Deliver 20 iron gear wheels to out-chest from the iron plates in plate-chest, within the time. There are two assemblers, asm-a and asm-b, with no recipe set; a gear takes 2 iron plates and 1 s in either. Everything is within reach of agent_1 where it stands."
+area = [[0, 0], [18, 13]]
+ticks = 900    # 15 s: one assembler alone takes 20 s, two take 10
+
+[[bodies]]
+start = [8.5, 8.5]
+
+[[given]]
+id = "plate-chest"
+name = "wooden-chest"
+position = [2.5, 4.5]
+items = { "iron-plate" = 50 }
+
+[[given]]
+id = "asm-a"
+name = "assembling-machine-1"
+position = [6.5, 4.5]
+
+[[given]]
+id = "asm-b"
+name = "assembling-machine-1"
+position = [10.5, 4.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [14.5, 4.5]
+
+[[given]]
+name = "substation"
+position = [8, 11]
+
+[[given]]
+name = "electric-energy-interface"
+position = [13, 11]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "iron-gear-wheel"
+at_least = 20
+
+[[check]]
+kind = "made"
+item = "iron-gear-wheel"
+at_least = 20
+credit = true
+
+[[solutions]]
+name = "reference"
+steps = [
+  { body = "agent_1", set_recipe = { machine = "asm-a", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", set_recipe = { machine = "asm-b", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 40 } },
+  { body = "agent_1", put = { into = "asm-a", item = "iron-plate", count = "half" } },
+  { body = "agent_1", put = { into = "asm-b", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "asm-a", output = "iron-gear-wheel", at_least = 10 } },
+  { body = "agent_1", wait = { machine = "asm-b", output = "iron-gear-wheel", at_least = 10 } },
+  { body = "agent_1", take = { from = "asm-a", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", take = { from = "asm-b", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]
+
+[[solutions]]
+name = "one-machine"            # 20 gears in one assembler take 20 s: time is up at 15
+fails_on = ["items_in#1", "made#2"]
+steps = [
+  { body = "agent_1", set_recipe = { machine = "asm-a", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 40 } },
+  { body = "agent_1", put = { into = "asm-a", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "asm-a", output = "iron-gear-wheel", at_least = 20 } },
+  { body = "agent_1", take = { from = "asm-a", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]
+
+[[solutions]]
+name = "uneven"                 # 32 plates and 8: asm-a needs 16 s for its 16 gears
+fails_on = ["items_in#1", "made#2"]
+steps = [
+  { body = "agent_1", set_recipe = { machine = "asm-a", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", set_recipe = { machine = "asm-b", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 40 } },
+  { body = "agent_1", put = { into = "asm-a", item = "iron-plate", count = 32 } },
+  { body = "agent_1", put = { into = "asm-b", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "asm-a", output = "iron-gear-wheel", at_least = 16 } },
+  { body = "agent_1", take = { from = "asm-a", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", take = { from = "asm-b", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]

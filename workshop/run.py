@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Put workshop tasks to a model and grade them (docs/workshop-tasks.md). The hand arm: every step is a tool call.
+"""Put workshop tasks to a model and grade them (docs/workshop-tasks.md). Two arms: hand (every step is a tool call) and
+jobs (the hand arm's tools plus job, cancel and pass_time: a body runs a list of steps by itself).
 
     doppler run -p ytnoc -c prd --only-secrets OTARI_FLEET_API_KEY -- \\
-      .venv/bin/python workshop/run.py --model m5cave:flashnext-oq6e [--tasks w0-furnace] [--repeat 1] [--port 34297]
+      .venv/bin/python workshop/run.py --model m5cave:flashnext-oq6e [--arm hand|jobs] [--tasks w0-furnace] [--repeat 1] [--port 34297]
 
 A turn's tool calls are orders, queued per body in the order given. After the turn the game runs (it is paused
 while the model thinks) until a body that had orders finishes them or fails a step, or time is up; then each call
@@ -79,8 +80,45 @@ TOOLS = [
 ]
 
 
-def prompt_hash(memory: str) -> str:
-    return hashlib.sha256((SYSTEM + json.dumps(TOOLS) + (NOTES if memory == "notes" else "")).encode()).hexdigest()[:12]
+JOBS = """
+
+You can also give a body a job: a list of steps (the same as the order tools: walk, take, put, set_recipe, wait)
+that it runs by itself, once, a number of passes, or over and over until a stop condition. A job reports back only
+when it ends: finished, or stuck (a step failed 3 times in a row; after each failure the job waits 5 s and starts
+its pass again). A body runs one job at a time and takes no other orders while on it (orders given before the job run first);
+cancel stops it. Use
+pass_time to let the game run while jobs work."""
+
+_STEP = {"type": "object", "description": (
+    'one step, e.g. {"walk": "furnace"}, {"take": {"from": "chest", "item": "iron-ore", "count": 20}}, '
+    '{"put": {"into": "furnace", "item": "iron-ore", "count": "all"}}, '
+    '{"set_recipe": {"machine": "asm", "recipe": "iron-gear-wheel"}}, {"wait": 120}, '
+    '{"wait": {"machine": "asm", "output": "iron-gear-wheel", "at_least": 5}}')}
+
+JOB_TOOLS = [
+    _fn("job", "Give a body a job: steps it runs by itself, reporting when the job ends.",
+        {"body": _body(), "name": {"type": "string"},
+         "steps": {"type": "array", "items": _STEP},
+         "repeat": {"description": "false (once, the default), true (until stop_when or time is up), or a number of passes"},
+         "stop_when": {"type": "object", "description": '{"made": item, "at_least": n} (made since the start) or '
+                       '{"in": chest id, "item": item, "at_least": n}; checked after each pass'}},
+        ["body", "steps"]),
+    _fn("cancel", "Stop a body's job and any orders it has queued.", {"body": _body()}, ["body"]),
+    _fn("pass_time", "Let the game run for a number of ticks (60 a second), or until a job ends, whichever is first.",
+        {"ticks": {"type": "integer"}}, ["ticks"]),
+]
+
+
+def arm_prompt(arm: str, memory: str) -> tuple[str, list]:
+    system = SYSTEM + (JOBS if arm == "jobs" else "") + (NOTES if memory == "notes" else "")
+    return system, TOOLS[:-1] + (JOB_TOOLS if arm == "jobs" else []) + TOOLS[-1:]
+
+
+def prompt_hash(memory: str, arm: str = "hand") -> str:
+    if arm == "hand":       # as it was before the jobs arm, so hand rows stay comparable
+        return hashlib.sha256((SYSTEM + json.dumps(TOOLS) + (NOTES if memory == "notes" else "")).encode()).hexdigest()[:12]
+    system, tools = arm_prompt(arm, memory)
+    return hashlib.sha256((system + json.dumps(tools)).encode()).hexdigest()[:12]
 
 
 def to_step(name: str, args: dict) -> dict:
@@ -100,17 +138,20 @@ def to_step(name: str, args: dict) -> dict:
     raise W.StepError(f"unknown tool {name}")
 
 
-def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", max_turns: int = MAX_TURNS) -> W.Attempt:
+def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", max_turns: int = MAX_TURNS,
+             arm: str = "hand") -> W.Attempt:
     a = W.Attempt(g, t)
+    system, tools = arm_prompt(arm, memory)
     goal = (f"Goal: {t['goal']}\n\nYou have {a.budget / 60:.0f} s of game time and up to {max_turns} turns.\n\n"
             + a.view())
-    messages = [{"role": "system", "content": SYSTEM + (NOTES if memory == "notes" else "")},
+    messages = [{"role": "system", "content": system},
                 {"role": "user", "content": goal}]
-    meta.update(turns=0, submitted=False, orders=0, refused=0, failed_steps=0, time_up=False)
+    meta.update(turns=0, submitted=False, orders=0, refused=0, failed_steps=0, time_up=False,
+                **({"jobs": 0, "jobs_stuck": 0} if arm == "jobs" else {}))
     try:
         while meta["turns"] < max_turns and not meta["submitted"] and not meta["time_up"]:
             meta["turns"] += 1
-            resp = model.chat(messages, TOOLS)
+            resp = model.chat(messages, tools)
             _usage(resp, meta)
             m = resp["choices"][0]["message"]
             calls = m.get("tool_calls") or []
@@ -124,6 +165,8 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                 continue
             pending = []      # (call, body, log index) for orders queued this turn
             replies: dict = {}
+            run = False       # a job given or time passed on purpose: the game runs this turn
+            run_for = None
             for c in calls:
                 name = (c.get("function") or {}).get("name")
                 args = tool_args(c)
@@ -138,6 +181,27 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                     meta["refused"] += 1
                     replies[c.get("id")] = "refused: the arguments must be a JSON object"
                     continue
+                if arm == "jobs" and name in ("job", "cancel", "pass_time"):
+                    try:
+                        if name == "job":
+                            replies[c.get("id")] = "accepted: " + a.give_job(
+                                args.get("body"), {k: args[k] for k in W.JOB_KEYS if k in args})
+                            meta["jobs"] += 1
+                            run = True
+                        elif name == "cancel":
+                            replies[c.get("id")] = "done: " + a.cancel(args.get("body"))
+                        else:
+                            n = args.get("ticks")
+                            n = int(n) if isinstance(n, str) and n.strip().isdigit() else n
+                            if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+                                raise W.StepError("pass_time takes a number of ticks (60 a second)")
+                            run_for = n if run_for is None else max(run_for, n)
+                            run = True
+                            replies[c.get("id")] = f"the game runs up to {n} ticks"
+                    except W.StepError as exc:
+                        meta["refused"] += 1
+                        replies[c.get("id")] = f"refused: {exc}"
+                    continue
                 try:
                     idx = a.order(args.get("body"), to_step(name, args))
                     meta["orders"] += 1
@@ -145,7 +209,8 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                 except W.StepError as exc:
                     meta["refused"] += 1
                     replies[c.get("id")] = f"refused: {exc}"
-            events = a.advance() if pending and not meta["submitted"] else []
+            ran = (pending or run) and not meta["submitted"]
+            events = a.advance(run_for) if ran else []
             meta["time_up"] = a.used() >= a.budget
             for c, body, idx in pending:
                 e = a.bodies[body]["log"][idx]
@@ -154,10 +219,12 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
             for c in calls:
                 messages.append({"role": "tool", "tool_call_id": c.get("id"), "content": replies.get(c.get("id"), "")})
                 log.append(messages[-1])
-            if pending and not meta["submitted"]:
+            if ran:
                 messages.append({"role": "user", "content": ("Events: " + "; ".join(events) + "\n\n" if events else "")
                                  + a.view()})
                 log.append(messages[-1])
+        if arm == "jobs":
+            meta["jobs_stuck"] = sum(j["status"] == "stuck" for b in a.bodies.values() for j in b["jobs"])
         return a
     except BaseException:
         _close(a)
@@ -179,6 +246,7 @@ def main() -> int:
     ap.add_argument("--tasks", default="")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--memory", choices=["none", "notes"], default="notes")
+    ap.add_argument("--arm", choices=["hand", "jobs"], default="hand")
     ap.add_argument("--max-turns", type=int, default=MAX_TURNS)
     ap.add_argument("--port", type=int, default=34297)
     a = ap.parse_args()
@@ -191,7 +259,7 @@ def main() -> int:
     for tid in ids:
         W.load(tid)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r'[:/]', '_', a.model)}-hand-mem-{a.memory}"
+    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r'[:/]', '_', a.model)}-{a.arm}-mem-{a.memory}"
     RESULTS.mkdir(exist_ok=True)
     base, n = run_id, 1
     while True:
@@ -212,24 +280,25 @@ def main() -> int:
                 t0 = time.time()
                 att = None
                 try:
-                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns)
+                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm)
                     res, err = att.grade(), None
                     steps = {n_: b["log"] for n_, b in att.bodies.items()}
+                    jobs = {n_: b["jobs"] for n_, b in att.bodies.items() if b["jobs"]}
                 except Exception as exc:
-                    res, err, steps = {"passed": None, "checks": []}, f"{type(exc).__name__}: {exc}", {}
+                    res, err, steps, jobs = {"passed": None, "checks": []}, f"{type(exc).__name__}: {exc}", {}, {}
                     errors += 1
                 finally:
                     if att is not None:
                         _close(att)
-                row = {"run": run_id, "model": a.model, "arm": "hand", "memory": a.memory, "effort": a.effort or None,
+                row = {"run": run_id, "model": a.model, "arm": a.arm, "memory": a.memory, "effort": a.effort or None,
                        "task": tid, "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "credit": res.get("credit"), "ticks": res.get("ticks"), **meta,
-                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory), "commit": commit,
+                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm), "commit": commit,
                        **({"error": err} if err else {})}
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")
                 (RESULTS / run_id / f"{tid}-{rep}.json").write_text(json.dumps(
-                    {"row": row, "steps": steps, "messages": log}, indent=1, default=str))
+                    {"row": row, "steps": steps, "jobs": jobs, "messages": log}, indent=1, default=str))
                 passed += bool(res["passed"])
                 fails = [f"{c['kind']}#{c['i']}" for c in res["checks"] if not c.get("ok") and not c.get("credit")]
                 print(f"{'ERROR' if err else 'PASS' if res['passed'] else 'fail'} {tid}#{rep}  {row['secs']}s  "

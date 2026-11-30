@@ -70,11 +70,18 @@ def test_tool_calls_become_steps():
 def test_every_task_loads_and_its_solutions_are_valid_steps():
     for tid in W.all_tasks():
         t = W.load(tid)
-        a = bare(tid)
-        a.bodies = {f"agent_{i + 1}": {"name": f"agent_{i + 1}", "queue": [], "log": []} for i in range(len(t["bodies"]))}
         for sol in t["solutions"]:
+            a = bare(tid)
+            a.bodies = {f"agent_{i + 1}": {"name": f"agent_{i + 1}", "queue": [], "log": [], "job": None, "jobs": []}
+                        for i in range(len(t["bodies"]))}
+            a.state = lambda t=t: {"bodies": [{"name": f"agent_{i + 1}", "position": b["start"]}
+                                              for i, b in enumerate(t["bodies"])], "made": {}}
+            a.used = lambda: 0
             for s in sol["steps"]:
-                a.order(s["body"], {k: v for k, v in s.items() if k != "body"})
+                if "job" in s:
+                    a.give_job(s["body"], s["job"])
+                else:
+                    a.order(s["body"], {k: v for k, v in s.items() if k != "body"})
 
 
 # ---------------------------------------------------------------- with a game
@@ -181,3 +188,113 @@ def test_an_unknown_name_is_refused_with_the_likely_one(step, says):
     a.names = {"items": ["iron-plate", "iron-gear-wheel"], "recipes": ["iron-gear-wheel"]}
     with pytest.raises(W.StepError, match=says):
         a.order("agent_1", step)
+
+
+# ---------------------------------------------------------------- jobs
+
+def bare_jobs(task_id="w3-smelt-assemble", at=(3.5, 5.5)):
+    a = bare(task_id)
+    a.bodies["agent_1"].update(job=None, jobs=[])
+    a.state = lambda: {"bodies": [{"name": "agent_1", "position": list(at)}], "made": {}}
+    a.used = lambda: 0
+    a.names = {"items": ["iron-ore", "iron-plate", "iron-gear-wheel", "copper-plate", "copper-cable"],
+               "recipes": ["iron-gear-wheel", "copper-cable"]}
+    return a
+
+
+SMELT = [{"take": {"from": "iron-ore-chest", "item": "iron-ore", "count": 5}},
+         {"put": {"into": "iron-furnace", "item": "iron-ore", "count": "all"}}]
+
+
+@pytest.mark.parametrize("job, says", [
+    ({"steps": SMELT, "every": 3}, "a job has only"),
+    ({"steps": []}, "a list of 1 to"),
+    ({"steps": "smelt"}, "a list of 1 to"),
+    ({"steps": [{"fly": 1}]}, "step 1: a step is one of"),
+    ({"steps": SMELT + [{"take": {"from": "iron-furnace", "item": "iron-plates"}}]}, "step 3: .*did you mean iron-plate"),
+    ({"steps": SMELT, "repeat": 0}, "repeat is true"),
+    ({"steps": SMELT, "repeat": "often"}, "repeat is true"),
+    ({"steps": SMELT, "repeat": True, "stop_when": {"made": "iron-plate"}}, "stop_when is"),
+    ({"steps": SMELT, "stop_when": {"in": "attic", "item": "iron-plate", "at_least": 3}}, "stop_when is"),
+    ({"steps": SMELT + [{"put": {"into": "gear-asm", "item": "iron-plate"}}]}, "step 3 .*out of reach .*walk to gear-asm"),
+    ({"steps": [{"walk": "gear-asm"}, {"put": {"into": "gear-asm", "item": "iron-plate"}}] + SMELT, "repeat": True,
+      "stop_when": {"made": "iron-plate", "at_least": 5}}, "step 3 .*out of reach from the walk before it"),
+])
+def test_a_bad_job_is_refused_with_the_reason(job, says):
+    with pytest.raises(W.StepError, match=says):
+        bare_jobs().give_job("agent_1", job)
+
+
+def test_a_job_is_accepted_and_the_body_takes_no_orders_while_on_it():
+    a = bare_jobs()
+    said = a.give_job("agent_1", {"name": "smelter", "steps": SMELT + [{"wait_until": {"machine": "iron-furnace",
+                      "output": "iron-plate", "at_least": 5}}], "repeat": True,
+                      "stop_when": {"in": "out-chest", "item": "iron-plate", "at_least": 20}})
+    assert said == "smelter started on agent_1: 3 steps, repeating until 20 iron-plate in out-chest"
+    assert a.bodies["agent_1"]["job"]["steps"][2] == {"wait": {"machine": "iron-furnace", "output": "iron-plate",
+                                                               "at_least": 5}}
+    with pytest.raises(W.StepError, match="is on job 'smelter': cancel it first"):
+        a.order("agent_1", {"wait": 60})
+    with pytest.raises(W.StepError, match="already on job"):
+        a.give_job("agent_1", {"steps": SMELT})
+
+
+def test_a_job_after_orders_is_checked_from_where_the_orders_leave_the_body():
+    a = bare_jobs()
+    a.order("agent_1", {"walk": "gear-asm"})
+    a.give_job("agent_1", {"steps": [{"put": {"into": "gear-asm", "item": "iron-plate"}}]})
+    with pytest.raises(W.StepError, match="out of reach from where the body starts"):
+        bare_jobs().give_job("agent_1", {"steps": [{"put": {"into": "gear-asm", "item": "iron-plate"}}]})
+
+
+def test_the_jobs_arm_has_the_job_tools_and_the_hand_arm_is_as_it_was():
+    sys_h, tools_h = R.arm_prompt("hand", "notes")
+    sys_j, tools_j = R.arm_prompt("jobs", "notes")
+    names = lambda ts: [t["function"]["name"] for t in ts]  # noqa: E731
+    assert names(tools_h) == ["look", "walk", "take", "put", "set_recipe", "wait", "submit"]
+    assert names(tools_j) == names(tools_h)[:-1] + ["job", "cancel", "pass_time", "submit"]
+    assert "job" in sys_j and "job" not in sys_h
+    assert R.prompt_hash("notes") == "246d05203973"      # the hand rows so far were run with this prompt
+
+
+@pytest.mark.grader
+def test_a_scripted_model_runs_a_job_in_the_jobs_arm(g):
+    steps = [{"set_recipe": {"machine": "gear-asm", "recipe": "iron-gear-wheel"}},
+             {"take": {"from": "plate-chest", "item": "iron-plate", "count": 20}},
+             {"put": {"into": "gear-asm", "item": "iron-plate"}},
+             {"wait_until": {"machine": "gear-asm", "output": "iron-gear-wheel", "at_least": 10}},
+             {"take": {"from": "gear-asm", "item": "iron-gear-wheel"}},
+             {"put": {"into": "out-chest", "item": "iron-gear-wheel"}}]
+    model = FakeModel([
+        [("job", J(body="agent_1", name="gears", steps=steps)), ("walk", J(body="agent_9", to="gear-asm"))],
+        [("pass_time", J(ticks=60))],
+        [("submit", "{}")]])
+    log, meta = [], {}
+    a = R.run_loop(g, model, W.load("w1-assembler"), log, meta, arm="jobs")
+    try:
+        assert a.grade()["passed"]
+        tool = [m["content"] for m in log if m["role"] == "tool"]
+        assert tool[0] == "accepted: gears started on agent_1: 6 steps, once"
+        assert tool[1].startswith("refused: no body 'agent_9'")
+        events = [m["content"] for m in log if m["role"] == "user" and m["content"].startswith("Events")]
+        assert "agent_1's job 'gears' finished after 1 pass" in events[0]
+        assert meta["jobs"] == 1 and meta["jobs_stuck"] == 0 and meta["turns"] == 3
+    finally:
+        a.close()
+
+
+@pytest.mark.grader
+def test_a_stuck_job_is_reported_and_cancel_stops_a_job(g):
+    a = W.Attempt(g, W.load("w0-furnace"))
+    try:
+        a.give_job("agent_1", {"name": "wrong", "repeat": True, "steps": [
+            {"take": {"from": "ore-chest", "item": "iron-plate"}}, {"put": {"into": "out-chest", "item": "iron-plate"}}]})
+        ev = a.advance()
+        assert len(ev) == 1 and "job 'wrong' stuck after 0 passes" in ev[0] and "failed 3 times in a row" in ev[0]
+        assert a.used() == 2 * W.JOB_RETRY_TICKS
+        a.give_job("agent_1", {"name": "slow", "steps": [{"wait": 6000}]})
+        assert a.advance(120) == ["120 ticks passed"]
+        assert a.cancel("agent_1") == "agent_1 stopped its job"
+        assert a.bodies["agent_1"]["job"] is None and a.advance() == []
+    finally:
+        a.close()

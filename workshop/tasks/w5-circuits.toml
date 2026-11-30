@@ -1,0 +1,120 @@
+id = "w5-circuits"
+title = "Circuits"
+goal = "Deliver 20 electronic circuits to out-chest. A circuit takes 1 iron plate and 3 copper cable, 1 s in an assembler 1; one copper plate makes 2 cable, 1 s. The copper plates are in copper-chest; the iron plates are in iron-chest, out of reach to the east. The assemblers cable-a, cable-b and circuit-asm have no recipe set."
+area = [[0, 0], [26, 14]]
+ticks = 2700   # 45 s; one cable assembler alone takes 30 s for the 60 cable, two take 15
+
+[[bodies]]
+start = [9.5, 9.5]
+
+[[given]]
+id = "copper-chest"
+name = "wooden-chest"
+position = [2.5, 4.5]
+items = { "copper-plate" = 40 }
+
+[[given]]
+id = "cable-a"
+name = "assembling-machine-1"
+position = [6.5, 3.5]
+
+[[given]]
+id = "cable-b"
+name = "assembling-machine-1"
+position = [6.5, 7.5]
+
+[[given]]
+id = "circuit-asm"
+name = "assembling-machine-1"
+position = [11.5, 5.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [15.5, 5.5]
+
+[[given]]
+id = "iron-chest"
+name = "wooden-chest"
+position = [23.5, 5.5]
+items = { "iron-plate" = 30 }
+
+[[given]]
+name = "substation"
+position = [4, 12]
+
+[[given]]
+name = "electric-energy-interface"
+position = [1, 12]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "electronic-circuit"
+at_least = 20
+
+[[check]]
+kind = "made"
+item = "copper-cable"
+at_least = 60
+credit = true
+
+[[check]]
+kind = "made"
+item = "electronic-circuit"
+at_least = 20
+credit = true
+
+[[solutions]]
+name = "reference"
+steps = [
+  { body = "agent_1", set_recipe = { machine = "cable-a", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "cable-b", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", take = { from = "copper-chest", item = "copper-plate", count = 30 } },
+  { body = "agent_1", put = { into = "cable-a", item = "copper-plate", count = "half" } },
+  { body = "agent_1", put = { into = "cable-b", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "iron-chest" },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", walk = [9.5, 9.5] },
+  { body = "agent_1", put = { into = "circuit-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "cable-a", output = "copper-cable", at_least = 30 } },
+  { body = "agent_1", wait = { machine = "cable-b", output = "copper-cable", at_least = 30 } },
+  { body = "agent_1", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_1", take = { from = "cable-b", item = "copper-cable", count = "all" } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 20 } },
+  { body = "agent_1", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "electronic-circuit", count = "all" } },
+]
+
+[[solutions]]
+name = "one-cable-machine"      # 30 s of cable and then 20 s of circuits: time is up
+fails_on = ["items_in#1", "made#3"]
+steps = [
+  { body = "agent_1", set_recipe = { machine = "cable-a", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", take = { from = "copper-chest", item = "copper-plate", count = 30 } },
+  { body = "agent_1", put = { into = "cable-a", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "iron-chest" },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", walk = [9.5, 9.5] },
+  { body = "agent_1", put = { into = "circuit-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "cable-a", output = "copper-cable", at_least = 60 } },
+  { body = "agent_1", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 20 } },
+  { body = "agent_1", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "electronic-circuit", count = "all" } },
+]
+
+[[solutions]]
+name = "no-walk"                # iron-chest is out of reach (and the failed step ends the attempt at once)
+fails_on = ["items_in#1", "made#2", "made#3"]
+errors = 1
+steps = [
+  { body = "agent_1", set_recipe = { machine = "cable-a", recipe = "copper-cable" } },
+  { body = "agent_1", take = { from = "copper-chest", item = "copper-plate", count = 30 } },
+  { body = "agent_1", put = { into = "cable-a", item = "copper-plate", count = "all" } },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
+]

@@ -1,6 +1,7 @@
 """Check every workshop task's fixtures in the game: the reference solution passes, and each wrong solution fails
 for its stated reason (`fails_on`, the checks that fail, as `kind#i`) with the stated number of failed steps
-(`errors`, default 0).
+(`errors`, default 0; a job that ends stuck counts as one). A solution's steps are orders (`{body, walk = ...}`) or
+jobs (`{body, job = {steps, repeat, stop_when}}`), all given at the start.
 
     .venv/bin/python workshop/check_tasks.py [task ...] [--port 34313]
 """
@@ -16,11 +17,15 @@ def run_solution(g, t: dict, sol: dict) -> tuple[dict, list[str]]:
     a = W.Attempt(g, t)
     try:
         for s in sol["steps"]:
-            step = {k: v for k, v in s.items() if k != "body"}
-            a.order(s["body"], step)
-        while any(b["queue"] for b in a.bodies.values()) and a.used() < a.budget:
+            if "job" in s:
+                a.give_job(s["body"], s["job"])
+            else:
+                a.order(s["body"], {k: v for k, v in s.items() if k != "body"})
+        while any(b["queue"] or b.get("job") for b in a.bodies.values()) and a.used() < a.budget:
             a.advance()
         failed = [f"{b['name']}: {e['result']}" for b in a.bodies.values() for e in b["log"] if e["status"] == "failed"]
+        failed += [f"{b['name']}: job {j['name']} {j['status']}: {j['why']}" for b in a.bodies.values()
+                   for j in b["jobs"] if j["status"] == "stuck"]
         return a.grade(), failed
     finally:
         a.close()

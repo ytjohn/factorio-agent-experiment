@@ -1,0 +1,106 @@
+id = "w4-red-science"
+title = "Red science"
+goal = "Deliver 5 automation science packs (red science) to out-chest. A pack takes 1 copper plate and 1 iron gear wheel, and 10 s in an assembler 1; a gear takes 2 iron plates. The plates are in iron-chest and copper-chest; the assemblers gear-asm and red-asm have no recipe set. Everything is within reach of agent_1 where it stands."
+area = [[0, 0], [18, 13]]
+ticks = 4500   # 75 s; 5 packs take 50 s in one assembler
+
+[[bodies]]
+start = [8.5, 8.5]
+
+[[given]]
+id = "iron-chest"
+name = "wooden-chest"
+position = [2.5, 3.5]
+items = { "iron-plate" = 30 }
+
+[[given]]
+id = "copper-chest"
+name = "wooden-chest"
+position = [2.5, 6.5]
+items = { "copper-plate" = 20 }
+
+[[given]]
+id = "gear-asm"
+name = "assembling-machine-1"
+position = [6.5, 4.5]
+
+[[given]]
+id = "red-asm"
+name = "assembling-machine-1"
+position = [10.5, 4.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [14.5, 4.5]
+
+[[given]]
+name = "substation"
+position = [8, 11]
+
+[[given]]
+name = "electric-energy-interface"
+position = [12, 11]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "automation-science-pack"
+at_least = 5
+
+[[check]]
+kind = "made"
+item = "iron-gear-wheel"
+at_least = 5
+credit = true
+
+[[check]]
+kind = "made"
+item = "automation-science-pack"
+at_least = 5
+credit = true
+
+[[solutions]]
+name = "reference"
+steps = [
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", set_recipe = { machine = "red-asm", recipe = "automation-science-pack" } },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 10 } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "copper-chest", item = "copper-plate", count = 5 } },
+  { body = "agent_1", put = { into = "red-asm", item = "copper-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 5 } },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "red-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", wait = { machine = "red-asm", output = "automation-science-pack", at_least = 5 } },
+  { body = "agent_1", take = { from = "red-asm", item = "automation-science-pack", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "automation-science-pack", count = "all" } },
+]
+
+[[solutions]]
+name = "plates-for-gears"       # iron plates into the red assembler, which takes gears
+fails_on = ["items_in#1", "made#2", "made#3"]
+errors = 1
+steps = [
+  { body = "agent_1", set_recipe = { machine = "red-asm", recipe = "automation-science-pack" } },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 10 } },
+  { body = "agent_1", put = { into = "red-asm", item = "iron-plate", count = "all" } },
+]
+
+[[solutions]]
+name = "too-few-gears"          # 6 plates make 3 gears, so 3 packs
+fails_on = ["items_in#1", "made#2", "made#3"]
+steps = [
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", set_recipe = { machine = "red-asm", recipe = "automation-science-pack" } },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 6 } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "copper-chest", item = "copper-plate", count = 5 } },
+  { body = "agent_1", put = { into = "red-asm", item = "copper-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 3 } },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "red-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", wait = 2400 },
+  { body = "agent_1", take = { from = "red-asm", item = "automation-science-pack", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "automation-science-pack", count = "all" } },
+]
