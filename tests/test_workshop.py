@@ -255,6 +255,8 @@ def test_the_jobs_arm_has_the_job_tools_and_the_hand_arm_is_as_it_was():
     assert names(tools_j) == names(tools_h)[:-1] + ["job", "cancel", "pass_time", "submit"]
     assert "job" in sys_j and "job" not in sys_h
     assert R.prompt_hash("notes") == "246d05203973"      # the hand rows so far were run with this prompt
+    assert "every 15 s of game time" in sys_j and "every" not in R.arm_prompt("jobs", "notes", 0)[0].split("job")[-1]
+    assert R.prompt_hash("notes", "jobs") != R.prompt_hash("notes", "jobs", 0)
 
 
 @pytest.mark.grader
@@ -296,5 +298,33 @@ def test_a_stuck_job_is_reported_and_cancel_stops_a_job(g):
         assert a.advance(120) == ["120 ticks passed"]
         assert a.cancel("agent_1") == "agent_1 stopped its job"
         assert a.bodies["agent_1"]["job"] is None and a.advance() == []
+    finally:
+        a.close()
+
+
+@pytest.mark.grader
+def test_a_check_in_hands_the_turn_back_while_only_jobs_run(g):
+    a = W.Attempt(g, W.load("w0-furnace"))
+    try:
+        a.give_job("agent_1", {"name": "slow", "steps": [{"wait": 6000}]})
+        ev = a.advance(check_in=120)
+        assert ev == ["check-in after 2 s, jobs still running: agent_1 on 'slow'"] and a.used() == 120
+        assert a.advance(60, check_in=120) == ["60 ticks passed"]          # pass_time is the model's own wake
+    finally:
+        a.close()
+
+
+@pytest.mark.grader
+def test_after_a_check_in_a_turn_that_changes_nothing_lets_the_jobs_run_on(g):
+    model = FakeModel([
+        [("job", J(body="agent_1", name="slow", steps=[{"wait": 1200}]))],
+        [("look", "{}")],
+        [("submit", "{}")]])
+    log, meta = [], {}
+    a = R.run_loop(g, model, W.load("w0-furnace"), log, meta, arm="jobs")
+    try:
+        events = [m["content"].split("\n")[0] for m in log if m["role"] == "user" and m["content"].startswith("Events")]
+        assert events[0].startswith("Events: check-in after 15 s") and "job 'slow' finished" in events[1]
+        assert a.used() == 1200 and meta["wakes"] == {"check-in": 1, "job ended": 1} and meta["check_in"] == 900
     finally:
         a.close()

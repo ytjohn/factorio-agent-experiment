@@ -524,14 +524,18 @@ class Attempt:
             job["retry_at"] = self.used() + 1       # the next pass starts after the game has run a little
 
     # ------------------------------------------------------------------ the clock
-    def advance(self, max_ticks: int | None = None) -> list[str]:
+    def advance(self, max_ticks: int | None = None, check_in: int | None = None) -> list[str]:
         """Run the bodies until one that had plain orders finishes or fails them, a job ends, or the budget (or
-        max_ticks) runs out. Returns what happened, one line per event."""
+        max_ticks) runs out. With check_in and no max_ticks, a run where only jobs work also stops after check_in
+        ticks, so the model gets a turn. Returns what happened, one line per event."""
         events: list[str] = []
         plain = [b for b in self.bodies.values() if b["queue"] and not b.get("job")]
         if not plain and not any(b.get("job") for b in self.bodies.values()) and not max_ticks:
             return events
         ends0 = self.job_ends
+        checking = bool(check_in) and not max_ticks and not plain
+        if checking:
+            max_ticks = check_in
         stop_at = min(self.budget, self.used() + max_ticks) if max_ticks else self.budget
         while True:
             for b in self.bodies.values():
@@ -548,7 +552,13 @@ class Attempt:
                         or any(not b["queue"] for b in plain):
                     break
             if self.used() >= stop_at:
-                events.append("time is up" if self.used() >= self.budget else f"{max_ticks} ticks passed")
+                if self.used() >= self.budget:
+                    events.append("time is up")
+                elif checking:
+                    events.append(f"check-in after {max_ticks / 60:g} s, jobs still running: " + "; ".join(
+                        f"{b['name']} on '{b['job']['name']}'" for b in self.bodies.values() if b.get("job")))
+                else:
+                    events.append(f"{max_ticks} ticks passed")
                 break
             self.g.run_ticks(min(STEP_TICKS, stop_at - self.used()))
         return events

@@ -109,15 +109,24 @@ JOB_TOOLS = [
 ]
 
 
-def arm_prompt(arm: str, memory: str) -> tuple[str, list]:
-    system = SYSTEM + (JOBS if arm == "jobs" else "") + (NOTES if memory == "notes" else "")
+CHECK_IN = 900      # ticks: while only jobs run, the model gets a turn every 15 s of game time (0: only when one ends)
+
+
+def check_in_text(check_in: int) -> str:
+    return (f" While only jobs are running you also get a turn every {check_in / 60:g} s of game time, to check on"
+            " them. A turn in which you change nothing lets them run on; pass_time sets your own wake instead."
+            if check_in else "")
+
+
+def arm_prompt(arm: str, memory: str, check_in: int = CHECK_IN) -> tuple[str, list]:
+    system = SYSTEM + (JOBS + check_in_text(check_in) if arm == "jobs" else "") + (NOTES if memory == "notes" else "")
     return system, TOOLS[:-1] + (JOB_TOOLS if arm == "jobs" else []) + TOOLS[-1:]
 
 
-def prompt_hash(memory: str, arm: str = "hand") -> str:
+def prompt_hash(memory: str, arm: str = "hand", check_in: int = CHECK_IN) -> str:
     if arm == "hand":       # as it was before the jobs arm, so hand rows stay comparable
         return hashlib.sha256((SYSTEM + json.dumps(TOOLS) + (NOTES if memory == "notes" else "")).encode()).hexdigest()[:12]
-    system, tools = arm_prompt(arm, memory)
+    system, tools = arm_prompt(arm, memory, check_in)
     return hashlib.sha256((system + json.dumps(tools)).encode()).hexdigest()[:12]
 
 
@@ -139,15 +148,16 @@ def to_step(name: str, args: dict) -> dict:
 
 
 def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", max_turns: int = MAX_TURNS,
-             arm: str = "hand") -> W.Attempt:
+             arm: str = "hand", check_in: int = CHECK_IN) -> W.Attempt:
     a = W.Attempt(g, t)
-    system, tools = arm_prompt(arm, memory)
+    check_in = check_in if arm == "jobs" else 0
+    system, tools = arm_prompt(arm, memory, check_in)
     goal = (f"Goal: {t['goal']}\n\nYou have {a.budget / 60:.0f} s of game time and up to {max_turns} turns.\n\n"
             + a.view())
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": goal}]
     meta.update(turns=0, submitted=False, orders=0, refused=0, failed_steps=0, time_up=False,
-                **({"jobs": 0, "jobs_stuck": 0} if arm == "jobs" else {}))
+                **({"jobs": 0, "jobs_stuck": 0, "check_in": check_in, "wakes": {}} if arm == "jobs" else {}))
     try:
         while meta["turns"] < max_turns and not meta["submitted"] and not meta["time_up"]:
             meta["turns"] += 1
@@ -209,8 +219,16 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                 except W.StepError as exc:
                     meta["refused"] += 1
                     replies[c.get("id")] = f"refused: {exc}"
-            ran = (pending or run) and not meta["submitted"]
-            events = a.advance(run_for) if ran else []
+            jobs_on = check_in and any(b.get("job") for b in a.bodies.values())   # after a check-in, they run on
+            ran = (pending or run or jobs_on) and not meta["submitted"]
+            events = a.advance(run_for, check_in) if ran else []
+            if ran and arm == "jobs":     # what woke the model, to learn which events are worth a wake
+                for ev in events:
+                    k = ("check-in" if ev.startswith("check-in") else "time up" if ev == "time is up"
+                         else "pass_time" if ev.endswith("ticks passed") else "job stuck" if " stuck " in ev
+                         else "job ended" if "'s job '" in ev else "orders done" if "done its orders" in ev
+                         else "wait failed" if "would never end" in ev else "step failed")
+                    meta["wakes"][k] = meta["wakes"].get(k, 0) + 1
             meta["time_up"] = a.used() >= a.budget
             for c, body, idx in pending:
                 e = a.bodies[body]["log"][idx]
@@ -247,6 +265,8 @@ def main() -> int:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--memory", choices=["none", "notes"], default="notes")
     ap.add_argument("--arm", choices=["hand", "jobs"], default="hand")
+    ap.add_argument("--check-in", type=float, default=CHECK_IN / 60,
+                    help="jobs arm: seconds of game time between turns while only jobs run (0: only when one ends)")
     ap.add_argument("--max-turns", type=int, default=MAX_TURNS)
     ap.add_argument("--port", type=int, default=34297)
     a = ap.parse_args()
@@ -280,7 +300,7 @@ def main() -> int:
                 t0 = time.time()
                 att = None
                 try:
-                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm)
+                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm, round(a.check_in * 60))
                     res, err = att.grade(), None
                     steps = {n_: b["log"] for n_, b in att.bodies.items()}
                     jobs = {n_: b["jobs"] for n_, b in att.bodies.items() if b["jobs"]}
@@ -293,7 +313,7 @@ def main() -> int:
                 row = {"run": run_id, "model": a.model, "arm": a.arm, "memory": a.memory, "effort": a.effort or None,
                        "task": tid, "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "credit": res.get("credit"), "ticks": res.get("ticks"), **meta,
-                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm), "commit": commit,
+                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm, round(a.check_in * 60)), "commit": commit,
                        **({"error": err} if err else {})}
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")

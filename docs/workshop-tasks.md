@@ -294,12 +294,20 @@ Flash-Next, second run, per task:
   cap. It rarely uses jobs. In one W0 attempt it gave 19 one-step jobs, one per move. The ladder doesn't tell us
   more about it.
 
-### Open: a check-in while only jobs run
+### Decided: a check-in while only jobs run (2026-11-30)
 
-A job runs until it ends, `pass_time` runs out, or time is up. A model that gives a long job and no `pass_time`
+A job runs until it ends, `pass_time` runs out, or time is up, so a model that gives a long job and no `pass_time`
 gets no turn until then. One W5 attempt and one W6 attempt with jobs ended with time up inside a job, with parts
-made but not delivered. A default check-in (say every 10–15 s of game time while only jobs run) would give
-the model a chance to step in. It also makes the jobs arm easier, and it is part of what the arm is testing, so it
-is left for a decision.
+made but not delivered.
+
+For the workshop, the jobs arm now hands the turn back to the model every 15 s of game time while only jobs run
+(`--check-in`, in seconds; 0 turns it off). The prompt says so. `pass_time` still sets the model's own wake, and
+a turn that changes nothing lets the jobs run on. Each row's `wakes` counts what woke the model: check-in, job
+ended, job stuck, wait failed, pass_time, orders done, time up.
+
+This is a crutch for these checks, not the design for long games. There, a fixed wake costs turns once a job is
+proven, and the ideal is wake conditions written into the job itself, as gothmud's `mud_wait` lets a model say
+which events should wake it. Which Factorio events are worth a wake is not known yet; the `wakes` counts and the
+transcripts are where to learn it.
 
 Rows: workshop/results/20261129T231202-* and 20261130T005531-*.
