@@ -160,3 +160,24 @@ def test_every_fixture_fails_for_its_stated_reason():
     if not __import__("instance").BINARY.exists():
         pytest.skip("no headless Factorio")
     assert CT.main([], port=PORT + 2) == 0
+
+
+def test_a_number_sent_as_a_string_is_the_number():
+    a = bare()
+    a.order("agent_1", {"take": {"from": "plate-chest", "item": "iron-plate", "count": "2"}})
+    a.order("agent_1", {"wait": "60"})
+    assert a.bodies["agent_1"]["queue"][0]["step"]["take"]["count"] == 2
+    assert a.bodies["agent_1"]["queue"][1]["step"]["wait"] == 60
+
+
+@pytest.mark.parametrize("step, says", [
+    ({"wait": {"machine": "gear-asm", "output": "iron-plates", "at_least": 20}}, "did you mean iron-plate"),
+    ({"take": {"from": "plate-chest", "item": "iron-plates"}}, "did you mean iron-plate"),
+    ({"set_recipe": {"machine": "gear-asm", "recipe": "iron-gear-wheel=2,iron-plate"}}, "did you mean iron-gear-wheel"),
+    ({"set_recipe": {"machine": "gear-asm", "recipe": "gears please"}}, "named for what it makes"),
+])
+def test_an_unknown_name_is_refused_with_the_likely_one(step, says):
+    a = bare()
+    a.names = {"items": ["iron-plate", "iron-gear-wheel"], "recipes": ["iron-gear-wheel"]}
+    with pytest.raises(W.StepError, match=says):
+        a.order("agent_1", step)

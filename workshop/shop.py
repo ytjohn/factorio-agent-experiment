@@ -10,6 +10,7 @@ its own queue. `advance` runs the game, 30 ticks at a time, until some body fini
 the time budget is used up; steps that take no game time (take, put, set_recipe) run between those ticks.
 """
 
+import difflib
 import json
 import math
 import re
@@ -149,6 +150,9 @@ class Attempt:
                                               "given": task["given"]})))
         if out["errors"]:
             raise RuntimeError(f"{task['id']}: {out['errors']}")
+        self.names = g.lua("local i,r={},{} for n in pairs(prototypes.item) do i[#i+1]=n end "
+                           "for n in pairs(prototypes.recipe) do r[#r+1]=n end "
+                           "rcon.print(helpers.table_to_json({items=i,recipes=r}))")
         self.bodies: dict[str, dict] = {}
         for i, b in enumerate(task["bodies"]):
             r = self._call("agent", "create_agent")
@@ -208,11 +212,28 @@ class Attempt:
         b["queue"].append(entry)
         return len(b["log"]) - 1
 
+    def _name(self, kind: str, name, verb: str) -> None:
+        """Refuse an item or recipe name the game doesn't have (a wait on "iron-plates" would wait to the end)."""
+        known = (getattr(self, "names", None) or {}).get(kind)
+        if known is None or name in known:
+            return
+        close = difflib.get_close_matches(str(name), known, n=1, cutoff=0.6)
+        hint = f"; did you mean {close[0]}?" if close else (
+            "; a recipe is named for what it makes, e.g. iron-gear-wheel" if kind == "recipes" else "")
+        raise StepError(f"{verb}: there is no {'recipe' if kind == 'recipes' else 'item'} called {name!r}{hint}")
+
     def _check(self, step: dict) -> None:
         if not isinstance(step, dict) or len([k for k in step if k in VERBS]) != 1:
             raise StepError(f"a step is one of {', '.join(VERBS)}, e.g. {{\"walk\": \"furnace\"}}")
         verb = next(k for k in step if k in VERBS)
         arg = step[verb]
+        # numbers sent as strings ("2"): the model meant the number
+        if isinstance(arg, str) and arg.strip().isdigit() and verb == "wait":
+            arg = step[verb] = int(arg)
+        if isinstance(arg, dict):
+            for k in ("count", "at_least"):
+                if isinstance(arg.get(k), str) and arg[k].strip().isdigit():
+                    arg[k] = int(arg[k])
         if verb == "walk":
             if not (isinstance(arg, str) and arg in self.ids) and not _is_pos(arg):
                 raise StepError(f"walk to a given id ({', '.join(self.ids)}) or a position [x, y]")
@@ -225,6 +246,7 @@ class Attempt:
                 raise StepError(f"{verb}: no {where!r} here; the ids are {', '.join(self.ids)}")
             if not isinstance(arg.get("item"), str):
                 raise StepError(f"{verb}: item must be an item name")
+            self._name("items", arg["item"], verb)
             c = arg.get("count", "all")
             ok = ("all",) if verb == "take" else ("all", "half")
             if not (c in ok or (isinstance(c, int) and not isinstance(c, bool) and c > 0)):
@@ -232,11 +254,13 @@ class Attempt:
         elif verb == "set_recipe":
             if not isinstance(arg, dict) or arg.get("machine") not in self.ids or not isinstance(arg.get("recipe"), str):
                 raise StepError("set_recipe takes {\"machine\": id, \"recipe\": name}")
+            self._name("recipes", arg["recipe"], verb)
         elif verb == "wait":
             if isinstance(arg, int) and not isinstance(arg, bool) and arg > 0:
                 return
             if (isinstance(arg, dict) and arg.get("machine") in self.ids and isinstance(arg.get("output"), str)
                     and isinstance(arg.get("at_least"), int)):
+                self._name("items", arg["output"], verb)
                 return
             raise StepError("wait takes a number of ticks (60 a second), or {\"machine\": id, \"output\": item, "
                             "\"at_least\": n}")
