@@ -186,3 +186,26 @@ New:
   contents. No map.
 - **Bodies.** Named `agent_1`, `agent_2`, `agent_3`, as in play. The model gives out the roles.
 - **Turn cap.** Start high for the smoke runs and bring it down from what the attempts actually use, for each arm.
+
+## First smoke run (2026-11-29, hand arm, notes, W0 and W1, x3)
+
+| model | passed | turns | game time | refused / failed steps |
+|---|---|---|---|---|
+| Qwen Flash-Next | 6/6 | 3–5 | W0 64–66 s (the reference 64.5), W1 10–11 s (10.5) | 0 / 0 |
+| Granite 4.2 8B, first run | 4/6 | 4–54 | | 18 / 14 |
+| Granite 4.2 8B, after the fixes below | 2/6 | 27–60 | W0 56–84 s, W1 8–24 s | 13 / 4 |
+
+Rows: workshop/results/20261129T204049 (Flash-Next), T204051 and T205007 (Granite).
+
+- Flash-Next plays both as the reference does: take everything, put it in, wait for the whole order, deliver. Its
+  game times are within a second of the reference.
+- The tasks separate the models, but not as the spatial tasks did: Granite passed belt-turn 0 times in 12 and
+  operates a furnace and an assembler most of the time. Tool use is not its problem here; planning is.
+- The first Granite run found two harness faults, fixed (commit 73474ad): counts sent as strings (`"2"`) were
+  refused, and a wait on an item that doesn't exist (`iron-plates`) waited until time ran out. Unknown item and
+  recipe names are now refused when ordered, with the likely name ("did you mean iron-plate?"). Granite also tried
+  recipes like `iron-gear-wheel=2,iron-plate`, which now get the same help.
+- After the fixes Granite did worse, for a reason of its own: with its counts accepted it moves plates two at a time
+  and gears one at a time ("a gear takes 2 iron plates"), one call a turn, and runs out of the 60 turns with game
+  time left (W1: 8 of 10 gears in 16 s of 60). Before, the refusals pushed it to `all`. The turn cap is what it
+  failed on; the doc's decision (start high, bring it down) holds, but for a model like this the cap is the test.
