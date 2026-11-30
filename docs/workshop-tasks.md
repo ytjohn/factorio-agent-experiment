@@ -1,6 +1,6 @@
 # Workshop tasks: can a model run machines with bodies?
 
-Status: design, 2026-11-29. Nothing built yet. Code would go in `workshop/` next to `spatial/`, sharing its grader.
+Status: design, 2026-11-29, decisions recorded ("Decisions" below). Nothing built yet. Code would go in `workshop/` next to `spatial/`, sharing its grader.
 
 ## Why
 
@@ -176,14 +176,12 @@ New:
 4. The job runner and the jobs arm on W0 and W1.
 5. The rest of the ladder, then the multi-body tasks.
 
-## Open questions
+## Decisions (2026-11-29)
 
-- **Fuel.** Furnaces with their own coal, or coal in a chest and fuel as someone's duty? The duty is realistic and
-  matches the keeper in the play sessions, but it adds a failure that isn't the task's point. Probably own coal
-  through W5, a duty in the multi-body tasks.
-- **The view.** Text only, or a small map as well? Walking and reach make positions matter, but a model shouldn't
-  have to read a grid to know which machine is which. Names like `gear-assembler` might be enough.
-- **How bodies are named.** `agent_1` (as in play), or names that say the role? Probably `agent_1`: the model
-  should give out the roles itself.
-- **Turn cap with jobs.** A jobs-arm attempt might take 6 turns where a hand one takes 60. The caps should leave
-  room for the hand arm without making the jobs arm look cheap just because it ran out of things to say.
+- **Fuel.** Furnaces start topped off with coal, enough for the task. In the multi-body tasks fuel is a duty: the
+  furnaces start with a little, coal is in a chest, and one body has to keep them going, like the fuel keeper in
+  the play sessions.
+- **The view.** Text only, as in the spatial tasks: machines, chests and bodies listed with their positions and
+  contents. No map.
+- **Bodies.** Named `agent_1`, `agent_2`, `agent_3`, as in play. The model gives out the roles.
+- **Turn cap.** Start high for the smoke runs and bring it down from what the attempts actually use, for each arm.
