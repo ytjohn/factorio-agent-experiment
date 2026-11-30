@@ -359,6 +359,10 @@ class Attempt:
                 raise StepError(f"walk: nowhere to stand near {arg}")
             entry["goal"] = goal
             r = self._call(b["iface"], "walk_to", {"x": goal[0], "y": goal[1]})
+            if "already walking" in str(r["result"]):   # the last walk ended (by distance, or a cancel) but the
+                self._call(b["iface"], "stop_walking")    # character still moves; a stop takes hold on the next tick
+                self.g.run_ticks(1)
+                r = self._call(b["iface"], "walk_to", {"x": goal[0], "y": goal[1]})
             if not r["ok"] or not (isinstance(r["result"], dict) and r["result"].get("success")):
                 raise StepError(f"walk: {_short(r['result'])}")
             entry["action_id"] = r["result"].get("action_id")

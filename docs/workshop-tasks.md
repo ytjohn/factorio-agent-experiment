@@ -310,4 +310,22 @@ proven, and the ideal is wake conditions written into the job itself, as gothmud
 which events should wake it. Which Factorio events are worth a wake is not known yet; the `wakes` counts and the
 transcripts are where to learn it.
 
-Rows: workshop/results/20261129T231202-* and 20261130T005531-*.
+With the check-in, Flash-Next jobs arm x3 (T093912): 20/24 again, but spread differently.
+
+| W0 | W1 | W2 | W3 | W4 | W5 | W6 | W3-2 |
+|---|---|---|---|---|---|---|---|
+| 3/3 | 3/3 | 2/3 | 3/3 | 3/3 | 3/3 (was 1/3) | 3/3 (was 2/3) | 0/3 (was 2/3) |
+
+- **W5 and W6 were fixed** by the check-in, together with the never-ending-wait rule.
+- **W3-2 failed on delivery** in all three attempts. All the plates and parts were made, but 26–36 of the 40
+  cable and 14–20 of the 20 gears were in the out chest at the end. The model cancelled and rewrote jobs as often
+  as before the check-in (2–6 cancelled per attempt, against 0–7), so the check-in is not clearly the cause. The
+  reference leaves 8.5 s to spare, so three attempts can't tell this apart from bad luck.
+- **W2's failure** was one job that took longer than the 15 s budget. A 15 s check-in never fires on a 15 s task.
+- What woke the model, over all 24 attempts: orders done 55, job ended 29, check-in 25, pass_time 20, step
+  failed 7, job stuck 2, time up 2.
+- **A harness bug, now fixed:** in one W3-2 attempt a walk failed with the mod's "Agent is already walking",
+  after a cancel or a walk that counted as done by distance. In Factorio a stopped walk takes hold only on the
+  next tick, so the harness now stops the old walk, runs one tick and starts again (with a test).
+
+Rows: workshop/results/20261129T231202-*, 20261130T005531-* and 20261130T093912-*.

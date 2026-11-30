@@ -328,3 +328,18 @@ def test_after_a_check_in_a_turn_that_changes_nothing_lets_the_jobs_run_on(g):
         assert a.used() == 1200 and meta["wakes"] == {"check-in": 1, "job ended": 1} and meta["check_in"] == 900
     finally:
         a.close()
+
+
+@pytest.mark.grader
+def test_a_walk_starts_even_if_the_character_is_still_moving(g):
+    a = W.Attempt(g, W.load("w3-smelt-assemble"))
+    try:
+        b = a.bodies["agent_1"]
+        gp = a._gpos([20, 3])
+        assert a._call(b["iface"], "walk_to", {"x": gp["x"], "y": gp["y"]})["ok"]   # moving, as after a cancel
+        g.run_ticks(10)
+        a.order("agent_1", {"walk": "iron-ore-chest"})
+        a.advance()
+        assert b["log"][-1]["status"] == "done", b["log"][-1].get("result")
+    finally:
+        a.close()
