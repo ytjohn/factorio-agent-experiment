@@ -592,6 +592,15 @@ class Attempt:
         if b.get("job"):
             self._end_job(b, "stuck", f"it never started: an order before it failed ({exc})", events)
 
+    def _short(self, m: dict) -> list[str]:
+        """The ingredients an assembler lacks for one more craft (its status can read full_output while it does)."""
+        if not m.get("recipe") or "assembling" not in m.get("name", "assembling"):
+            return []
+        ing = self.g.lua(f"local r=prototypes.recipe['{m['recipe']}'] local t={{}} "
+                         "for _,i in pairs(r.ingredients) do t[i.name]=i.amount end rcon.print(helpers.table_to_json(t))")
+        have = m.get("input") or {}
+        return sorted(k for k, n in (ing or {}).items() if have.get(k, 0) < n) if isinstance(ing, dict) else []
+
     def _deadlocked(self, events: list) -> bool:
         """Every busy body waits on a machine's output, and every one of those machines has stopped for want of
         something no body is bringing (ingredients, a recipe, fuel, power): the waits would last to the end of the
@@ -608,16 +617,19 @@ class Attempt:
         stalled = {}
         for e in heads:
             m = by[e["step"]["wait"]["machine"]]
-            if m.get("status") not in STOPPED or (m.get("progress") or 0) > 0:
+            if (m.get("progress") or 0) > 0 or (m.get("status") not in STOPPED and not self._short(m)):
                 return False
             stalled[m["id"]] = m
         for b, e in zip(busy, heads):
             m = stalled[e["step"]["wait"]["machine"]]
             have = ", ".join(f"{k} {v}" for k, v in sorted((m.get("input") or {}).items())) or "nothing"
+            w = e["step"]["wait"]
+            got = (m.get("output") or {}).get(w["output"], 0)
+            short = self._short(m)
+            status = m["status"] if m.get("status") in STOPPED else "short of " + ", ".join(short)
             self._fail(b, e, StepError(
-                f"wait: {m['id']} has stopped ({m['status']}; input {have}) with "
-                f"{(m.get('output') or {}).get(e['step']['wait']['output'], 0)} of {e['step']['wait']['at_least']} "
-                f"{e['step']['wait']['output']}, and no body is bringing it anything: the wait would never end"), events)
+                f"wait: {m['id']} has stopped ({status}; input {have}) with {got} of {w['at_least']} "
+                f"{w['output']}, and no body is bringing it anything: the wait would never end"), events)
         return True
 
     # ------------------------------------------------------------------ the model's view and the grade

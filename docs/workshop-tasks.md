@@ -1,7 +1,9 @@
 # Workshop tasks: can a model run machines with bodies?
 
-Status: design, 2026-11-29, decisions recorded ("Decisions" below). Built (2026-11-29): steps 1 and 2 of "Order of
-work" and the hand arm's runner, in `workshop/` (see workshop/README.md); no model has run yet.
+Status: design, 2026-11-29, decisions recorded ("Decisions" below). Built (2026-11-29), in `workshop/` (see
+workshop/README.md): steps 1 to 4 of "Order of work" and most of step 5: the job runner and both arms, W0 to W6, and
+W3-2 with two bodies ("As built" below). Not yet: W5-2, W6-2 and W6-3, the walking-distance variant, the mirrored
+variants, workshop replays, and the `handcrafted` check (there is no craft verb to count).
 
 ## Why
 
@@ -174,8 +176,50 @@ New:
 2. W0 and W1 with their fixtures, in the hand arm only, run through `check_tasks.py`.
 3. A smoke run with one good model (Qwen Flash-Next, cheap and solid) and one small one (Granite), to see that the
    tasks separate them.
-4. The job runner and the jobs arm on W0 and W1.
+4. The job runner and the jobs arm on W0 and W1 (done, with step 5's single-body tasks and W3-2).
 5. The rest of the ladder, then the multi-body tasks.
+
+## As built (2026-11-29)
+
+Jobs are as above, with these details settled in the building:
+
+- A job is `{name, steps, repeat, stop_when}`. `repeat` is false (once), true (until `stop_when` or time is up) or a
+  number of passes. `stop_when` is `{made, at_least}` (made since the start) or `{in, item, at_least}` (a chest),
+  checked after each pass. `wait_until` is accepted as another name for `wait`.
+- Checked when given: each step as an order is, and reach: a take, put or set_recipe more than 10 tiles from where
+  the walk before it leaves the body (or from where the body is, for the first pass) is refused with "walk to X
+  first". A repeating job is checked from its last walk too.
+- A failed step doesn't end the job at once: the job waits 5 s and starts its pass again. Three failures in a row
+  end it as stuck, and the report names the step and the reason.
+- Orders given before a job run first; a body on a job takes no orders. `cancel` stops both.
+- A wait that would never end fails at once. When every busy body has been waiting at least a second on a machine
+  that has stopped for want of something (no ingredients, recipe, fuel or power, or an assembler without enough
+  of an ingredient for one more craft), those waits fail with the reason. For example: "circuit-asm has stopped
+  (short of copper-cable; input copper-cable 2, iron-plate 14) with 6 of 20 electronic-circuit, and no body is
+  bringing it anything: the wait would never end". The rule checks the recipe and not only the machine's status,
+  because the game can report `full_output` for an assembler that is in fact out of an ingredient. A wait that
+  another body may still feed is left alone.
+- The game runs on a turn that queued orders, gave a job, or called `pass_time`. It stops when a body with plain
+  orders finishes them, a job ends, `pass_time` runs out, or time is up.
+- The jobs arm's prompt is the hand arm's plus a paragraph on jobs and the three tools; the hand arm's prompt is
+  unchanged (its hash 246d05203973), so its rows stay comparable.
+
+The tasks, with the reference's game time and the wrong solutions each must fail on:
+
+| task | budget | reference | wrong solutions |
+|---|---|---|---|
+| W0 furnace | 120 s | 64.5 s (by job, 67.5 s) | never collects; too little ore; ore into the out chest; a job that gets stuck |
+| W1 assembler | 60 s | 10 s (by job, 10 s) | no recipe; collected too soon; the wrong recipe |
+| W2 order, 20 gears | 15 s | 10 s | one machine (20 s); uneven, 32 plates and 8 (16 s) |
+| W3 smelt and assemble | 100 s | 76.5 s (by job, 82.5 s) | no walk; ore into the assembler |
+| W4 red science | 75 s | 55 s | plates into the red assembler; too few gears |
+| W5 circuits | 45 s | 35 s | one cable machine; no walk to the iron chest; the cable taken too soon |
+| W6 green science | 100 s | 78 s | no belts; cable into the inserter assembler; a wait on circuits with no cable |
+| W3-2, two bodies, coal | 80 s | 71.5 s (one body loads and ferries by job, one assembles) | one body alone (time is up); no coal (the furnaces go out at 44 s) |
+
+W3-2 is the first coordination task: twice W3's order, three furnaces with one coal each, and a budget that one body
+doing everything in order can't meet. One body can still pass by ferrying the plates in batches itself; what it
+tests is overlapping smelting with assembling, which two bodies make easy.
 
 ## Decisions (2026-11-29)
 
@@ -209,3 +253,53 @@ Rows: workshop/results/20261129T204049 (Flash-Next), T204051 and T205007 (Granit
   and gears one at a time ("a gear takes 2 iron plates"), one call a turn, and runs out of the 60 turns with game
   time left (W1: 8 of 10 gears in 16 s of 60). Before, the refusals pushed it to `all`. The turn cap is what it
   failed on; the doc's decision (start high, bring it down) holds, but for a model like this the cap is the test.
+
+## Smoke run of the ladder (2026-11-30, both arms, notes, W0–W6 and W3-2)
+
+Flash-Next did three attempts at each task and Granite two, in each arm. The first run (T231202) found the
+never-ending wait; the second (T005531) ran on the harness with the fix (commit 9820fcb).
+
+| model | arm | first run | second run | turns | time up | jobs given (stuck) |
+|---|---|---|---|---|---|---|
+| Qwen Flash-Next | hand | 19/24 | 23/24 | 160 | 1 | |
+| Qwen Flash-Next | jobs | 18/24 | 20/24 | 133 | 4 | 45 (9) |
+| Granite 4.2 8B | hand | 1/16 | 2/16 | 701 | 0 | |
+| Granite 4.2 8B | jobs | 1/16 | 2/16 | 594 | 2 | 22 (1), 19 of them in one W0 attempt |
+
+The turns, time-up, jobs and stuck columns are for the second run.
+
+Flash-Next, second run, per task:
+
+| arm | W0 | W1 | W2 | W3 | W4 | W5 | W6 | W3-2 |
+|---|---|---|---|---|---|---|---|---|
+| hand | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 2/3 |
+| jobs | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 1/3 | 2/3 | 2/3 |
+
+- **The ladder is too easy by hand for Flash-Next.** It lost one attempt in 24, on W3-2, where it ran out of ore in
+  the furnaces and delivered 34 of 40 gears. It plays every task as the reference does, a few orders a turn.
+- **The jobs arm is not better yet, and on W5 it is worse.** Flash-Next writes jobs as long one-pass scripts (a
+  "pipeline" of 28 steps, or "make_packs" of 26), not as repeating loops. A script written in advance takes
+  `all` the cable before enough is made, and then waits on circuits that can't be made. In the first run the
+  harness let that wait run to the end of time. In the second, one W5 attempt still waited to the end because the
+  game reported the circuit assembler as `full_output` when it was really out of cable. The rule now checks the
+  recipe as well (see "As built"), with a W5 fixture for this case; that came after the second run.
+- **A retried pass repeats the steps that worked.** In the other failed W5 attempt, a one-pass "setup" job took 40
+  copper plates and then failed on a put (no recipe set yet). The retry began the pass again, found the copper
+  chest empty, and the job ended stuck. The same happened on W2 in the first run. The plates were in the body's
+  hands, so nothing was lost, but the model had to work that out from the report.
+- **Where repeating jobs were used,** on W3-2, they did what they should: one body shuttled plates while the other
+  assembled. Two of the three W3-2 attempts passed in each arm. The cheapest passing attempt with jobs took 28k input tokens
+  and 24 orders; the cheapest by hand took 33k and 97 orders.
+- **Granite fails for the reasons it did on W0 and W1:** small moves, one call a turn, ten attempts at the 60-turn
+  cap. It rarely uses jobs. In one W0 attempt it gave 19 one-step jobs, one per move. The ladder doesn't tell us
+  more about it.
+
+### Open: a check-in while only jobs run
+
+A job runs until it ends, `pass_time` runs out, or time is up. A model that gives a long job and no `pass_time`
+gets no turn until then. One W5 attempt and one W6 attempt with jobs ended with time up inside a job, with parts
+made but not delivered. A default check-in (say every 10–15 s of game time while only jobs run) would give
+the model a chance to step in. It also makes the jobs arm easier, and it is part of what the arm is testing, so it
+is left for a decision.
+
+Rows: workshop/results/20261129T231202-* and 20261130T005531-*.

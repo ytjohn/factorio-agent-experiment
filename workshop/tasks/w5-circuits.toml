@@ -118,3 +118,27 @@ steps = [
   { body = "agent_1", put = { into = "cable-a", item = "copper-plate", count = "all" } },
   { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
 ]
+
+[[solutions]]
+name = "cable-too-soon"         # takes the cable at 10 a machine, then waits for 20 circuits on 6 circuits' worth: the
+fails_on = ["items_in#1", "made#2", "made#3"]   # rest of the cable is still in the cable machines; the wait fails at 11 s
+errors = 1
+steps = [
+  { body = "agent_1", set_recipe = { machine = "cable-a", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "cable-b", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", take = { from = "copper-chest", item = "copper-plate", count = 30 } },
+  { body = "agent_1", put = { into = "cable-a", item = "copper-plate", count = "half" } },
+  { body = "agent_1", put = { into = "cable-b", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "iron-chest" },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", walk = [9.5, 9.5] },
+  { body = "agent_1", put = { into = "circuit-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "cable-a", output = "copper-cable", at_least = 10 } },
+  { body = "agent_1", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_1", take = { from = "cable-b", item = "copper-cable", count = "all" } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 20 } },
+  { body = "agent_1", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "electronic-circuit", count = "all" } },
+]
