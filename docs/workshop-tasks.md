@@ -378,3 +378,24 @@ What went wrong, by attempt:
 The three gaps are fixed, with tests (153 pass), and every fixture still behaves as stated. Rows:
 workshop/results/20261130T111232-*.
 
+
+### Opus reference on the multi-body level (2026-11-30, both arms, notes, x1)
+
+Opus 5.5 passed all six attempts, each one faster than the reference solution (T174445).
+
+| arm | W5-2 (reference 50 s) | W6-2 (reference 83.5 s) | W6-3 (reference 90 s) |
+|---|---|---|---|
+| hand | 43 s, 12 turns | 72.5 s, 17 turns | 73.5 s, 20 turns |
+| jobs | 42.5 s, 8 turns, 3 jobs | 71.5 s, 18 turns, no jobs | 80 s, 12 turns, 2 jobs |
+
+- No refused calls and no failed steps in any attempt.
+- In the jobs arm it mostly gave plain orders. On W6-2 it gave no jobs at all, and all 23 wakes were "orders
+  done". Jobs are a tool it reaches for only when a loop repeats (the W5-2 copper ferry).
+- Tokens over the six: 1.53M in (most of it cached prefix) and 77k out. Flash-Next's W6 attempts took 80–180k out
+  each, and 12–50 minutes of wall time against Opus's 2–3.
+- To run it, `spatial/claude_model.py` now translates the tool loop: OpenAI-style tools and messages to Anthropic
+  tool_use and tool_result blocks and back, with each assistant turn sent back with its thinking, and a cache
+  breakpoint on the last message (tests in tests/test_claude_model.py, no API calls).
+
+The level is solvable well inside its budgets, so Flash-Next's failures there are the model's, apart from the
+harness gaps above.
