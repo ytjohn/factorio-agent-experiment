@@ -658,3 +658,43 @@ Granite rows T102031, T102033 and T102035 (the smoke attempts T101858 are kept a
 - Granite makes up entity names (`inserter2`, `belt1`, `splitter1`, `belt2`: 330 placements) and places the given
   entities again (electric-mining-drill 308, small-electric-pole 221, both given and not allowed), so most of its
   refusals are "not allowed here". It submits almost every attempt (164 of 168), usually without having looked.
+
+## Qwen3.6-35B-A3B (2026-11-29, via OpenRouter, grid, loop, 6 looks, notes, all variants, x3)
+
+The model the gothmud characters mostly run on, through otari as `openrouter:qwen/qwen3.6-35b-a3b`, medium effort,
+the same protocol. Rows 20261129T165603, T165605 and T165607 (task groups A, B, C). 23.0M tokens in and 9.6M out
+(9.0M of it reasoning), about $11 at $0.10/$0.89 per million; 13 hours of attempts; no ERROR rows.
+
+| task | Qwen3.6-35B-A3B | Inkling 2 Mini | Qwen Flash-Next |
+|---|---|---|---|
+| drills-both-lanes, inserter-feed | 24/24 | 24/24 | 24/24 |
+| port-underground | 11/12 | 12/12 | 12/12 |
+| power-drills | 10/12 | 12/12 | 12/12 |
+| belt-turn | 9/12 | 12/12 | 12/12 |
+| belt-straight | 8/12 | 8/12 | 12/12 |
+| pipe-cross | 6/12 | 12/12 | 12/12 |
+| underground-obstacle | 6/12 | 11/12 | 12/12 |
+| red-science | 3/12 | 0/12 | 12/12 |
+| splitter-split | 2/12 | 9/12 | 12/12 |
+| splitter-merge | 1/12 | 9/12 | 7/12 |
+| sideload-lane | 1/12 | 7/12 | 12/12 |
+| two-items-two-ports | 0/12 | 5/12 | 12/12 |
+| green-science | 0/12 | 0/12 | 0/11 |
+| passed | 81/168 | 121/168 | 151/167 |
+| base / mx / my / shift | 17, 21, 23, 20 of 42 | 31, 31, 30, 29 | 38, 38, 37, 38 |
+
+- 81/168, between the small models and Inkling. Mean 15.0 turns and 2.9 looks an attempt; 37 used all 30 turns.
+- It submits wrong builds and says they work: 53 of its 87 failures were submitted, often with notes describing
+  item flow it had not seen ("Items were observed traversing the entire path"). Its looks are too few to catch it.
+- two-items-two-ports 0/12: in 9 of the 12 it lays two straight belts, each source to the port in its own row, which
+  is the task's wrong fixture (the items must cross over). It reads the goal as "copper to the top port".
+- belt-straight and underground-obstacle fail the same way: the last belt points at the inserter's pickup tile
+  instead of being on it (a belt end doesn't drop items), and the model waits for them to "flow off the end".
+- red-science 3/12 is better than Inkling's 0, but the splitters (3/24) and side-loading (1/12) are its weakest.
+- No variant is much harder than the base (17–23 of 42).
+- For gothmud: as a layout planner on this harness it trails Inkling, which costs a third as much; its weakness is
+  checking its own work, not the tool calls (9.6 refused placements an attempt, mostly while rerouting).
+
+Replays: two-items-two-ports~mx-1 (the straight lines), belt-straight~my-2 (the belt that points at the pickup
+tile), underground-obstacle~shift-2 (the same at the end of a correct underground), red-science~mx-0 (a pass); all
+rebuild exactly.
