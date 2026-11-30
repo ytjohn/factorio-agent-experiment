@@ -379,6 +379,27 @@ The three gaps are fixed, with tests (153 pass), and every fixture still behaves
 workshop/results/20261130T111232-*.
 
 
+### Flash-Next again, with the three fixes (2026-11-30, both arms, x3)
+
+| arm | W5-2 | W6-2 | W6-3 | all |
+|---|---|---|---|---|
+| hand | 2/3 (was 3/3) | 3/3 (was 0/3) | 0/3 | 5/9 (was 3/9) |
+| jobs | 1/3 | 0/3 (was 1/3) | 1/3 (was 0/3) | 2/9 |
+
+- **The fixes were used.** `set_recipe` was refused 13 times with "take them out first", each one a loss the
+  first run would have taken. The view's "short of X" replaced the game's status throughout.
+- **By hand, W6-2 went from 0/3 to 3/3.** One pass came at exactly 95.0 s, the time limit.
+- **The jobs arm didn't improve.** Its W6-2 attempts made 4–6 of 10 packs. Jobs stuck on take and wait steps when
+  the parts were still upstream, and the model spent the plates on the wrong parts.
+- **W6-3 is still the wall.** Failures again ran out of the exact plates (one hand attempt made 11 gears where 8
+  were needed). In one hand attempt in each run, it set the red-pack recipe (`automation-science-pack`) in the
+  green assembler, though the goal names logistic science packs, and then decided the brief was wrong.
+- W5-2 lost attempts to timing: plates left in the furnaces, and a cable courier that waited on an empty cable
+  machine.
+- Wall time: W6 attempts took 12–61 minutes each and 45–220k tokens out.
+
+Rows: workshop/results/20261130T150302-* and 20261130T150303-* (commit ccd3fa9, hand prompt 1bfbb3d67c49).
+
 ### Opus reference on the multi-body level (2026-11-30, both arms, notes, x1)
 
 Opus 5.5 passed all six attempts, each one faster than the reference solution (T174445).
