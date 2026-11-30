@@ -1,0 +1,189 @@
+# Workshop tasks: can a model run machines with bodies?
+
+Status: design, 2026-11-29. Nothing built yet. Code would go in `workshop/` next to `spatial/`, sharing its grader.
+
+## Why
+
+The spatial tasks ask whether a model can lay out a factory: belt direction, lanes, inserter sides, splitters. A
+workshop asks a different question: given machines that are already placed and bodies to carry things, can a model
+keep the machines working? Nothing is built and nothing has a direction. The work is planning and coordination:
+
+- **Recipes and amounts.** What each step needs, and how much of it. One green pack is an inserter and a belt,
+  which come to 5.5 iron plates and 1.5 copper plates through five other recipes.
+- **Order.** Cable before circuits, circuits and gears before inserters, both before the pack.
+- **Carrying.** A body holds 80 stacks and reaches about 10 tiles. A furnace across the room means walking;
+  machines next to each other can be fed from one spot.
+- **Bodies.** With two or three, who does what, and who waits for whom.
+- **Routine.** Feeding an assembler by hand twenty times is the same few moves. A model that notices this can write
+  the moves down once (see "Jobs" below).
+
+This is how the play sessions actually went. The agents were good at intent and fell back on hand-feeding when
+building failed; session 32's lead-a ran a workshop with 20 `fac_workshop_load` jobs and made 30 fast inserters,
+120 belts and 105 circuits (docs/sessions.toml). It is also how a gothmud character would naturally work: give a
+body a standing job, check on it later. The spatial tasks can't see any of this; the play sessions saw it buried
+under everything else.
+
+## No hand-crafting
+
+A body in Factorio crafts gears, cable, circuits, belts and inserters itself at speed 1, faster than an assembler
+1 (0.5). Five bodies hand-crafting need no assemblers until a recipe needs a fluid. So in these tasks bodies
+cannot craft: the crafting verb is not offered, and a `handcrafted` check (from the mod's crafting accounting,
+which already reaches the production statistics) fails any attempt that does. Every intermediate comes out of a
+machine.
+
+This is a rule of the tasks, not a judgement on free play. In a free-form workshop playthrough hand-crafting
+could be allowed, but agents should be pushed hard to move their crafting into assemblers: it is the habit the
+tasks measure.
+
+## What a task is
+
+The same shape as a spatial task (`spatial/tasks/*.toml`) so the loader, the variants, the fixtures and
+`check_tasks.py` carry over:
+
+- **Given:** the machines, already placed and powered (an electric energy interface and substations, as in
+  green-science). Recipes either preset or left for the model to set. Supply chests (infinity chests, or plain
+  chests with a fixed amount when running out is part of the task). Furnaces with their own coal, or with coal in a
+  chest when fuel is someone's duty. An output chest.
+- **Bodies:** 1 to 3 characters, each with a start position and an empty inventory.
+- **Goal:** in words, like the spatial goals ("deliver 20 iron gear wheels to the chest at (14.5,6.5)").
+- **Budget:** game time (ticks), plus model turns as in the spatial loop.
+- **Checks:** `items_in` for the delivery, `made` with `credit = true` for each intermediate (as green-science
+  already does), `handcrafted` at zero.
+- **Solutions:** a reference solution, written in the job language below, that must pass; and wrong solutions with
+  `fails_on`, as now.
+
+## Verbs
+
+The model talks to bodies through the embodied mod's verbs (docs/mod-api-v1.md), narrowed to what a workshop
+needs:
+
+| verb | what it does |
+|---|---|
+| `look` | The workshop as text: every machine (position, recipe, input and output contents, status such as `item_ingredient_shortage`), every chest, every body (position, inventory, current order or job), game time used and left. Positions matter here (reach, walking), but there's no grid to read. |
+| `walk(body, to)` | Walk to a position or a named machine. Takes the game time it takes. |
+| `take(body, from, item, count)` | Take from a chest or a machine's output (or input). Must be in reach. `count` may be `all`. |
+| `put(body, into, item, count)` | Put into a chest, a machine's input or a furnace. Must be in reach. `count` may be `all`, `half`, `rest`. |
+| `set_recipe(body, machine, recipe)` | In reach. Whatever is in the machine comes back to the body, as in the game. |
+| `wait(ticks or condition)` | Let game time pass: a number of ticks, or until a machine's output reaches N, or until a body is idle. |
+| `submit` | Done; the checks run. |
+
+`craft` is not offered (above). The mod already enforces reach and inventory space, and reports partial puts and
+takes ("put 40 of 60: the machine is full"). The play harness's lessons apply: an error says what to do next.
+
+## Time
+
+In the spatial loop time doesn't matter: the model places, then the grader runs the factory. Here it does, so the
+game is paused while the model thinks and runs only on orders. Each model turn gives orders to one or more bodies;
+the harness then runs the game until something happens: a body finishes its order, a `wait` condition holds, a job
+reports, or a tick cap is hit. Then the model gets the next view.
+
+This keeps a slow model or a slow host from losing assembler time to its own thinking, so a 9B model and Opus are
+compared on what they decide, not on latency. It's measured on three clocks: game ticks used (how efficient the
+plan is), model turns (how much talking it took), and tokens.
+
+## Jobs
+
+The interesting arm. `keep_fueled` in scripts/behaviors.py is already a job: a loop of walk, take, put and wait,
+written by us in Python. A job lets the model write its own:
+
+```json
+{"body": "agent_2", "name": "copper runner",
+ "steps": [
+   {"walk": "furnace@5.5,5.5"},
+   {"take": {"from": "furnace@5.5,5.5", "item": "copper-plate", "count": "all"}},
+   {"walk": "assembler@20.5,20.5"},
+   {"put":  {"into": "assembler@20.5,20.5", "item": "copper-plate", "count": "half"}},
+   {"put":  {"into": "assembler@20.5,30.5", "item": "copper-plate", "count": "rest"}},
+   {"wait_until": {"machine": "assembler@20.5,20.5", "output": "copper-cable", "at_least": 10}},
+   {"take": {"from": "assembler@20.5,20.5", "item": "copper-cable", "count": "all"}}],
+ "repeat": true,
+ "stop_when": {"made": "copper-cable", "at_least": 40}}
+```
+
+- The steps are the verbs above, nothing more: walk, take, put, wait_until, set_recipe. No arithmetic, no
+  branches beyond `repeat` and `stop_when`. A job is checked when it's given (unknown machines, unknown items, a
+  step out of reach of the step before it) and refused with the reason, like a refused placement.
+- The harness runs the job and reports to the model only when it ends: finished, stopped, or stuck (a take that
+  found nothing three times, a put into a full machine). Each report says which step and why.
+- A body runs one job at a time; `cancel(body)` stops it. Plain orders and jobs can be mixed: one body on a job,
+  the model steering another by hand.
+
+Every task runs in two arms: **hand** (orders only) and **jobs** (orders and jobs). The difference between them is
+the measurement. A model that passes by hand in 60 turns and with jobs in 6 has seen the routine; one that passes
+by hand and fails with jobs can play but can't plan a loop. The jobs arm also keeps the context small, which the
+24/7 base needs.
+
+## The ladder
+
+Each step adds one thing, so a failure points at one cause. Recipe depth, distance and bodies are separate knobs.
+
+| # | task | bodies | walking | new here |
+|---|---|---|---|---|
+| W0 | **furnace**: iron ore and coal in a chest, a stone furnace in reach; deliver 20 iron plates | 1 | no | the verbs themselves: take, put, wait, take |
+| W1 | **operate an assembler**: iron plates in a chest, an assembler 1 with no recipe; deliver 10 gears | 1 | no | `set_recipe`, a machine's input and output |
+| W2 | **fulfill an order**: 20 gears; two assemblers in reach and the time for about 1.5 | 1 | no | using two machines at once to make the time |
+| W3 | **smelt and assemble**: copper ore and iron ore in chests, two furnaces 15 tiles from a cable assembler and a gear assembler; deliver 20 cable and 10 gears | 1 | yes | walking; two products at once |
+| W4 | **red science**: iron plates, copper plates; a gear assembler and a red science assembler; deliver 5 packs | 1 | no | a chain: one machine's output is another's input |
+| W5 | **circuits**: copper plates to two cable assemblers, iron plates from a separate chest, one circuit assembler; deliver 20 circuits | 1 | some | the ratio (3 cable a circuit; two cable machines keep one circuit machine busy) |
+| W6 | **green science**: a chest of iron plates and copper plates; assemblers for cable, gears, circuits, belts, inserters and the pack; deliver 5 packs | 1 | some | six recipes, amounts across all of them |
+| W3-2, W5-2, W6-2, W6-3 | the same with 2 or 3 bodies and tighter time | 2-3 | yes | splitting the work; one body furnaces, one ferries |
+
+W0 is not in the list we started from. It is there to separate a tool-use failure from a planning failure, which
+the small models need (Qwen3.5-9B and Granite failed belt-turn at the tool level, not the layout level).
+
+Coordination needs a task where only coordination works. W6-2 should have one plate chest that both bodies want
+and a time budget one body can't meet, so a plan where both queue at the same chest, or one waits while the other
+works, runs out of time.
+
+Variants carry over: mirrored and shifted copies (`~mx`, `~my`, `~shift`) change positions and the words in the
+goal. A further variant moves the furnaces near or far, to measure walking on its own.
+
+Some reference numbers. Assembler 1 runs at speed 0.5, a stone furnace at 1. Gear: 2 iron plates, 0.5 s. Cable:
+1 copper plate gives 2, 0.5 s. Circuit: 1 iron plate and 3 cable, 0.5 s. Inserter: a circuit, a gear and an iron
+plate, 0.5 s. Belt: an iron plate and a gear give 2, 0.5 s. Red pack: a copper plate and a gear, 5 s. Green pack:
+an inserter and a belt, 6 s, so 12 s each in an assembler 1. A plate takes 3.2 s in a stone furnace. Stacks: 100
+for plates, ore and gears, 200 for cable and circuits.
+
+## What's built on, and what's new
+
+Carried over:
+
+- the grader, task files, variants, fixtures with `fails_on`, `check_tasks.py`, and the result rows (spatial/);
+- the model clients and the loop (run.py: otari, OpenRouter, the Anthropic SDK), memory arms, notes;
+- the `made` check and partial credit (green-science);
+- the browser replays (replay.py), with a body layer added;
+- the embodied mod's verbs, already tested (32 checks in mod-source/factorio-embodied/tests/), and the play
+  harness's jobs as examples (scripts/behaviors.py `keep_fueled`, `collect`, `deposit`; scripts/workshop.py
+  `load`, `collect`).
+
+New:
+
+1. **The mod in the grader.** The grader is plain headless Factorio with no mods (spatial/instance.py). It needs the
+   embodied mod in the instance's mod list, bodies created per attempt on the attempt's surface, and cleared with
+   it. This is the one real piece of plumbing and comes first.
+2. **The clock.** Run the game to the next event, as above. Factorio's `game.tick_paused` and `run_ticks`, which the
+   spatial grader already uses, are most of it.
+3. **The verbs as tools,** with the workshop `look`.
+4. **The job runner:** checking a job, running it step by step in game time, and its reports.
+5. **The checks** `handcrafted` and, for the summary, machine idle time and walking distance per body.
+
+## Order of work
+
+1. The mod in the grader; one body created and walked on an attempt surface; tests.
+2. W0 and W1 with their fixtures, in the hand arm only, run through `check_tasks.py`.
+3. A smoke run with one good model (Qwen Flash-Next, cheap and solid) and one small one (Granite), to see that the
+   tasks separate them.
+4. The job runner and the jobs arm on W0 and W1.
+5. The rest of the ladder, then the multi-body tasks.
+
+## Open questions
+
+- **Fuel.** Furnaces with their own coal, or coal in a chest and fuel as someone's duty? The duty is realistic and
+  matches the keeper in the play sessions, but it adds a failure that isn't the task's point. Probably own coal
+  through W5, a duty in the multi-body tasks.
+- **The view.** Text only, or a small map as well? Walking and reach make positions matter, but a model shouldn't
+  have to read a grid to know which machine is which. Names like `gear-assembler` might be enough.
+- **How bodies are named.** `agent_1` (as in play), or names that say the role? Probably `agent_1`: the model
+  should give out the roles itself.
+- **Turn cap with jobs.** A jobs-arm attempt might take 6 turns where a hand one takes 60. The caps should leave
+  room for the hand arm without making the jobs arm look cheap just because it ran out of things to say.
