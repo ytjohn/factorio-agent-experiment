@@ -177,3 +177,14 @@ steps = [
   { body = "agent_1", take = { from = "cable-asm", item = "copper-cable", count = "all" } },
   { body = "agent_1", put = { into = "inserter-asm", item = "copper-cable", count = "all" } },
 ]
+
+[[solutions]]
+name = "wait-for-nothing"       # waits on circuits with no cable in the machine: the wait fails at once, not at the end
+fails_on = ["items_in#1", "made#2", "made#3", "made#4", "made#5", "made#6", "made#7"]
+errors = 1
+steps = [
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 5 } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 5 } },
+]

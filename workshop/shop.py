@@ -33,6 +33,7 @@ MAX_JOB_STEPS = 30
 JOB_TRIES = 3                # a job step that fails this many times in a row ends the job as stuck
 JOB_RETRY_TICKS = 300        # and after each failure the job waits 5 s and starts its pass again
 REACH = 10                   # a character's reach_distance
+STOPPED = ("item_ingredient_shortage", "no_ingredients", "no_recipe", "no_fuel", "no_power")
 
 
 class StepError(Exception):
@@ -542,6 +543,10 @@ class Attempt:
                 break
             if self.job_ends > ends0:
                 break
+            if self._deadlocked(events):
+                if not any(b["queue"] or b.get("job") for b in self.bodies.values()) or self.job_ends > ends0 \
+                        or any(not b["queue"] for b in plain):
+                    break
             if self.used() >= stop_at:
                 events.append("time is up" if self.used() >= self.budget else f"{max_ticks} ticks passed")
                 break
@@ -570,19 +575,50 @@ class Attempt:
                 entry["status"] = "done"
                 b["queue"].pop(0)
             except StepError as exc:
-                if entry.get("job"):
-                    self._job_step_failed(b, entry, exc, events)
-                    return
-                entry["status"], entry["result"] = "failed", str(exc)
-                for rest in b["queue"][1:]:
-                    rest["status"], rest["result"] = "not run", "an earlier step failed"
-                b["queue"].clear()
-                events.append(f"{b['name']}: {exc}")
-                if job:
-                    self._end_job(b, "stuck", f"it never started: an order before it failed ({exc})", events)
+                self._fail(b, entry, exc, events)
                 return
         if job and was_job:
             self._pass_done(b, events)
+
+    def _fail(self, b: dict, entry: dict, exc: StepError, events: list) -> None:
+        if entry.get("job"):
+            self._job_step_failed(b, entry, exc, events)
+            return
+        entry["status"], entry["result"] = "failed", str(exc)
+        for rest in b["queue"][1:]:
+            rest["status"], rest["result"] = "not run", "an earlier step failed"
+        b["queue"].clear()
+        events.append(f"{b['name']}: {exc}")
+        if b.get("job"):
+            self._end_job(b, "stuck", f"it never started: an order before it failed ({exc})", events)
+
+    def _deadlocked(self, events: list) -> bool:
+        """Every busy body waits on a machine's output, and every one of those machines has stopped for want of
+        something no body is bringing (ingredients, a recipe, fuel, power): the waits would last to the end of the
+        time, so they fail now, with the reason. A body between job passes, walking or running anything else
+        counts as busy, so a wait that another body may yet feed is left alone."""
+        busy = [b for b in self.bodies.values() if b["queue"] or b.get("job")]
+        if not busy or any(not b["queue"] for b in busy):
+            return False
+        heads = [b["queue"][0] for b in busy]
+        if not all(isinstance(e["step"].get("wait"), dict) and e["status"] == "running"
+                   and self.used() - e["t0"] >= 60 for e in heads):      # a machine's status lags a put by a tick
+            return False
+        by = {e["id"]: e for e in self.state()["entities"]}
+        stalled = {}
+        for e in heads:
+            m = by[e["step"]["wait"]["machine"]]
+            if m.get("status") not in STOPPED or (m.get("progress") or 0) > 0:
+                return False
+            stalled[m["id"]] = m
+        for b, e in zip(busy, heads):
+            m = stalled[e["step"]["wait"]["machine"]]
+            have = ", ".join(f"{k} {v}" for k, v in sorted((m.get("input") or {}).items())) or "nothing"
+            self._fail(b, e, StepError(
+                f"wait: {m['id']} has stopped ({m['status']}; input {have}) with "
+                f"{(m.get('output') or {}).get(e['step']['wait']['output'], 0)} of {e['step']['wait']['at_least']} "
+                f"{e['step']['wait']['output']}, and no body is bringing it anything: the wait would never end"), events)
+        return True
 
     # ------------------------------------------------------------------ the model's view and the grade
     def view(self) -> str:
