@@ -254,7 +254,7 @@ def test_the_jobs_arm_has_the_job_tools_and_the_hand_arm_is_as_it_was():
     assert names(tools_h) == ["look", "walk", "take", "put", "set_recipe", "wait", "submit"]
     assert names(tools_j) == names(tools_h)[:-1] + ["job", "cancel", "pass_time", "submit"]
     assert "job" in sys_j and "job" not in sys_h
-    assert R.prompt_hash("notes") == "246d05203973"      # the hand rows so far were run with this prompt
+    assert R.prompt_hash("notes") == "1bfbb3d67c49"      # 246d05203973 until take could reach a machine's input
     assert "every 15 s of game time" in sys_j and "every" not in R.arm_prompt("jobs", "notes", 0)[0].split("job")[-1]
     assert R.prompt_hash("notes", "jobs") != R.prompt_hash("notes", "jobs", 0)
 
@@ -341,5 +341,44 @@ def test_a_walk_starts_even_if_the_character_is_still_moving(g):
         a.order("agent_1", {"walk": "iron-ore-chest"})
         a.advance()
         assert b["log"][-1]["status"] == "done", b["log"][-1].get("result")
+    finally:
+        a.close()
+
+
+def _w1_loaded(g):
+    a = W.Attempt(g, W.load("w1-assembler"))
+    a.order("agent_1", {"take": {"from": "plate-chest", "item": "iron-plate", "count": 40}})
+    a.order("agent_1", {"set_recipe": {"machine": "gear-asm", "recipe": "iron-gear-wheel"}})
+    a.order("agent_1", {"put": {"into": "gear-asm", "item": "iron-plate", "count": "all"}})
+    return a
+
+
+@pytest.mark.grader
+def test_a_body_takes_back_what_it_put_in_and_a_loaded_machine_keeps_its_recipe(g):
+    a = _w1_loaded(g)
+    try:
+        a.order("agent_1", {"set_recipe": {"machine": "gear-asm", "recipe": "copper-cable"}})
+        a.advance()
+        e = a.bodies["agent_1"]["log"][-1]
+        assert e["status"] == "failed" and "take them out first" in e["result"], e
+        a.order("agent_1", {"take": {"from": "gear-asm", "item": "iron-plate", "count": "all"}})
+        a.advance()
+        assert a.bodies["agent_1"]["log"][-1]["status"] == "done", a.bodies["agent_1"]["log"][-1]
+        assert a._carried(a.bodies["agent_1"]).get("iron-plate", 0) > 0
+    finally:
+        a.close()
+
+
+@pytest.mark.grader
+def test_an_assembler_out_of_an_ingredient_is_shown_short_of_it(g):
+    a = W.Attempt(g, W.load("w1-assembler"))
+    try:
+        for o in ({"take": {"from": "plate-chest", "item": "iron-plate", "count": 4}},
+                  {"set_recipe": {"machine": "gear-asm", "recipe": "iron-gear-wheel"}},
+                  {"put": {"into": "gear-asm", "item": "iron-plate", "count": "all"}}, {"wait": 300}):
+            a.order("agent_1", o)
+        a.advance()
+        line = next(l for l in a.view().splitlines() if "gear-asm:" in l)
+        assert "status short of iron-plate" in line, line
     finally:
         a.close()

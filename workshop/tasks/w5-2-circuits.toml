@@ -1,0 +1,184 @@
+id = "w5-2-circuits"
+title = "Circuits from ore, two bodies"
+goal = "Deliver 20 electronic circuits to out-chest. The copper ore is in copper-ore-chest next to three stone furnaces (cu-a, cu-b, cu-c), fuelled for the job. The cable assemblers cable-a and cable-b, circuit-asm (no recipes set), iron-chest with the iron plates, and out-chest are about 18 tiles east, out of reach from the furnaces. agent_1 starts at the furnaces, agent_2 at the assemblers. A plate takes 3.2 s in a furnace; one copper plate makes 2 cable, 1 s; a circuit takes 1 iron plate and 3 cable, 1 s."
+area = [[0, 0], [30, 14]]
+ticks = 3600   # 60 s: the reference takes 50 s; one body smelting it all first takes 69.5 s
+
+[[bodies]]
+start = [3, 5.5]
+
+[[bodies]]
+start = [23.5, 11.5]
+
+[[given]]
+id = "copper-ore-chest"
+name = "wooden-chest"
+position = [1.5, 5.5]
+items = { "copper-ore" = 30 }
+
+[[given]]
+id = "cu-a"
+name = "stone-furnace"
+position = [5, 2]
+fuel = { "coal" = 2 }
+
+[[given]]
+id = "cu-b"
+name = "stone-furnace"
+position = [5, 5]
+fuel = { "coal" = 2 }
+
+[[given]]
+id = "cu-c"
+name = "stone-furnace"
+position = [5, 9]
+fuel = { "coal" = 2 }
+
+[[given]]
+id = "cable-a"
+name = "assembling-machine-1"
+position = [20.5, 3.5]
+
+[[given]]
+id = "cable-b"
+name = "assembling-machine-1"
+position = [20.5, 8.5]
+
+[[given]]
+id = "circuit-asm"
+name = "assembling-machine-1"
+position = [25.5, 5.5]
+
+[[given]]
+id = "iron-chest"
+name = "wooden-chest"
+position = [25.5, 9.5]
+items = { "iron-plate" = 20 }
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [28.5, 5.5]
+
+[[given]]
+name = "substation"
+position = [17, 6]
+
+[[given]]
+name = "electric-energy-interface"
+position = [17, 10]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "electronic-circuit"
+at_least = 20
+
+[[check]]
+kind = "made"
+item = "copper-plate"
+at_least = 30
+credit = true
+
+[[check]]
+kind = "made"
+item = "copper-cable"
+at_least = 60
+credit = true
+
+[[check]]
+kind = "made"
+item = "electronic-circuit"
+at_least = 20
+credit = true
+
+[[solutions]]
+name = "reference"              # agent_1 smelts and ferries plates every 8 s; agent_2 makes cable and circuits as they come
+steps = [
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 30 } },
+  { body = "agent_1", put = { into = "cu-a", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "cu-b", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "cu-c", item = "copper-ore", count = "all" } },
+  { body = "agent_1", job = { name = "ferry", repeat = 3, steps = [
+    { walk = "cu-b" },
+    { wait = 480 },
+    { take = { from = "cu-a", item = "copper-plate", count = "all" } },
+    { take = { from = "cu-b", item = "copper-plate", count = "all" } },
+    { take = { from = "cu-c", item = "copper-plate", count = "all" } },
+    { walk = "cable-a" },
+    { put = { into = "cable-a", item = "copper-plate", count = "half" } },
+    { put = { into = "cable-b", item = "copper-plate", count = "all" } },
+  ] } },
+  { body = "agent_2", set_recipe = { machine = "cable-a", recipe = "copper-cable" } },
+  { body = "agent_2", set_recipe = { machine = "cable-b", recipe = "copper-cable" } },
+  { body = "agent_2", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_2", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_2", wait = { machine = "cable-a", output = "copper-cable", at_least = 8 } },
+  { body = "agent_2", wait = { machine = "cable-b", output = "copper-cable", at_least = 8 } },
+  { body = "agent_2", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_2", take = { from = "cable-b", item = "copper-cable", count = "all" } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", wait = { machine = "cable-a", output = "copper-cable", at_least = 10 } },
+  { body = "agent_2", wait = { machine = "cable-b", output = "copper-cable", at_least = 10 } },
+  { body = "agent_2", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_2", take = { from = "cable-b", item = "copper-cable", count = "all" } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", wait = { machine = "cable-a", output = "copper-cable", at_least = 12 } },
+  { body = "agent_2", wait = { machine = "cable-b", output = "copper-cable", at_least = 12 } },
+  { body = "agent_2", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_2", take = { from = "cable-b", item = "copper-cable", count = "all" } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 20 } },
+  { body = "agent_2", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_2", put = { into = "out-chest", item = "electronic-circuit", count = "all" } },
+]
+
+[[solutions]]
+name = "one-body"               # agent_1 smelts it all, then carries it east and makes cable, then circuits: 69.5 s
+fails_on = ["items_in#1", "made#4"]
+steps = [
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 30 } },
+  { body = "agent_1", put = { into = "cu-a", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "cu-b", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "cu-c", item = "copper-ore", count = "all" } },
+  { body = "agent_1", wait = { machine = "cu-c", output = "copper-plate", at_least = 10 } },
+  { body = "agent_1", take = { from = "cu-a", item = "copper-plate", count = "all" } },
+  { body = "agent_1", take = { from = "cu-b", item = "copper-plate", count = "all" } },
+  { body = "agent_1", take = { from = "cu-c", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "cable-a" },
+  { body = "agent_1", set_recipe = { machine = "cable-a", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "cable-b", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", put = { into = "cable-a", item = "copper-plate", count = "half" } },
+  { body = "agent_1", put = { into = "cable-b", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "circuit-asm" },
+  { body = "agent_1", take = { from = "iron-chest", item = "iron-plate", count = 20 } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "cable-a", output = "copper-cable", at_least = 30 } },
+  { body = "agent_1", wait = { machine = "cable-b", output = "copper-cable", at_least = 30 } },
+  { body = "agent_1", take = { from = "cable-a", item = "copper-cable", count = "all" } },
+  { body = "agent_1", take = { from = "cable-b", item = "copper-cable", count = "all" } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 20 } },
+  { body = "agent_1", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "electronic-circuit", count = "all" } },
+]
+
+[[solutions]]
+name = "plates-to-circuits"     # copper plates carried straight to the circuit assembler, which takes cable
+fails_on = ["items_in#1", "made#3", "made#4"]
+errors = 1
+steps = [
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 30 } },
+  { body = "agent_1", put = { into = "cu-a", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "cu-b", item = "copper-ore", count = 10 } },
+  { body = "agent_1", put = { into = "cu-c", item = "copper-ore", count = "all" } },
+  { body = "agent_1", wait = { machine = "cu-c", output = "copper-plate", at_least = 10 } },
+  { body = "agent_1", take = { from = "cu-a", item = "copper-plate", count = "all" } },
+  { body = "agent_1", take = { from = "cu-b", item = "copper-plate", count = "all" } },
+  { body = "agent_1", take = { from = "cu-c", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "circuit-asm" },
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "copper-plate", count = "all" } },
+]

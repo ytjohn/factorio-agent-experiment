@@ -201,8 +201,9 @@ Jobs are as above, with these details settled in the building:
   another body may still feed is left alone.
 - The game runs on a turn that queued orders, gave a job, or called `pass_time`. It stops when a body with plain
   orders finishes them, a job ends, `pass_time` runs out, or time is up.
-- The jobs arm's prompt is the hand arm's plus a paragraph on jobs and the three tools; the hand arm's prompt is
-  unchanged (its hash 246d05203973), so its rows stay comparable.
+- The jobs arm's prompt is the hand arm's plus a paragraph on jobs and the three tools. The hand arm's prompt was
+  unchanged (hash 246d05203973) until 2026-11-30, when `take` and `set_recipe` changed (below); it is now
+  1bfbb3d67c49.
 
 The tasks, with the reference's game time and the wrong solutions each must fail on:
 
@@ -216,6 +217,14 @@ The tasks, with the reference's game time and the wrong solutions each must fail
 | W5 circuits | 45 s | 35 s | one cable machine; no walk to the iron chest; the cable taken too soon |
 | W6 green science | 100 s | 78 s | no belts; cable into the inserter assembler; a wait on circuits with no cable |
 | W3-2, two bodies, coal | 80 s | 71.5 s (one body loads and ferries by job, one assembles) | one body alone (time is up); no coal (the furnaces go out at 44 s) |
+| W5-2, circuits from ore, two bodies | 60 s | 50 s (one smelts and ferries by job, one makes cable and circuits in three rounds) | one body in order (69.5 s); copper plates into the circuit assembler |
+| W6-2, green science, two bodies, one plate chest | 95 s | 83.5 s (west makes gears and circuits in two rounds, east makes belts, inserters and packs in two assemblers) | one body in order (100.5 s); greedy, one body takes all the iron |
+| W6-3, green science from ore, three bodies | 100 s | 90 s (smelt and ferry; gears and circuits in two rounds; packs from 30 s) | one body in order (about 108 s); ore into the gear assembler |
+
+The multi-body tasks are built so that one body doing everything in order runs out of time, while a plan that
+overlaps the work has room to spare. One body can still pass by overlapping the work itself, ferrying in batches
+as the reference's bodies do. W6-2's plate chest holds exactly the plates for 10 packs (55 iron, 15 copper), so a
+body that takes more than its share leaves the other short. W6-3 hands parts down a line of three bodies.
 
 W3-2 is the first coordination task: twice W3's order, three furnaces with one coal each, and a budget that one body
 doing everything in order can't meet. One body can still pass by ferrying the plates in batches itself; what it
@@ -329,3 +338,43 @@ With the check-in, Flash-Next jobs arm x3 (T093912): 20/24 again, but spread dif
   next tick, so the harness now stops the old walk, runs one tick and starts again (with a test).
 
 Rows: workshop/results/20261129T231202-*, 20261130T005531-* and 20261130T093912-*.
+
+## The multi-body level, first run (2026-11-30, both arms, notes, W5-2, W6-2, W6-3, x3)
+
+Flash-Next by hand passed 3/9 and with jobs 2/9 (T111232). Both arms are far below their 23/24 and 20/24 on the
+single-body ladder.
+
+| arm | W5-2 circuits from ore | W6-2 green science, two bodies | W6-3 green science from ore, three bodies |
+|---|---|---|---|
+| hand | 3/3 | 0/3 (time up, 1, 2 and 4 of 5 parts credited) | 0/3 (4, 0 and 4 of 5 packs) |
+| jobs | 1/3 (time up twice, 19 and 20 made) | 1/3 | 0/3 (3, 0 and 3 packs) |
+
+The rows say commit 58158a4, but the three task files were not yet committed then; they are as committed with
+this write-up.
+
+What went wrong, by attempt:
+
+- **Exact plates, spent wrong.** W6-2 and W6-3 give exactly the plates the packs need. Most failures overspent
+  one part and ran short of another. For example, 10 gears were made where 8 were needed, which left a pack short
+  of iron. Several final notes work this out correctly, but only after the plates are gone.
+- **Lost items on a recipe change (a harness gap).** One W6-2 jobs attempt changed green-b's recipe to rebalance
+  inserters, and its 4 inserters vanished. The game hands a machine's contents back when its recipe changes; the
+  mod drops them. Now fixed: `set_recipe` is refused while the machine holds anything ("take them out first").
+- **No way to undo a put (a harness gap).** `take` read only a machine's output. A model that loaded the wrong
+  machine could not get the plates back ("Confirmed: a machine's input cannot be drained"). Now fixed: `take`
+  reads the output and, if the item isn't there, what was put in, as a player can.
+- **A starved assembler read as full (a harness gap).** The game says `full_output` for an assembler whose input
+  has run out, at least once its output has filled up a little (20 gears did it, 2 did not). One W6-3 attempt took that as an output cap and gave
+  up on 4 more gears ("an unsatisfiable wait (gear-asm output ≥3 buffer cap)"). A probe shows gear-asm holds 20
+  gears in its output and goes on. Now fixed: the view says `short of iron-plate` when an assembler lacks an
+  ingredient, whatever the game's status.
+- **Model errors with no harness cause:** the red-pack recipe set in the green-pack assembler (then the model
+  concluded green packs take copper and gears); a furnace given `set_recipe`; ore taken back out of a furnace;
+  takes from a chest that was out of reach. W5-2 jobs lost two attempts to time: cable couriers that stuck on an
+  empty cable machine while the copper was still in the furnaces.
+- The wakes over the 9 jobs attempts: job ended 34, pass_time 22, check-in 20, orders done 15, job stuck 13,
+  step failed 7, time up 3. Some W6 jobs attempts took long (one 50 min of wall time, 26 turns, 183k tokens out).
+
+The three gaps are fixed, with tests (153 pass), and every fixture still behaves as stated. Rows:
+workshop/results/20261130T111232-*.
+

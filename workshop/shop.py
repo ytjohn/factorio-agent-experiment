@@ -301,6 +301,9 @@ class Attempt:
                 if n == 0:
                     raise StepError(f"put: half of {carried} {item} is none")
             else:
+                if inv != "chest":     # from a machine: its output first, else what was put in (as a player can)
+                    e = next(e for e in self.state()["entities"] if e["id"] == gv["id"])
+                    inv = next((k for k in ("output", "input", "fuel") if (e.get(k) or {}).get(item)), "output")
                 there = self._contents(gv, inv).get(item, 0)
                 if there == 0:
                     raise StepError(f"take: no {item} in {gv['id']}")
@@ -315,6 +318,16 @@ class Attempt:
             return f"{'put' if verb == 'put' else 'took'} {n} {item} {'into' if verb == 'put' else 'from'} {gv['id']}"
         if verb == "set_recipe":
             gv = self._entity(arg["machine"])
+            m = next(e for e in self.state()["entities"] if e["id"] == gv["id"])
+            if m.get("recipe") and m["recipe"] != arg["recipe"]:
+                # The game hands a changed machine's contents back and the mod drops them: refuse instead.
+                held = {**(m.get("input") or {})}
+                for k, v in (m.get("output") or {}).items():
+                    held[k] = held.get(k, 0) + v
+                if held or (m.get("progress") or 0) > 0:
+                    what = ", ".join(f"{v} {k}" for k, v in sorted(held.items())) or "a craft in progress"
+                    raise StepError(f"set_recipe: {gv['id']} holds {what}, which a new recipe would lose: take "
+                                    f"them out first{' (and let the craft finish)' if (m.get('progress') or 0) > 0 else ''}")
             r = self._call(b["iface"], "set_entity_recipe", gv["name"], self._gpos(gv["position"]), arg["recipe"])
             if not r["ok"]:
                 raise StepError(f"set_recipe: {_short(r['result'])}")
@@ -373,8 +386,9 @@ class Attempt:
         if verb == "wait":
             if isinstance(arg, int):
                 return self.used() - entry["t0"] >= arg
-            gv = self._entity(arg["machine"])
-            return self._contents(gv, "output").get(arg["output"], 0) >= arg["at_least"]
+            m = next(e for e in self.state()["entities"] if e["id"] == arg["machine"])
+            got = (m.get("output") or {}).get(arg["output"], 0)
+            return got >= arg["at_least"]
         if verb == "walk":
             s = self._call(b["iface"], "inspect", True)
             last = ((s["result"] or {}).get("last_results") or {}).get("walking") if s["ok"] else None
@@ -657,7 +671,11 @@ class Attempt:
             lines.append("Machines:")
             for g in machines:
                 e = by[g["id"]]
-                parts = [f"  {g['id']}: {g['name']} at {_p(g['position'])}", f"status {e.get('status') or '-'}"]
+                status = e.get("status") or "-"
+                if status in ("full_output", "item_ingredient_shortage") and self._short(e):   # the game can say
+                    # full_output when an ingredient has run out (with a few items in the output, it says shortage)
+                    status = "short of " + ", ".join(self._short(e))
+                parts = [f"  {g['id']}: {g['name']} at {_p(g['position'])}", f"status {status}"]
                 if e.get("recipe") or "assembling" in g["name"]:
                     parts.append(f"recipe {e.get('recipe') or 'none'}")
                 for f in ("fuel", "input", "output"):
