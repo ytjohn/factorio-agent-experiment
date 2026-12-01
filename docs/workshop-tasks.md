@@ -518,3 +518,29 @@ What follows:
 - Setting the wrong science recipe is now Flash-Next's most common single mistake on this level. A view note
   could catch it: a machine set to a recipe that nothing in the goal needs. That would change the prompt, so it
   waits for a decision.
+
+
+### Flash-Next on W7 (2026-12-01, both arms, notes, x3)
+
+Hand T011400, jobs T014000, commit add39fa.
+
+| arm | passed | game time | turns | orders or jobs | tokens out |
+|---|---|---|---|---|---|
+| hand | 2/3 | 195 (at the limit), 190; failed at 193.5 with 93 gears | 9, 8, 8 | 129, 141, 78 orders | 43k, 37k, 21k |
+| jobs | 3/3 | 186, 172.5, 186 | 9, 12, 12 | 6, 8, 6 jobs (3, 21, 11 orders) | 22k, 54k, 40k |
+
+- **This is the first task where Flash-Next does better with jobs than by hand.** Each jobs run used real repeating
+  jobs: haulers ran 9–19 passes, carrying plates east while the furnaces worked. Every run had one or two jobs
+  stuck at the end, a take from a furnace that was already empty. That's harmless here because the job was done
+  anyway.
+- **By hand it was close to the limit.**
+  - #0 passed on the last tick, 195 s.
+  - #2 ended with 93 gears and 12 plates still in the gear assembler. Its last queue had a take from the gear
+    assembler before any gears were there. The take failed, and the steps after it never ran.
+  - Long order queues work as a script here too (78–141 orders in 8–9 turns), but one failed step stops the
+    whole queue, while a job retries.
+- **Tokens are about even.** Unlike Opus, Flash-Next didn't save output tokens with jobs; it spent its savings on
+  cancelling and reissuing jobs.
+- **So jobs keep a place**, on tasks that are long and repetitive with a turn cap. The next step from the W7 plan
+  applies: make jobs forgiving, so that a take finding nothing is skipped or waits instead of counting toward
+  stuck. That fits the wake-conditions decision. It waits for a go-ahead.
