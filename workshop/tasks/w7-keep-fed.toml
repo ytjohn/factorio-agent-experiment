@@ -1,0 +1,156 @@
+id = "w7-keep-fed"
+title = "Keep it fed: many trips, few turns"
+goal = "Deliver 100 iron gear wheels to out-chest. In the west, iron-ore-chest holds 200 iron ore, and the four stone furnaces fe-a, fe-b, fe-c and fe-d are fuelled for the job; a furnace holds up to 50 ore and makes a plate every 3.2 s. In the east, about 17 tiles away, gear-asm (no recipe set) makes a gear from 2 iron plates every 1 s, and out-chest is beside it. agent_1 starts by the furnaces, agent_2 by gear-asm. Smelting all the ore takes 160 s and making the gears 100 s, so the plates must go east in several loads while the furnaces work. You have few turns: plan the work so the bodies carry on without you."
+area = [[0, 0], [30, 14]]
+ticks = 11700   # 195 s: the reference (5 loads) takes about 184 s; 2 loads take about 214 s, one about 264 s
+turns = 12      # a turn per load, by hand, leaves little to spare
+check_in = 60   # s: jobs get a check-in every 60 s, not 15, so the check-ins don't eat the turns
+
+[[bodies]]
+start = [3, 6.5]
+
+[[bodies]]
+start = [22.5, 9.5]
+
+[[given]]
+id = "iron-ore-chest"
+name = "wooden-chest"
+position = [1.5, 6.5]
+items = { "iron-ore" = 200 }
+
+[[given]]
+id = "fe-a"
+name = "stone-furnace"
+position = [6, 2]
+fuel = { "coal" = 5 }
+
+[[given]]
+id = "fe-b"
+name = "stone-furnace"
+position = [6, 5]
+fuel = { "coal" = 5 }
+
+[[given]]
+id = "fe-c"
+name = "stone-furnace"
+position = [6, 8]
+fuel = { "coal" = 5 }
+
+[[given]]
+id = "fe-d"
+name = "stone-furnace"
+position = [6, 11]
+fuel = { "coal" = 5 }
+
+[[given]]
+id = "gear-asm"
+name = "assembling-machine-1"
+position = [23.5, 6.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [27.5, 6.5]
+
+[[given]]
+name = "substation"
+position = [23, 11]
+
+[[given]]
+name = "electric-energy-interface"
+position = [27, 11]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "iron-gear-wheel"
+at_least = 100
+
+[[check]]
+kind = "made"
+item = "iron-plate"
+at_least = 200
+credit = true
+
+[[check]]
+kind = "made"
+item = "iron-gear-wheel"
+at_least = 100
+credit = true
+
+[[solutions]]
+name = "reference"              # agent_1 ferries 10 plates a furnace (40) five times; agent_2 delivers 20 gears a load
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = "all" } },
+  { body = "agent_1", put = { into = "fe-a", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-b", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-c", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-d", item = "iron-ore", count = 50 } },
+  { body = "agent_1", job = { name = "ferry", repeat = 5, steps = [
+    { walk = "fe-b" },
+    { wait = { machine = "fe-d", output = "iron-plate", at_least = 10 } },
+    { take = { from = "fe-a", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-b", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-c", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-d", item = "iron-plate", count = "all" } },
+    { walk = "gear-asm" },
+    { put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  ] } },
+  { body = "agent_2", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_2", job = { name = "deliver", repeat = true, stop_when = { in = "out-chest", item = "iron-gear-wheel", at_least = 100 }, steps = [
+    { wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 20 } },
+    { take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+    { put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+  ] } },
+]
+
+[[solutions]]
+name = "two-loads"              # half the plates at 80 s, the rest at 160 s: the last 50 gears finish too late
+fails_on = ["items_in#1", "made#3"]
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = "all" } },
+  { body = "agent_1", put = { into = "fe-a", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-b", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-c", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-d", item = "iron-ore", count = 50 } },
+  { body = "agent_1", job = { name = "ferry", repeat = 2, steps = [
+    { walk = "fe-b" },
+    { wait = { machine = "fe-d", output = "iron-plate", at_least = 25 } },
+    { take = { from = "fe-a", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-b", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-c", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-d", item = "iron-plate", count = "all" } },
+    { walk = "gear-asm" },
+    { put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  ] } },
+  { body = "agent_2", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_2", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 50 } },
+  { body = "agent_2", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 50 } },
+  { body = "agent_2", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]
+
+[[solutions]]
+name = "one-load"               # smelt it all, then carry it: the gears alone take 100 s after 160 s of smelting
+fails_on = ["items_in#1", "made#3"]
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = "all" } },
+  { body = "agent_1", put = { into = "fe-a", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-b", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-c", item = "iron-ore", count = 50 } },
+  { body = "agent_1", put = { into = "fe-d", item = "iron-ore", count = 50 } },
+  { body = "agent_1", walk = "fe-b" },
+  { body = "agent_1", wait = { machine = "fe-d", output = "iron-plate", at_least = 50 } },
+  { body = "agent_1", take = { from = "fe-a", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "fe-b", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "fe-c", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "fe-d", item = "iron-plate", count = "all" } },
+  { body = "agent_1", walk = "gear-asm" },
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 100 } },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "iron-gear-wheel", count = "all" } },
+]

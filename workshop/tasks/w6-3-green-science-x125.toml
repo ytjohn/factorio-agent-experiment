@@ -1,0 +1,259 @@
+id = "w6-3-green-science-x125"
+# W6-3 with x1.25 the ore and plates (and 2 coal a furnace, so fuel is never short): a resource-accounting probe
+title = "Green science from ore, three bodies, x1.25 materials"
+goal = "Deliver 5 logistic science packs (green science) to out-chest. A pack takes 1 inserter and 1 transport belt, 12 s in an assembler 1. An inserter takes 1 electronic circuit, 1 iron gear wheel and 1 iron plate; one iron plate and one gear make 2 transport belts; a circuit takes 1 iron plate and 3 copper cable; one copper plate makes 2 cable; a gear takes 2 iron plates. Each of these takes 1 s in an assembler 1; a plate takes 3.2 s in a stone furnace. West: iron-ore-chest (20 ore, for the gears) and copper-ore-chest (10 ore, for the cable) by the furnaces fe-a, fe-b and cu, fuelled for the job, where agent_1 starts. Middle, about 15 tiles east: gear-asm, cable-asm, circuit-asm and plate-chest (16 iron plates, for everything but the gears), where agent_2 starts. East, about 15 tiles further: belt-asm, inserter-asm, green-asm and out-chest, where agent_3 starts. No recipes are set."
+area = [[0, 0], [44, 16]]
+ticks = 6000   # 100 s: the reference takes 90 s, packs from 30 s; one body doing it all in order takes longer
+
+[[bodies]]
+start = [3, 7]
+
+[[bodies]]
+start = [20, 8]
+
+[[bodies]]
+start = [36, 8]
+
+[[given]]
+id = "iron-ore-chest"
+name = "wooden-chest"
+position = [1.5, 3.5]
+items = { "iron-ore" = 20 }
+
+[[given]]
+id = "copper-ore-chest"
+name = "wooden-chest"
+position = [1.5, 10.5]
+items = { "copper-ore" = 10 }
+
+[[given]]
+id = "fe-a"
+name = "stone-furnace"
+position = [5, 2]
+fuel = { "coal" = 2 }
+
+[[given]]
+id = "fe-b"
+name = "stone-furnace"
+position = [5, 6]
+fuel = { "coal" = 2 }
+
+[[given]]
+id = "cu"
+name = "stone-furnace"
+position = [5, 11]
+fuel = { "coal" = 2 }
+
+[[given]]
+id = "gear-asm"
+name = "assembling-machine-1"
+position = [18.5, 3.5]
+
+[[given]]
+id = "cable-asm"
+name = "assembling-machine-1"
+position = [18.5, 12.5]
+
+[[given]]
+id = "circuit-asm"
+name = "assembling-machine-1"
+position = [22.5, 8.5]
+
+[[given]]
+id = "plate-chest"
+name = "wooden-chest"
+position = [22.5, 12.5]
+items = { "iron-plate" = 16 }
+
+[[given]]
+id = "belt-asm"
+name = "assembling-machine-1"
+position = [33.5, 3.5]
+
+[[given]]
+id = "inserter-asm"
+name = "assembling-machine-1"
+position = [37.5, 3.5]
+
+[[given]]
+id = "green-asm"
+name = "assembling-machine-1"
+position = [35.5, 12.5]
+
+[[given]]
+id = "out-chest"
+name = "wooden-chest"
+position = [40.5, 8.5]
+
+[[given]]
+name = "substation"
+position = [16, 8]
+
+[[given]]
+name = "electric-energy-interface"
+position = [13, 8]
+
+[[given]]
+name = "substation"
+position = [32, 8]
+
+[[given]]
+name = "electric-energy-interface"
+position = [29, 8]
+
+[[check]]
+kind = "items_in"
+at = "out-chest"
+item = "logistic-science-pack"
+at_least = 5
+
+[[check]]
+kind = "made"
+item = "iron-plate"
+at_least = 16
+credit = true
+
+[[check]]
+kind = "made"
+item = "copper-cable"
+at_least = 15
+credit = true
+
+[[check]]
+kind = "made"
+item = "inserter"
+at_least = 5
+credit = true
+
+[[check]]
+kind = "made"
+item = "logistic-science-pack"
+at_least = 5
+credit = true
+
+[[solutions]]
+name = "reference"              # agent_1 smelts and ferries; agent_2 makes gears and circuits in two rounds and carries them east; agent_3 starts packs as parts come
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = 16 } },
+  { body = "agent_1", put = { into = "fe-a", item = "iron-ore", count = 8 } },
+  { body = "agent_1", put = { into = "fe-b", item = "iron-ore", count = "all" } },
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 8 } },
+  { body = "agent_1", put = { into = "cu", item = "copper-ore", count = "all" } },
+  { body = "agent_1", job = { name = "ferry", repeat = 3, steps = [
+    { walk = "fe-b" },
+    { wait = 480 },
+    { take = { from = "fe-a", item = "iron-plate", count = "all" } },
+    { take = { from = "fe-b", item = "iron-plate", count = "all" } },
+    { take = { from = "cu", item = "copper-plate", count = "all" } },
+    { walk = "gear-asm" },
+    { put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+    { put = { into = "cable-asm", item = "copper-plate", count = "all" } },
+  ] } },
+  { body = "agent_2", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_2", set_recipe = { machine = "cable-asm", recipe = "copper-cable" } },
+  { body = "agent_2", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_2", take = { from = "plate-chest", item = "iron-plate", count = 13 } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "iron-plate", count = 5 } },
+  { body = "agent_2", wait = { machine = "cable-asm", output = "copper-cable", at_least = 6 } },
+  { body = "agent_2", take = { from = "cable-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 3 } },
+  { body = "agent_2", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 2 } },
+  { body = "agent_2", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_2", walk = "belt-asm" },
+  { body = "agent_2", put = { into = "belt-asm", item = "iron-plate", count = 3 } },
+  { body = "agent_2", put = { into = "belt-asm", item = "iron-gear-wheel", count = 2 } },
+  { body = "agent_2", put = { into = "inserter-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_2", put = { into = "inserter-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", put = { into = "inserter-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_2", walk = "gear-asm" },
+  { body = "agent_2", wait = { machine = "cable-asm", output = "copper-cable", at_least = 10 } },
+  { body = "agent_2", take = { from = "cable-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_2", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 3 } },
+  { body = "agent_2", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 3 } },
+  { body = "agent_2", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_2", walk = "belt-asm" },
+  { body = "agent_2", put = { into = "belt-asm", item = "iron-gear-wheel", count = 1 } },
+  { body = "agent_2", put = { into = "inserter-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_2", put = { into = "inserter-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_3", set_recipe = { machine = "belt-asm", recipe = "transport-belt" } },
+  { body = "agent_3", set_recipe = { machine = "inserter-asm", recipe = "inserter" } },
+  { body = "agent_3", set_recipe = { machine = "green-asm", recipe = "logistic-science-pack" } },
+  { body = "agent_3", wait = { machine = "inserter-asm", output = "inserter", at_least = 2 } },
+  { body = "agent_3", wait = { machine = "belt-asm", output = "transport-belt", at_least = 2 } },
+  { body = "agent_3", take = { from = "inserter-asm", item = "inserter", count = "all" } },
+  { body = "agent_3", take = { from = "belt-asm", item = "transport-belt", count = 2 } },
+  { body = "agent_3", put = { into = "green-asm", item = "inserter", count = "all" } },
+  { body = "agent_3", put = { into = "green-asm", item = "transport-belt", count = "all" } },
+  { body = "agent_3", wait = { machine = "inserter-asm", output = "inserter", at_least = 3 } },
+  { body = "agent_3", wait = { machine = "belt-asm", output = "transport-belt", at_least = 3 } },
+  { body = "agent_3", take = { from = "inserter-asm", item = "inserter", count = "all" } },
+  { body = "agent_3", take = { from = "belt-asm", item = "transport-belt", count = "all" } },
+  { body = "agent_3", put = { into = "green-asm", item = "inserter", count = "all" } },
+  { body = "agent_3", put = { into = "green-asm", item = "transport-belt", count = "all" } },
+  { body = "agent_3", wait = { machine = "green-asm", output = "logistic-science-pack", at_least = 5 } },
+  { body = "agent_3", take = { from = "green-asm", item = "logistic-science-pack", count = "all" } },
+  { body = "agent_3", put = { into = "out-chest", item = "logistic-science-pack", count = "all" } },
+]
+
+[[solutions]]
+name = "one-body"               # agent_1 smelts it all, carries it to the middle, makes the parts, then the packs
+fails_on = ["items_in#1", "made#5"]
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = 16 } },
+  { body = "agent_1", put = { into = "fe-a", item = "iron-ore", count = 8 } },
+  { body = "agent_1", put = { into = "fe-b", item = "iron-ore", count = "all" } },
+  { body = "agent_1", take = { from = "copper-ore-chest", item = "copper-ore", count = 8 } },
+  { body = "agent_1", put = { into = "cu", item = "copper-ore", count = "all" } },
+  { body = "agent_1", wait = { machine = "fe-b", output = "iron-plate", at_least = 8 } },
+  { body = "agent_1", take = { from = "fe-a", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "fe-b", item = "iron-plate", count = "all" } },
+  { body = "agent_1", take = { from = "cu", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "gear-asm" },
+  { body = "agent_1", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", set_recipe = { machine = "cable-asm", recipe = "copper-cable" } },
+  { body = "agent_1", set_recipe = { machine = "circuit-asm", recipe = "electronic-circuit" } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", put = { into = "cable-asm", item = "copper-plate", count = "all" } },
+  { body = "agent_1", walk = "circuit-asm" },
+  { body = "agent_1", take = { from = "plate-chest", item = "iron-plate", count = 13 } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "iron-plate", count = 5 } },
+  { body = "agent_1", wait = { machine = "cable-asm", output = "copper-cable", at_least = 16 } },
+  { body = "agent_1", take = { from = "cable-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", put = { into = "circuit-asm", item = "copper-cable", count = "all" } },
+  { body = "agent_1", wait = { machine = "circuit-asm", output = "electronic-circuit", at_least = 5 } },
+  { body = "agent_1", wait = { machine = "gear-asm", output = "iron-gear-wheel", at_least = 8 } },
+  { body = "agent_1", take = { from = "gear-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", take = { from = "circuit-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_1", walk = "belt-asm" },
+  { body = "agent_1", set_recipe = { machine = "belt-asm", recipe = "transport-belt" } },
+  { body = "agent_1", set_recipe = { machine = "inserter-asm", recipe = "inserter" } },
+  { body = "agent_1", set_recipe = { machine = "green-asm", recipe = "logistic-science-pack" } },
+  { body = "agent_1", put = { into = "belt-asm", item = "iron-plate", count = 3 } },
+  { body = "agent_1", put = { into = "belt-asm", item = "iron-gear-wheel", count = 3 } },
+  { body = "agent_1", put = { into = "inserter-asm", item = "iron-plate", count = "all" } },
+  { body = "agent_1", put = { into = "inserter-asm", item = "iron-gear-wheel", count = "all" } },
+  { body = "agent_1", put = { into = "inserter-asm", item = "electronic-circuit", count = "all" } },
+  { body = "agent_1", wait = { machine = "inserter-asm", output = "inserter", at_least = 5 } },
+  { body = "agent_1", take = { from = "inserter-asm", item = "inserter", count = "all" } },
+  { body = "agent_1", take = { from = "belt-asm", item = "transport-belt", count = "all" } },
+  { body = "agent_1", put = { into = "green-asm", item = "inserter", count = "all" } },
+  { body = "agent_1", put = { into = "green-asm", item = "transport-belt", count = "all" } },
+  { body = "agent_1", wait = { machine = "green-asm", output = "logistic-science-pack", at_least = 5 } },
+  { body = "agent_1", take = { from = "green-asm", item = "logistic-science-pack", count = "all" } },
+  { body = "agent_1", put = { into = "out-chest", item = "logistic-science-pack", count = "all" } },
+]
+
+[[solutions]]
+name = "ore-to-the-gears"       # iron ore carried straight to the gear assembler, which takes plates
+fails_on = ["items_in#1", "made#2", "made#3", "made#4", "made#5"]
+errors = 1
+steps = [
+  { body = "agent_1", take = { from = "iron-ore-chest", item = "iron-ore", count = 16 } },
+  { body = "agent_1", walk = "gear-asm" },
+  { body = "agent_2", set_recipe = { machine = "gear-asm", recipe = "iron-gear-wheel" } },
+  { body = "agent_1", put = { into = "gear-asm", item = "iron-ore", count = "all" } },
+]

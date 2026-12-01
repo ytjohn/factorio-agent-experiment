@@ -150,6 +150,8 @@ def to_step(name: str, args: dict) -> dict:
 def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", max_turns: int = MAX_TURNS,
              arm: str = "hand", check_in: int = CHECK_IN) -> W.Attempt:
     a = W.Attempt(g, t)
+    max_turns = min(max_turns, int(t.get("turns", max_turns)))         # a task may cap the turns (W7)
+    check_in = round(t["check_in"] * 60) if "check_in" in t and check_in else check_in   # and set its check-in
     check_in = check_in if arm == "jobs" else 0
     system, tools = arm_prompt(arm, memory, check_in)
     goal = (f"Goal: {t['goal']}\n\nYou have {a.budget / 60:.0f} s of game time and up to {max_turns} turns.\n\n"
@@ -313,7 +315,7 @@ def main() -> int:
                 row = {"run": run_id, "model": a.model, "arm": a.arm, "memory": a.memory, "effort": a.effort or None,
                        "task": tid, "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "credit": res.get("credit"), "ticks": res.get("ticks"), **meta,
-                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm, round(a.check_in * 60)), "commit": commit,
+                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm, meta.get("check_in", round(a.check_in * 60))), "commit": commit,
                        **({"error": err} if err else {})}
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")

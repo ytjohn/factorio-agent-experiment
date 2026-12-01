@@ -220,6 +220,8 @@ The tasks, with the reference's game time and the wrong solutions each must fail
 | W5-2, circuits from ore, two bodies | 60 s | 50 s (one smelts and ferries by job, one makes cable and circuits in three rounds) | one body in order (69.5 s); copper plates into the circuit assembler |
 | W6-2, green science, two bodies, one plate chest | 95 s | 83.5 s (west makes gears and circuits in two rounds, east makes belts, inserters and packs in two assemblers) | one body in order (100.5 s); greedy, one body takes all the iron |
 | W6-3, green science from ore, three bodies | 100 s | 90 s (smelt and ferry; gears and circuits in two rounds; packs from 30 s) | one body in order (about 108 s); ore into the gear assembler |
+| W6-3 x1.25, x1.5, x2 | 100 s | 90 s (the same) | the same; the ore and plates scaled, 2 coal a furnace: a probe of resource accounting |
+| W7 keep it fed, 100 gears from 200 ore, 12 turns | 195 s | 183 s (five loads of 40 plates by job; gears delivered by a second job) | two loads (about 214 s); one load (about 264 s) |
 
 The multi-body tasks are built so that one body doing everything in order runs out of time, while a plan that
 overlaps the work has room to spare. One body can still pass by overlapping the work itself, ferrying in batches
@@ -420,3 +422,29 @@ Opus 5.5 passed all six attempts, each one faster than the reference solution (T
 
 The level is solvable well inside its budgets, so Flash-Next's failures there are the model's, apart from the
 harness gaps above.
+
+## W7: a task built for jobs (2026-11-30)
+
+Jobs were meant to do two things: let a model think about the work better by writing it down as a script, and let
+bodies move materials without the model steering each trip, so the work scales. Neither has shown up so far. The
+jobs arm has matched or trailed the hand arm in every run, and Opus passes the multi-body level giving few jobs or
+none. The workshop tasks so far don't ask for either: they last about 100 s, need a handful of trips, and fit
+well inside 60 turns.
+
+W7 asks for both. 200 ore in four furnaces take 160 s to smelt and the 100 gears take 100 s, and the time is
+195 s. So the plates have to go east in four or more loads while the furnaces work: five take 183 s, two take
+about 214 s. The task caps the turns at 12 (a task may now set `turns`) and sets the jobs arm's check-in to 60 s
+(`check_in`, in seconds) so the check-ins don't use up the turns. Plain orders can still be queued a whole plan
+deep, so the hand arm isn't shut out: the question is which arm keeps a long, repeating plan going more reliably.
+
+- If the jobs arm wins here, jobs have a place, and the next step is making them forgiving: a take that finds
+  nothing is skipped, and steps can wait on conditions. The wake conditions from the check-in decision belong
+  there too.
+- If it doesn't, the arm is shelved, and scaling moves into building. That track is the city-block, blueprinted
+  style of play, alongside this hand-fed one. Flash-Next managed belts in the earlier harness but struggled with
+  splitters, which a city-block build needs.
+
+The W6-3 surplus variants (x1.25, x1.5, x2: the ore and plates scaled, and 2 coal a furnace so fuel is never
+short) test the other open question. If Flash-Next starts passing at x1.25, resource accounting is its
+bottleneck; if it still fails at x2, the problem is scheduling and dependencies.
+

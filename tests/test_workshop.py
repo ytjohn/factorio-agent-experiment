@@ -382,3 +382,16 @@ def test_an_assembler_out_of_an_ingredient_is_shown_short_of_it(g):
         assert "status short of iron-plate" in line, line
     finally:
         a.close()
+
+
+@pytest.mark.grader
+def test_a_task_caps_the_turns_and_sets_the_check_in(g):
+    t = W.load("w1-assembler")
+    t.update(turns=2, check_in=60)
+    model = FakeModel([[("look", "{}")]] * 5)
+    log, meta = [], {}
+    a = R.run_loop(g, model, t, log, meta, arm="jobs")
+    try:
+        assert meta["turns"] == 2 and meta["check_in"] == 3600
+    finally:
+        a.close()

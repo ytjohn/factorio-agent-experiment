@@ -11,5 +11,5 @@ Hand-fed machines run by bodies: can a model keep a workshop working? Design and
 | `run.py` | Puts the tasks to a model in one of two arms: `--arm hand` (each step is a tool call) or `--arm jobs` (also job, cancel and pass_time). The game runs after each turn until a body finishes or fails, a job ends, or time is up. Same model clients as `spatial/run.py`. Rows in `results/<run>.jsonl`, transcripts in `results/<run>/` (not committed). |
 
 The grader loads the embodied mod from `mod-source/factorio-embodied/dist` (`Instance(mods=("fv_embodied_agent",))`).
-Built so far: W0 to W6, W3-2 (two bodies, coal to keep up), W5-2 (circuits from ore, two bodies), W6-2 (green science, two bodies, one plate chest) and W6-3 (green science from ore, three bodies), both arms. Not yet: variants,
+Built so far: W0 to W6, W3-2 (two bodies, coal to keep up), W5-2 (circuits from ore, two bodies), W6-2 (green science, two bodies, one plate chest) W6-3 (green science from ore, three bodies) with x1.25, x1.5 and x2 variants, and W7 (keep it fed: many loads, 12 turns), both arms. Not yet: variants,
 replays.
