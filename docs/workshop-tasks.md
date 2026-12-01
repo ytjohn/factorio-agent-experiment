@@ -448,3 +448,19 @@ The W6-3 surplus variants (x1.25, x1.5, x2: the ore and plates scaled, and 2 coa
 short) test the other open question. If Flash-Next starts passing at x1.25, resource accounting is its
 bottleneck; if it still fails at x2, the problem is scheduling and dependencies.
 
+
+### Opus reference on W7 and the surplus variants (2026-11-30, both arms, x1)
+
+Opus 5.5 passed all eight (T215145).
+
+| arm | W7 (reference 183 s) | W6-3 x1.25 | W6-3 x1.5 | W6-3 x2 |
+|---|---|---|---|---|
+| hand | 172.5 s, 6 turns, 61 orders | 74 s, 23 turns | 75 s, 17 turns | 90 s, 13 turns |
+| jobs | 180 s, 6 turns, 3 jobs and 6 orders | 77.5 s, 14 turns | 79 s, 15 turns | 73.5 s, 13 turns |
+
+- **On W7 Opus used jobs when it had them**, and gave no other plain orders beyond the setup. With jobs it wrote
+  3.4k tokens, against 8.5k by hand. By hand it queued 61 orders in 6 turns: a long queue of orders is a script
+  too, and the turn cap didn't stop it. Both arms finished inside the budget, so W7 separates the arms on cost,
+  not on passing, for Opus.
+- **Opus doesn't spend the surplus.** It smelted no more iron than it needed (16 of 32 ore at x2 by hand) and made
+  15–16 cable each time. All 8 of its W6-3 attempts, exact and surplus, passed with no failed step: the exact plates are no trouble for it.
