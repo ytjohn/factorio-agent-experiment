@@ -464,3 +464,57 @@ Opus 5.5 passed all eight (T215145).
   not on passing, for Opus.
 - **Opus doesn't spend the surplus.** It smelted no more iron than it needed (16 of 32 ore at x2 by hand) and made
   15–16 cable each time. All 8 of its W6-3 attempts, exact and surplus, passed with no failed step: the exact plates are no trouble for it.
+
+
+### Flash-Next on the surplus variants (2026-12-01, both arms, notes, x3)
+
+The rows say commit 8d5e87c: the variant files were in the working tree then and were committed in cdcf9cc,
+with no change to the harness code these runs use (T211556).
+
+| arm | W6-3 exact (two runs) | x1.25 | x1.5 | x2 |
+|---|---|---|---|---|
+| hand | 0/6 | 3/3 | 1/3 | 3/3 |
+| jobs | 1/6 | 1/3 | 1/3 | 2/3 |
+
+The question was: if Flash-Next starts passing at x1.25, resource accounting is its bottleneck; if it still
+fails at x2, the problem is scheduling and dependencies. The answer differs by arm.
+
+- **By hand, the exact plates were the wall.** Any surplus takes it from 0/6 to 7/9, and x1.25 is 3/3. The passing
+  runs didn't play cleaner; the surplus covered their slips. Two of the x1.25 passes and the x1.5 pass put 18
+  plates into the gear assembler, where 16 are needed. They also put 10–11 copper plates into the cable assembler,
+  where 8 are needed. Looking back at the six exact failures:
+  - Three ran short after one slip: a gear stranded with a stuck body, a copper ore pulled back out of the
+    furnace, and 22 plates put into gears.
+  - Two set the green assembler to automation-science-pack.
+  - One ran out of time.
+
+  So it isn't bad arithmetic up front. Flash-Next plans the counts right, then loses a few items along the way,
+  and with exact plates there is no slack to absorb that.
+- **The two failed hand attempts with surplus have other causes.**
+  - x1.5 #0 set the green assembler to automation-science-pack again. It reported "5 automation-science-packs —
+    goal met". That's the fourth of 15 hand attempts on W6-3 or its variants to set red science.
+  - x1.5 #1 smelted 8 of its 12 copper ore at the start and fetched the last 4 only at 82 s, too late to use. It
+    then decided copper had run out ("12 ore → 6 plates"; copper smelts one for one) and submitted 4 packs at
+    91 s.
+
+  The dip at x1.5 comes from these two mistakes, not from a trend.
+- **With jobs, surplus helps less (1/6 to 4/9), and the failures end with spare material.**
+  - At x2, #0 made 27 plates, 28 cable and 6 inserters but delivered only 4 packs before time ran out.
+  - The failures are stuck and cancelled jobs: a take out of reach, a take from an empty assembler, a put with
+    nothing carried, copper ore put into a furnace already smelting iron. The model then spends turns cancelling
+    and reissuing jobs.
+  - One attempt also blamed the fuel. It claimed that 2 coal gives "only ~5 plates per furnace", but 2 coal runs
+    a stone furnace for about 89 s, about 27 plates.
+
+  For the jobs arm, the problem is scheduling and dependencies.
+- **Cost.**
+  - Hand passes took 12–26 turns and 164–467k tokens in.
+  - Jobs passes took 16–35 turns and 171–626k tokens in.
+  - Opus passed all of these in 13–23 turns.
+
+What follows:
+- The exact-plates rung measures how well a model tolerates its own slips. Free play is closer to the surplus
+  variants, so x1.25 is the fairer gate for Flash-Next's hand play. Exact W6-3 stays as the hard version.
+- Setting the wrong science recipe is now Flash-Next's most common single mistake on this level. A view note
+  could catch it: a machine set to a recipe that nothing in the goal needs. That would change the prompt, so it
+  waits for a decision.
