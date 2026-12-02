@@ -729,3 +729,21 @@ the same protocol. Rows 20261129T165603, T165605 and T165607 (task groups A, B, 
 Replays: two-items-two-ports~mx-1 (the straight lines), belt-straight~my-2 (the belt that points at the pickup
 tile), underground-obstacle~shift-2 (the same at the end of a correct underground), red-science~mx-0 (a pass); all
 rebuild exactly.
+
+## Opus reference on the miners (2026-12-01, Opus 5.5, grid, loop, 6 looks, notes, x1)
+
+3/3 (T222424, commit bcbb1f6), with no placement errors.
+
+| task | drills | poles | belts | turns | looks | tokens in/out | ore covered |
+|---|---|---|---|---|---|---|---|
+| miners-2 | 6 | 2 medium | 19 | 9 | 5 | 96k / 4.6k | |
+| miners-4 | 8 | 4 medium | 27 | 5 | 3 | 43k / 3.1k | |
+| miners-cover | 12 | 7 medium | 29 | 3 | 1 | 21k / 3.8k | 94% (130 of 138), the reference's figure |
+
+- **Opus filled the patch each time instead of placing the minimum** (6 drills where 2 would do, 8 where 4
+  would). Every drill was on ore, powered and dropping on the belt. Its belt ran straight east along y=7.5, so it
+  never needed a loop.
+- **The first miners-2 layout would have passed.** Opus then moved the drills so each north and south pair drops
+  on the same tile, one on each lane, and reset to watch it again. That was tidying, not a fix.
+- **After two looks the belt backs up and the drills report "output full".** Opus read that as the belt filling,
+  which is the goal. A weaker model may read it as a fault. That's worth watching when Flash-Next runs these.
