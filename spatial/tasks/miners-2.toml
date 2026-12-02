@@ -88,9 +88,10 @@ placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], directio
 lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [23.5, 7.5] }]
 
 [[solutions]]
-name = "south-drill-past-the-patch"   # on the belt but with no ore under it
+name = "south-drill-past-the-patch"   # on the belt but with no ore in reach: the game refuses it
 expect = "fail"
 fails_on = ["belt_full", "drills_feed"]
+placement_errors = 1
 placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
               { name = "electric-mining-drill", position = [17.5, 9.5], direction = "north" },
               { name = "medium-electric-pole", position = [7.5, 5.5] },

@@ -197,6 +197,8 @@ for i,p in pairs({placements}) do
     for _,e in pairs(s.find_entities_filtered{{area={{{{px+bb.left_top.x+0.05,py+bb.left_top.y+0.05}},{{px+bb.right_bottom.x-0.05,py+bb.right_bottom.y-0.05}}}}}}) do
       if e.type~='resource' then hit[#hit+1]=e.name end end
     r.error='cannot place there'..(#hit>0 and (': '..table.concat(hit,', ')..' in the way') or '')
+  elseif prototypes.entity[p.name].type=='mining-drill' and not s.can_place_entity{{name=p.name,position=p.position,direction=p.dir,force='player',build_check_type=defines.build_check_type.manual}} then
+    r.error='cannot place there: no ore in its mining area'
   else
     local e=s.create_entity(spec)
     if e and p.recipe then
@@ -318,8 +320,7 @@ for i,c in pairs({checks}) do
     for _,e in pairs(s.find_entities_filtered{{area=A,type='mining-drill'}}) do n=n+1
       local why
       local st=ST[e.status]
-      if not e.mining_target then why='nothing to mine'
-      elseif st=='no_power' or st=='low_power' then why='no power'
+      if st=='no_power' or st=='low_power' then why='no power'
       elseif #s.find_entities_filtered{{position=e.drop_position,type={{'transport-belt','underground-belt','splitter'}}}}==0 then why='no belt where it drops'
       end
       if why then bad[#bad+1]={{x=e.position.x,y=e.position.y,why=why}} else good=good+1 end end

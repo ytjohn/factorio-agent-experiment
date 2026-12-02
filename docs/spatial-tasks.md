@@ -219,22 +219,25 @@ scope: lane balancing, chests, and mixed ore.
 
 | id | goal | the rule it tests | wrong solutions (what they fail) |
 |---|---|---|---|
-| miners-2 | ≥2 drills on an 11×11 patch whose north lobe lies east and south lobe west; belt 11 tiles past it | a drill drops on the near lane; drills need ore under them, power and a belt where they drop | both drills on one side; the belt stopping at the patch; no poles; a drill past the patch (nothing to mine); a drill facing away; the belt running west. One that loops the belt west and round the south lobe passes |
+| miners-2 | ≥2 drills on an 11×11 patch whose north lobe lies east and south lobe west; belt 11 tiles past it | a drill drops on the near lane; drills need ore under them, power and a belt where they drop | both drills on one side; the belt stopping at the patch; no poles; a drill past the patch (refused: no ore in its mining area); a drill facing away; the belt running west. One that loops the belt west and round the south lobe passes |
 | miners-4 | ≥4 drills on an 18×11 patch with ragged edges and a bay | the same, with poles to place between or beside drill rows | three drills; all four on one side; one drill out of the poles' reach |
 | miners-cover | the same patch, ≥80% of its ore tiles within some drill's mining area | coverage: a drill reaches 2 tiles past its own body, so one belt with drills each side reaches 9 rows | the four-drill build (61%); the reference, 10 drills with small poles in 1-tile gaps, covers 94% |
 
 New in the grader:
 - **`map` and `origin` on a resource:** rows of text, `#` for ore. Each run of ore in a row becomes a rectangle,
   so the existing setup and the mirror and shift variants work unchanged.
-- **`drills_feed`:** every mining drill in the area has ore to mine, has power, and has a belt where it drops,
-  and there are at least `at_least` of them. It lists each bad drill and why.
+- **A mining drill with no ore in its mining area is refused,** as the game refuses it. The grader's placement
+  check is the script one, which allows it, so drills also get the game's manual check.
+- **`drills_feed`:** every mining drill in the area has power and a belt where it drops, and there are at least
+  `at_least` of them. It lists each bad drill and why.
 - **`belt_full`:** from `at`, walk upstream `tiles` belts, through corners, and require each to be full on both
   lanes. A lane counts as full when nothing more fits at its back (`can_insert_at_back`); a stopped yellow belt
   holds 4 items a lane, 5 and 2 on a corner. It reports how many were full and the first that wasn't.
 - **`ore_covered`:** the share of the area's ore tiles inside some drill's mining area.
 
-`ticks` is 12000 for miners-2 and 9000 for the other two: long enough for the drills to back the belt up. That
-is also how much game time each look takes. No prompt or view changed.
+`ticks` is 12000 for miners-2 and 9000 for the other two: long enough for the drills to back the belt up. That is
+the grading run after submit, at the grader's 60x speed, a few seconds each. A look stays 30 game seconds, so the
+model sees the ore start to flow, not the full belt. No prompt or view changed.
 
 ### Variants (2026-11-28)
 
