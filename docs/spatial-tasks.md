@@ -747,3 +747,39 @@ rebuild exactly.
   on the same tile, one on each lane, and reset to watch it again. That was tidying, not a fix.
 - **After two looks the belt backs up and the drills report "output full".** Opus read that as the belt filling,
   which is the goal. A weaker model may read it as a fault. That's worth watching when Flash-Next runs these.
+
+## Flash-Next on the miners (2026-12-01, Qwen Flash-Next, grid, loop, 6 looks, notes, all variants, x3)
+
+T223956, commit 48a6ef0. As graded then, 34/36; with the `belt_full` fix below, 35/36.
+
+| task | passed | turns (median) | drills | placement errors | output tokens (median) | wall time (median) |
+|---|---|---|---|---|---|---|
+| miners-2 | 12/12 | 4–16 (10) | 3–6 | 13 | 40k | 6 min |
+| miners-4 | 12/12 | 5–13 (10) | 4–8 | 33 | 46k | 7 min |
+| miners-cover | 11/12 (10/12 as graded then) | 9–30 (15.5) | 8–14 | 51 | 115k | 17 min |
+
+- **Fitting drills to an irregular patch is within Flash-Next's reach.** Every miners-2 and miners-4 attempt
+  passed, in every variant. Like Opus, it usually placed more drills than the minimum.
+- **Its coverage builds went beyond the reference.** Two placed drills one row further out, on a second belt line
+  feeding the trunk. That reaches the row a single belt can't: 135 and 136 of 138 ore tiles, against 130 for the
+  reference and for Opus.
+- **The "output full" status didn't confuse it.** Its notes read it as the belt being saturated, which is the goal.
+- **The one real failure** is miners-cover~my #0. It used all 30 turns on 5 tool calls; most turns were text with
+  no tool call. It ended with 11 of 13 drills unpowered and nothing submitted. Its notes had two wrong beliefs: that
+  a drill's footprint is its mining area, and that small poles can't stand next to drills.
+- **A grader bug, now fixed.** miners-cover~my #1 joined two belt lines into the trunk side-on, one from each side,
+  at a tile with no belt behind it. Side-loading fills only the front half of each lane on that tile, so the
+  "nothing more fits at the back" test could never pass there, though every tile after it was full on both lanes.
+  `belt_full` now treats such a tile as the start of the belt:
+  - it counts as full when both lanes hold at least 2 items;
+  - the walk stops there and passes;
+  - its result says `from_the_side`.
+
+  Regraded, that attempt passes. Its build, mirrored back to the base layout, is now a passing fixture,
+  two-belts-joined-side-on in miners-cover. The other fixtures still fail as stated.
+- **Cost:** miners-cover takes the longest, with a median of 17 minutes and 115k output tokens an attempt.
+  Placement errors are mostly drills overlapping drills or belts, and the model fixes them in the next call.
+
+So the miners are in reach for Flash-Next, unlike the multi-body workshop levels. Harder versions would need
+obstacles in the patch, a patch too tall for one belt, or a second ore. The splitter task from the earlier
+spatial set is where it struggled before; a city-block miner build would need that next.

@@ -330,16 +330,21 @@ for i,c in pairs({checks}) do
     local V={{[0]={{0,-1}},[4]={{1,0}},[8]={{0,1}},[12]={{-1,0}}}}
     while e and full<want do
       if e.type~='transport-belt' then break end
-      if e.get_transport_line(1).can_insert_at_back() or e.get_transport_line(2).can_insert_at_back() then
-        r.not_full={{e.position.x,e.position.y}} break end
-      full=full+1
       local ins=e.belt_neighbours.inputs local v=V[e.direction] local nxt=nil
       for _,b in pairs(ins) do if math.abs(b.position.x-(e.position.x-v[1]))<0.1 and math.abs(b.position.y-(e.position.y-v[2]))<0.1 then nxt=b end end
-      if not nxt and #ins==1 then nxt=ins[1] end
-      if not nxt and full<want then r.ends={{e.position.x,e.position.y}} end
+      if not nxt and e.belt_shape~='straight' and #ins==1 then nxt=ins[1] end
+      local l1,l2=e.get_transport_line(1),e.get_transport_line(2)
+      if not nxt and #ins>0 then
+        if #l1<2 or #l2<2 then r.not_full={{e.position.x,e.position.y}} break end
+        full=full+1 r.starts={{e.position.x,e.position.y}} r.from_the_side=true break
+      end
+      if l1.can_insert_at_back() or l2.can_insert_at_back() then
+        r.not_full={{e.position.x,e.position.y}} break end
+      full=full+1
+      if not nxt and full<want then r.starts={{e.position.x,e.position.y}} end
       e=nxt
     end
-    r.full=full r.ok=full>=want
+    r.full=full r.ok=full>=want or (r.from_the_side==true and r.not_full==nil)
   elseif c.kind=='ore_covered' then
     local covered,total={{}},0
     for _,o in pairs(s.find_entities_filtered{{area=A,type='resource'}}) do total=total+1 end
