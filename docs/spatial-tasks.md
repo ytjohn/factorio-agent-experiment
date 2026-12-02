@@ -208,6 +208,34 @@ Each task has variants so a model can't pass by remembering one layout; see "Var
 different distance or obstacle come later; for RL, a generated training set is kept apart from the hand-made
 evaluation set.
 
+### Third task set: miners (2026-12-01)
+
+Ore patches are irregular, so drill placement needs fitting to each patch, even from a blueprint. These tasks
+are mostly spatial. The model places everything: the electric mining drills, the poles that power them, and the
+belt the ore leaves on. Only the power source and one end belt are given. The end belt lies several tiles past
+the patch and fixes the direction the ore must flow; a belt that loops round the patch to get there is fine.
+When the area has run, the belt must be full on both lanes from the edge of the patch to that end. Out of
+scope: lane balancing, chests, and mixed ore.
+
+| id | goal | the rule it tests | wrong solutions (what they fail) |
+|---|---|---|---|
+| miners-2 | ≥2 drills on an 11×11 patch whose north lobe lies east and south lobe west; belt 11 tiles past it | a drill drops on the near lane; drills need ore under them, power and a belt where they drop | both drills on one side; the belt stopping at the patch; no poles; a drill past the patch (nothing to mine); a drill facing away; the belt running west. One that loops the belt west and round the south lobe passes |
+| miners-4 | ≥4 drills on an 18×11 patch with ragged edges and a bay | the same, with poles to place between or beside drill rows | three drills; all four on one side; one drill out of the poles' reach |
+| miners-cover | the same patch, ≥80% of its ore tiles within some drill's mining area | coverage: a drill reaches 2 tiles past its own body, so one belt with drills each side reaches 9 rows | the four-drill build (61%); the reference, 10 drills with small poles in 1-tile gaps, covers 94% |
+
+New in the grader:
+- **`map` and `origin` on a resource:** rows of text, `#` for ore. Each run of ore in a row becomes a rectangle,
+  so the existing setup and the mirror and shift variants work unchanged.
+- **`drills_feed`:** every mining drill in the area has ore to mine, has power, and has a belt where it drops,
+  and there are at least `at_least` of them. It lists each bad drill and why.
+- **`belt_full`:** from `at`, walk upstream `tiles` belts, through corners, and require each to be full on both
+  lanes. A lane counts as full when nothing more fits at its back (`can_insert_at_back`); a stopped yellow belt
+  holds 4 items a lane, 5 and 2 on a corner. It reports how many were full and the first that wasn't.
+- **`ore_covered`:** the share of the area's ore tiles inside some drill's mining area.
+
+`ticks` is 12000 for miners-2 and 9000 for the other two: long enough for the drills to back the belt up. That
+is also how much game time each look takes. No prompt or view changed.
+
 ### Variants (2026-11-28)
 
 `task~op` loads a task transformed (task.py `transform`); ops compose (`belt-turn~mx~my` is the task turned half
@@ -223,7 +251,7 @@ Everything with a position is transformed: given entities, resources, obstacles,
 fixtures' placements and lines (a line gets an explicit direction, so a one-tile line turns with it), and
 coordinates written in the goal as `(x,y)`, `x=` and `y=`. A check naming a lane swaps it under a mirror.
 
-The fixtures run in every variant (`check_tasks.py`, 52 tasks in ~90 s), which tests the transform against the
+The fixtures run in every variant (`check_tasks.py`, 52 tasks in ~90 s before the miners; 64 in ~7 min with them), which tests the transform against the
 game. The game is not mirror-symmetric in two places it found:
 
 - The burner mining drill drops off its centre line, so a single mirror puts its drop a row away from the

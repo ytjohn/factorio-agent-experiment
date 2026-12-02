@@ -1,0 +1,116 @@
+id = "miners-2"
+title = "Mine an ore patch onto a belt"
+goal = "Mine the iron ore patch with at least two electric mining drills and carry the ore east on a belt of your own to the belt at (24.5,7.5). When the area has run, the belt from the edge of the patch to (24.5,7.5) must be full of iron ore on both lanes. Every drill you place must be on ore, powered, and dropping onto the belt. The medium pole at (2.5,2.5) is connected to power."
+area = [[0, 0], [26, 16]]
+ticks = 12000
+allowed = { "electric-mining-drill" = 6, "transport-belt" = 60, "medium-electric-pole" = 6, "small-electric-pole" = 10 }
+
+# irregular: the north lobe lies east, the south lobe west, and only the row along y=7 runs the whole width
+[[resource]]
+name = "iron-ore"
+origin = [3, 2]
+map = ["......####.",
+       ".....######",
+       "....#######",
+       "..########.",
+       ".#########.",
+       "##########.",
+       "#########..",
+       "#######....",
+       "######.....",
+       ".####......",
+       "..##......."]
+
+[[given]]
+name = "electric-energy-interface"
+position = [1, 1]
+[[given]]
+name = "medium-electric-pole"
+position = [2.5, 2.5]
+[[given]]
+name = "transport-belt"
+position = [24.5, 7.5]
+direction = "east"
+
+[[check]]
+kind = "drills_feed"
+at_least = 2
+
+[[check]]
+kind = "belt_full"
+at = [24.5, 7.5]
+tiles = 11
+
+[[solutions]]
+name = "reference"            # one drill each side of a belt along y=7.5, a pole between them
+expect = "pass"
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [5.5, 9.5], direction = "north" },
+              { name = "medium-electric-pole", position = [7.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [23.5, 7.5] }]
+
+[[solutions]]
+name = "around-the-patch"     # the belt starts west, loops round the south lobe and runs east under it
+expect = "pass"
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [5.5, 9.5], direction = "north" },
+              { name = "medium-electric-pole", position = [7.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [11.5, 7.5], to = [1.5, 7.5] },
+         { name = "transport-belt", from = [0.5, 7.5], to = [0.5, 13.5] },
+         { name = "transport-belt", from = [0.5, 14.5], to = [15.5, 14.5] },
+         { name = "transport-belt", from = [16.5, 14.5], to = [16.5, 8.5] },
+         { name = "transport-belt", from = [16.5, 7.5], to = [23.5, 7.5] }]
+
+[[solutions]]
+name = "both-on-the-north-side"
+expect = "fail"
+fails_on = ["belt_full"]
+placements = [{ name = "electric-mining-drill", position = [6.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "medium-electric-pole", position = [8.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [23.5, 7.5] }]
+
+[[solutions]]
+name = "belt-stops-at-the-patch"
+expect = "fail"
+fails_on = ["belt_full"]
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [5.5, 9.5], direction = "north" },
+              { name = "medium-electric-pole", position = [7.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [15.5, 7.5] }]
+
+[[solutions]]
+name = "no-poles"
+expect = "fail"
+fails_on = ["belt_full", "drills_feed"]
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [5.5, 9.5], direction = "north" }]
+lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [23.5, 7.5] }]
+
+[[solutions]]
+name = "south-drill-past-the-patch"   # on the belt but with no ore under it
+expect = "fail"
+fails_on = ["belt_full", "drills_feed"]
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [17.5, 9.5], direction = "north" },
+              { name = "medium-electric-pole", position = [7.5, 5.5] },
+              { name = "medium-electric-pole", position = [14.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [23.5, 7.5] }]
+
+[[solutions]]
+name = "south-drill-facing-away"
+expect = "fail"
+fails_on = ["belt_full", "drills_feed"]
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [5.5, 9.5], direction = "south" },
+              { name = "medium-electric-pole", position = [7.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [4.5, 7.5], to = [23.5, 7.5] }]
+
+[[solutions]]
+name = "belt-runs-west"
+expect = "fail"
+fails_on = ["belt_full"]
+placements = [{ name = "electric-mining-drill", position = [10.5, 5.5], direction = "south" },
+              { name = "electric-mining-drill", position = [5.5, 9.5], direction = "north" },
+              { name = "medium-electric-pole", position = [7.5, 5.5] }]
+lines = [{ name = "transport-belt", from = [23.5, 7.5], to = [4.5, 7.5] }]

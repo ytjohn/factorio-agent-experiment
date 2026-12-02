@@ -13,6 +13,7 @@ game, read the checks, and show the area (JSON or a text grid). docs/spatial-tas
 from __future__ import annotations
 
 import itertools
+import re
 import json
 import tomllib
 from pathlib import Path
@@ -33,12 +34,26 @@ def load(task_id: str) -> dict:
     t.setdefault("obstacle", [])
     t.setdefault("check", [])
     t.setdefault("solutions", [])
+    t["resource"] = [r for res in t["resource"] for r in _ore_rects(res)]
     for op in ops:
         t = transform(t, op)
     t["id"], t["base"], t["variant"] = task_id, base, "~".join(ops)
     for sol in t["solutions"]:     # where the game isn't symmetric, a fixture states its variant: fields that replace its own
         sol.update(sol.pop("variant", {}).get(t["variant"], {}))
     return t
+
+
+def _ore_rects(r: dict) -> list[dict]:
+    """A resource as rectangles. `area` is one already; `map` (rows of text, `#` for ore, any other character for
+    none) with `origin`, its top-left tile, is an irregular patch: one rectangle per run of ore in a row."""
+    if "map" not in r:
+        return [r]
+    (ox, oy), out = r["origin"], []
+    for dy, row in enumerate(r["map"]):
+        for m in re.finditer(r"#+", row):
+            out.append({k: v for k, v in r.items() if k not in ("map", "origin")}
+                       | {"area": [[ox + m.start(), oy + dy], [ox + m.end(), oy + dy + 1]]})
+    return out
 
 
 def all_tasks() -> list[str]:
@@ -298,6 +313,42 @@ for i,c in pairs({checks}) do
     if not e or (e.type~='transport-belt' and e.type~='underground-belt' and e.type~='splitter') then r.ok=false r.why='no belt there'
     else r.left=lane(e.get_transport_line(1)) r.right=lane(e.get_transport_line(2))
       local n=c.at_least or 1 r.ok=(r.left[c.item] or 0)>=n and (r.right[c.item] or 0)>=n end
+  elseif c.kind=='drills_feed' then
+    local n,good,bad=0,0,{{}}
+    for _,e in pairs(s.find_entities_filtered{{area=A,type='mining-drill'}}) do n=n+1
+      local why
+      local st=ST[e.status]
+      if not e.mining_target then why='nothing to mine'
+      elseif st=='no_power' or st=='low_power' then why='no power'
+      elseif #s.find_entities_filtered{{position=e.drop_position,type={{'transport-belt','underground-belt','splitter'}}}}==0 then why='no belt where it drops'
+      end
+      if why then bad[#bad+1]={{x=e.position.x,y=e.position.y,why=why}} else good=good+1 end end
+    r.of=n r.good=good r.bad=bad r.ok=#bad==0 and good>=(c.at_least or 1)
+  elseif c.kind=='belt_full' then
+    local e=at(c.at) local want=c.tiles or 1 local full=0
+    local V={{[0]={{0,-1}},[4]={{1,0}},[8]={{0,1}},[12]={{-1,0}}}}
+    while e and full<want do
+      if e.type~='transport-belt' then break end
+      if e.get_transport_line(1).can_insert_at_back() or e.get_transport_line(2).can_insert_at_back() then
+        r.not_full={{e.position.x,e.position.y}} break end
+      full=full+1
+      local ins=e.belt_neighbours.inputs local v=V[e.direction] local nxt=nil
+      for _,b in pairs(ins) do if math.abs(b.position.x-(e.position.x-v[1]))<0.1 and math.abs(b.position.y-(e.position.y-v[2]))<0.1 then nxt=b end end
+      if not nxt and #ins==1 then nxt=ins[1] end
+      if not nxt and full<want then r.ends={{e.position.x,e.position.y}} end
+      e=nxt
+    end
+    r.full=full r.ok=full>=want
+  elseif c.kind=='ore_covered' then
+    local covered,total={{}},0
+    for _,o in pairs(s.find_entities_filtered{{area=A,type='resource'}}) do total=total+1 end
+    for _,d in pairs(s.find_entities_filtered{{area=A,type='mining-drill'}}) do
+      local ok,rad=pcall(function() return d.prototype.get_mining_drill_radius() end) if not ok then rad=2.49 end
+      for _,o in pairs(s.find_entities_filtered{{area={{{{d.position.x-rad,d.position.y-rad}},{{d.position.x+rad,d.position.y+rad}}}},type='resource'}}) do
+        covered[o.position.x..','..o.position.y]=true end end
+    local n=0 for _ in pairs(covered) do n=n+1 end
+    r.covered=n r.of=total r.share=total>0 and math.floor(100*n/total+0.5)/100 or 0
+    r.ok=total>0 and n/total>=(c.at_least or 1)
   elseif c.kind=='placed' then
     r.count=s.count_entities_filtered{{area=A,name=c.name}} r.ok=r.count>=(c.at_least or 1)
   elseif c.kind=='made' then

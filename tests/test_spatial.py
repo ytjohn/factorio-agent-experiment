@@ -85,6 +85,17 @@ def test_a_mirror_twice_is_the_task(tid, op):
     assert _strip(back) == _strip(t)
 
 
+def test_an_ore_map_is_one_rectangle_per_run_and_mirrors_by_tile():
+    rects = T._ore_rects({"name": "iron-ore", "origin": [3, 2], "map": ["..##.#", "####.."]})
+    assert [r["area"] for r in rects] == [[[5, 2], [7, 3]], [[8, 2], [9, 3]], [[3, 3], [7, 4]]]
+    assert all(r["name"] == "iron-ore" and "map" not in r for r in rects)
+    t, m = T.load("miners-2"), T.load("miners-2~mx")
+    (x0, _), (x1, _) = t["area"]
+    tiles = lambda tk: {(x, y) for r in tk["resource"] for x in range(r["area"][0][0], r["area"][1][0])  # noqa: E731
+                        for y in range(r["area"][0][1], r["area"][1][1])}
+    assert tiles(m) == {(x0 + x1 - 1 - x, y) for x, y in tiles(t)}
+
+
 def test_mirror_moves_positions_directions_and_the_goal():
     t = T.load("port-underground~mx")
     (x0, _), (x1, _) = t["area"]
