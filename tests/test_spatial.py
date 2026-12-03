@@ -42,6 +42,9 @@ def bare_attempt(task_id="sideload-lane"):
     ({"name": "inserter", "position": [1.5]}, "position must be"),
     ({"name": "inserter", "position": [1.5, 1.5], "type": ["input"]}, "type must be"),
     ({"name": "inserter", "position": [1.5, 1.5], "recipe": ["gear"]}, "recipe must be"),
+    ({"name": "splitter", "position": [1, 1.5], "output_priority": "up"}, "output_priority must be"),
+    ({"name": "splitter", "position": [1, 1.5], "output_priority": "left", "filter": ["coal"]}, "filter must be"),
+    ({"name": "splitter", "position": [1, 1.5], "filter": "coal"}, "a filter needs output_priority"),
     ("inserter", "must be an object"),
     (None, "must be an object"),
 ])
@@ -236,6 +239,32 @@ def test_a_recipe_the_machine_cannot_make_is_refused(g):
         ok = a.place([{"name": "assembling-machine-1", "position": [7.5, 5.5], "recipe": "automation-science-pack"}])
         assert ok[0].get("recipe") == "automation-science-pack"
         assert a.placements()[0]["recipe"] == "automation-science-pack"
+    finally:
+        a.close()
+
+
+def test_a_mirror_swaps_a_splitters_priority_side():
+    for op in ("mx", "my"):
+        ref = next(x for x in T.load(f"splitter-filter~{op}")["solutions"] if x["name"] == "reference")
+        assert ref["placements"][0]["output_priority"] == "right"
+    ref = next(x for x in T.load("splitter-filter~shift")["solutions"] if x["name"] == "reference")
+    assert ref["placements"][0]["output_priority"] == "left"
+
+
+@pytest.mark.grader
+def test_a_splitter_filter_is_set_shown_and_kept_on_reset(g):
+    a = T.Attempt(g, T.load("splitter-filter"))
+    try:
+        bad = a.place([{"name": "splitter", "position": [8.5, 5], "direction": "east", "output_priority": "left",
+                        "filter": "no-such-item"}])
+        assert "cannot set filter" in bad[0]["error"] and not a.placements()
+        ok = a.place([{"name": "splitter", "position": [8.5, 5], "direction": "east", "output_priority": "left",
+                       "filter": "iron-ore"}])
+        assert ok[0].get("filter") == "iron-ore" and ok[0].get("output_priority") == "left"
+        a = a.reset()
+        assert a.placements()[0]["filter"] == "iron-ore" and a.placements()[0]["output_priority"] == "left"
+        sp = next(e for e in a.view()["entities"] if e["type"] == "splitter")
+        assert sp["filter"] == "iron-ore" and sp["out_pri"] == "left"
     finally:
         a.close()
 

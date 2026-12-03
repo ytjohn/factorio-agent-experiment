@@ -1,0 +1,167 @@
+id = "splitter-merge-4"
+title = "Merge four belts into one"
+goal = "Iron ore, copper ore, coal and stone are dropped on (3.5,1.5), (3.5,5.5), (3.5,9.5) and (3.5,13.5). Using splitters, merge all four into the belt that starts at (19.5,7.5), so the chest at (22.5,7.5) gets all four."
+area = [[0, 0], [24, 15]]
+ticks = 3600
+allowed = { "transport-belt" = 60, "splitter" = 3 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 1.5]
+infinity = { "iron-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 1.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [1.5, 5.5]
+infinity = { "copper-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 5.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [1.5, 9.5]
+infinity = { "coal" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 9.5]
+direction = "west"
+[[given]]
+name = "infinity-chest"
+position = [1.5, 13.5]
+infinity = { "stone" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 13.5]
+direction = "west"
+[[given]]
+name = "medium-electric-pole"
+position = [2.5, 3.5]
+[[given]]
+name = "medium-electric-pole"
+position = [2.5, 11.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 4]
+
+[[given]]
+name = "transport-belt"
+position = [19.5, 7.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [20.5, 7.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [21.5, 7.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [22.5, 7.5]
+[[given]]
+name = "small-electric-pole"
+position = [21.5, 8.5]
+[[given]]
+name = "electric-energy-interface"
+position = [23, 10]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 7.5]
+item = "iron-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 7.5]
+item = "copper-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 7.5]
+item = "coal"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 7.5]
+item = "stone"
+at_least = 2
+[[check]]
+kind = "placed"
+name = "splitter"
+at_least = 3
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [5.5, 1.5] },
+         { name = "transport-belt", from = [6.5, 1.5], to = [6.5, 2.5] },
+         { name = "transport-belt", from = [6.5, 3.5], to = [7.5, 3.5] },
+         { name = "transport-belt", from = [3.5, 5.5], to = [5.5, 5.5] },
+         { name = "transport-belt", from = [6.5, 5.5], to = [6.5, 5.5], direction = "north" },
+         { name = "transport-belt", from = [6.5, 4.5], to = [7.5, 4.5] },
+         { name = "transport-belt", from = [3.5, 9.5], to = [5.5, 9.5] },
+         { name = "transport-belt", from = [6.5, 9.5], to = [6.5, 9.5], direction = "south" },
+         { name = "transport-belt", from = [6.5, 10.5], to = [7.5, 10.5] },
+         { name = "transport-belt", from = [3.5, 13.5], to = [5.5, 13.5] },
+         { name = "transport-belt", from = [6.5, 13.5], to = [6.5, 12.5] },
+         { name = "transport-belt", from = [6.5, 11.5], to = [7.5, 11.5] },
+         { name = "transport-belt", from = [9.5, 4.5], to = [10.5, 4.5] },
+         { name = "transport-belt", from = [11.5, 4.5], to = [11.5, 6.5] },
+         { name = "transport-belt", from = [11.5, 7.5], to = [13.5, 7.5] },
+         { name = "transport-belt", from = [9.5, 10.5], to = [10.5, 10.5] },
+         { name = "transport-belt", from = [11.5, 10.5], to = [11.5, 9.5] },
+         { name = "transport-belt", from = [11.5, 8.5], to = [13.5, 8.5] },
+         { name = "transport-belt", from = [15.5, 7.5], to = [18.5, 7.5] }]
+placements = [{ name = "splitter", position = [8.5, 4], direction = "east" }, { name = "splitter", position = [8.5, 11], direction = "east" }, { name = "splitter", position = [14.5, 8], direction = "east" }]
+
+[[solutions]]
+name = "side-loaded-not-split"
+expect = "fail"
+# Side-loaded lines wait for a gap in the lane they join; once the end backs up, the later joins never get one, so
+# two of the four ores never arrive (which two depends on the lanes, so on the variant).
+fails_on = ["items_in#3", "items_in#4", "placed"]
+variant = { mx = { fails_on = ["items_in#1", "items_in#3", "placed"] }, my = { fails_on = ["items_in#1", "items_in#3", "placed"] } }
+lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [5.5, 1.5] },
+         { name = "transport-belt", from = [6.5, 1.5], to = [6.5, 6.5] },
+         { name = "transport-belt", from = [5.5, 7.5], to = [18.5, 7.5], direction = "east" },
+         { name = "transport-belt", from = [3.5, 5.5], to = [4.5, 5.5] },
+         { name = "transport-belt", from = [5.5, 5.5], to = [5.5, 5.5], direction = "south" },
+         { name = "transport-belt", from = [5.5, 6.5], to = [5.5, 6.5], direction = "east" },
+         { name = "transport-belt", from = [3.5, 9.5], to = [4.5, 9.5] },
+         { name = "transport-belt", from = [5.5, 9.5], to = [5.5, 8.5] },
+         { name = "transport-belt", from = [3.5, 13.5], to = [6.5, 13.5] },
+         { name = "transport-belt", from = [7.5, 13.5], to = [7.5, 8.5] }]
+
+
+[[solutions]]
+name = "last-splitter-facing-back"
+expect = "fail"
+fails_on = ["items_in#1", "items_in#2", "items_in#3", "items_in#4"]
+lines = [{ name = "transport-belt", from = [3.5, 1.5], to = [5.5, 1.5] },
+         { name = "transport-belt", from = [6.5, 1.5], to = [6.5, 2.5] },
+         { name = "transport-belt", from = [6.5, 3.5], to = [7.5, 3.5] },
+         { name = "transport-belt", from = [3.5, 5.5], to = [5.5, 5.5] },
+         { name = "transport-belt", from = [6.5, 5.5], to = [6.5, 5.5], direction = "north" },
+         { name = "transport-belt", from = [6.5, 4.5], to = [7.5, 4.5] },
+         { name = "transport-belt", from = [3.5, 9.5], to = [5.5, 9.5] },
+         { name = "transport-belt", from = [6.5, 9.5], to = [6.5, 9.5], direction = "south" },
+         { name = "transport-belt", from = [6.5, 10.5], to = [7.5, 10.5] },
+         { name = "transport-belt", from = [3.5, 13.5], to = [5.5, 13.5] },
+         { name = "transport-belt", from = [6.5, 13.5], to = [6.5, 12.5] },
+         { name = "transport-belt", from = [6.5, 11.5], to = [7.5, 11.5] },
+         { name = "transport-belt", from = [9.5, 4.5], to = [10.5, 4.5] },
+         { name = "transport-belt", from = [11.5, 4.5], to = [11.5, 6.5] },
+         { name = "transport-belt", from = [11.5, 7.5], to = [13.5, 7.5] },
+         { name = "transport-belt", from = [9.5, 10.5], to = [10.5, 10.5] },
+         { name = "transport-belt", from = [11.5, 10.5], to = [11.5, 9.5] },
+         { name = "transport-belt", from = [11.5, 8.5], to = [13.5, 8.5] },
+         { name = "transport-belt", from = [15.5, 7.5], to = [18.5, 7.5] }]
+placements = [{ name = "splitter", position = [8.5, 4], direction = "east" }, { name = "splitter", position = [8.5, 11], direction = "east" }, { name = "splitter", position = [14.5, 8], direction = "west" }]

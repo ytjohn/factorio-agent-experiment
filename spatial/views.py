@@ -29,7 +29,9 @@ CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 e
                "is the side it picks up from; it drops on the opposite side. A mining drill's direction is the side "
                "it outputs to. A pipe-to-ground's direction is the side its above-ground connection is on; it connects "
                "underground to the next pipe-to-ground beyond it on the opposite side. An assembling machine is placed "
-               "with a recipe (\"recipe\": \"automation-science-pack\").")
+               "with a recipe (\"recipe\": \"automation-science-pack\"). A splitter's left and right are as seen looking the way "
+               "it faces; it can be placed with \"output_priority\" (left or right) and a \"filter\" (an item name, which "
+               "needs an output_priority).")
 
 
 def _fmt(d: dict) -> str:
@@ -59,6 +61,9 @@ def details(view: dict) -> list[str]:
             s += f", outputs onto tile {_tile(e['drop'])}"
         if "left" in e and (e["left"] or e["right"]):
             s += f", left lane: {_fmt(e['left'])}; right lane: {_fmt(e['right'])}"
+        if e["type"] == "splitter" and e.get("out_pri") not in (None, "none"):
+            s += (f", filter {e['filter']} to its {e['out_pri']} output, everything else to the other" if e.get("filter")
+                  else f", output priority {e['out_pri']}")
         if e["type"] == "assembling-machine":
             s += f", recipe: {e.get('recipe') or 'none'}"
         if e.get("fluid") is not None and "fluid" in e:

@@ -6,7 +6,7 @@ import hashlib
 
 from views import ALERT_STATUS, CONVENTIONS
 
-VIEW_VERSION = "alerts-2-lanes-fluids-long"   # bump when what a view shows changes (part of the prompt hash)
+VIEW_VERSION = "alerts-2-lanes-fluids-long-splitters"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
@@ -22,7 +22,9 @@ RULES = """Game mechanics:
   it puts the item on the belt's far lane. Inserters need electric power.
 - An underground belt is a pair: an input end where items go under, and an output end, at most 4 tiles apart
   (5 tiles from end to end), in a straight line, both facing the flow. Anything can be between them.
-- A splitter takes up to two belts in and spreads the items across its two outputs. It does not sort by item.
+- A splitter takes up to two belts in and spreads the items across its two outputs, keeping their lanes. With an
+  output priority it sends everything to that side while that side can take it. With a filter, the filtered item
+  goes only to the priority side and everything else only to the other side.
 - A mining drill drops what it mines onto the tile in front of it (its output side). An electric mining drill
   needs power.
 - Electric poles connect by wire to other poles within reach and power anything that overlaps their supply area:
@@ -79,7 +81,9 @@ PLACEMENT = {"type": "object", "properties": {
     "position": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
     "direction": {"type": "string", "enum": ["north", "east", "south", "west"]},
     "type": {"type": "string", "enum": ["input", "output"], "description": "underground belts only"},
-    "recipe": {"type": "string", "description": "assembling machines only"}},
+    "recipe": {"type": "string", "description": "assembling machines only"},
+    "output_priority": {"type": "string", "enum": ["left", "right"], "description": "splitters only"},
+    "filter": {"type": "string", "description": "splitters only: an item name; needs output_priority"}},
     "required": ["name", "position"]}
 
 TOOLS = [

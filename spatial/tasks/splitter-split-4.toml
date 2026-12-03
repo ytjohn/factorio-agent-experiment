@@ -1,0 +1,184 @@
+id = "splitter-split-4"
+title = "Split one belt four ways"
+goal = "Iron ore is dropped on (3.5,7.5). Using splitters, send it to all four belts starting at (19.5,1.5), (19.5,5.5), (19.5,9.5) and (19.5,13.5), so all four chests at x=22.5 get iron ore."
+area = [[0, 0], [24, 15]]
+ticks = 3600
+allowed = { "transport-belt" = 60, "splitter" = 3 }
+
+[[given]]
+name = "infinity-chest"
+position = [1.5, 7.5]
+infinity = { "iron-ore" = 50 }
+[[given]]
+name = "inserter"
+position = [2.5, 7.5]
+direction = "west"
+[[given]]
+name = "small-electric-pole"
+position = [2.5, 8.5]
+[[given]]
+name = "electric-energy-interface"
+position = [1, 10]
+
+[[given]]
+name = "transport-belt"
+position = [19.5, 1.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [20.5, 1.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [21.5, 1.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [22.5, 1.5]
+[[given]]
+name = "transport-belt"
+position = [19.5, 5.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [20.5, 5.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [21.5, 5.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [22.5, 5.5]
+[[given]]
+name = "transport-belt"
+position = [19.5, 9.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [20.5, 9.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [21.5, 9.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [22.5, 9.5]
+[[given]]
+name = "transport-belt"
+position = [19.5, 13.5]
+direction = "east"
+[[given]]
+name = "transport-belt"
+position = [20.5, 13.5]
+direction = "east"
+[[given]]
+name = "inserter"
+position = [21.5, 13.5]
+direction = "west"
+[[given]]
+name = "wooden-chest"
+position = [22.5, 13.5]
+[[given]]
+name = "medium-electric-pole"
+position = [21.5, 3.5]
+[[given]]
+name = "medium-electric-pole"
+position = [21.5, 11.5]
+[[given]]
+name = "electric-energy-interface"
+position = [23, 4]
+
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 1.5]
+item = "iron-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 5.5]
+item = "iron-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 9.5]
+item = "iron-ore"
+at_least = 2
+[[check]]
+kind = "items_in"
+entity = "wooden-chest"
+at = [22.5, 13.5]
+item = "iron-ore"
+at_least = 2
+
+[[solutions]]
+name = "reference"
+expect = "pass"
+lines = [{ name = "transport-belt", from = [3.5, 7.5], to = [5.5, 7.5] },
+         { name = "transport-belt", from = [7.5, 6.5], to = [8.5, 6.5] },
+         { name = "transport-belt", from = [9.5, 6.5], to = [9.5, 4.5] },
+         { name = "transport-belt", from = [9.5, 3.5], to = [11.5, 3.5] },
+         { name = "transport-belt", from = [13.5, 2.5], to = [14.5, 2.5] },
+         { name = "transport-belt", from = [15.5, 2.5], to = [15.5, 2.5], direction = "north" },
+         { name = "transport-belt", from = [15.5, 1.5], to = [18.5, 1.5] },
+         { name = "transport-belt", from = [13.5, 3.5], to = [14.5, 3.5] },
+         { name = "transport-belt", from = [15.5, 3.5], to = [15.5, 4.5] },
+         { name = "transport-belt", from = [15.5, 5.5], to = [18.5, 5.5] },
+         { name = "transport-belt", from = [7.5, 7.5], to = [8.5, 7.5] },
+         { name = "transport-belt", from = [9.5, 7.5], to = [9.5, 10.5] },
+         { name = "transport-belt", from = [9.5, 11.5], to = [11.5, 11.5] },
+         { name = "transport-belt", from = [13.5, 10.5], to = [14.5, 10.5] },
+         { name = "transport-belt", from = [15.5, 10.5], to = [15.5, 10.5], direction = "north" },
+         { name = "transport-belt", from = [15.5, 9.5], to = [18.5, 9.5] },
+         { name = "transport-belt", from = [13.5, 11.5], to = [14.5, 11.5] },
+         { name = "transport-belt", from = [15.5, 11.5], to = [15.5, 12.5] },
+         { name = "transport-belt", from = [15.5, 13.5], to = [18.5, 13.5] }]
+placements = [{ name = "splitter", position = [6.5, 7], direction = "east" }, { name = "splitter", position = [12.5, 3], direction = "east" }, { name = "splitter", position = [12.5, 11], direction = "east" }]
+
+[[solutions]]
+name = "two-splitters"
+expect = "fail"
+fails_on = ["items_in#4"]
+lines = [{ name = "transport-belt", from = [3.5, 7.5], to = [5.5, 7.5] },
+         { name = "transport-belt", from = [7.5, 6.5], to = [8.5, 6.5] },
+         { name = "transport-belt", from = [9.5, 6.5], to = [9.5, 4.5] },
+         { name = "transport-belt", from = [9.5, 3.5], to = [11.5, 3.5] },
+         { name = "transport-belt", from = [13.5, 2.5], to = [14.5, 2.5] },
+         { name = "transport-belt", from = [15.5, 2.5], to = [15.5, 2.5], direction = "north" },
+         { name = "transport-belt", from = [15.5, 1.5], to = [18.5, 1.5] },
+         { name = "transport-belt", from = [13.5, 3.5], to = [14.5, 3.5] },
+         { name = "transport-belt", from = [15.5, 3.5], to = [15.5, 4.5] },
+         { name = "transport-belt", from = [15.5, 5.5], to = [18.5, 5.5] },
+         { name = "transport-belt", from = [7.5, 7.5], to = [8.5, 7.5] },
+         { name = "transport-belt", from = [9.5, 7.5], to = [9.5, 8.5] },
+         { name = "transport-belt", from = [9.5, 9.5], to = [18.5, 9.5] }]
+placements = [{ name = "splitter", position = [6.5, 7], direction = "east" }, { name = "splitter", position = [12.5, 3], direction = "east" }]
+
+[[solutions]]
+name = "last-splitter-facing-back"
+expect = "fail"
+fails_on = ["items_in#3", "items_in#4"]
+lines = [{ name = "transport-belt", from = [3.5, 7.5], to = [5.5, 7.5] },
+         { name = "transport-belt", from = [7.5, 6.5], to = [8.5, 6.5] },
+         { name = "transport-belt", from = [9.5, 6.5], to = [9.5, 4.5] },
+         { name = "transport-belt", from = [9.5, 3.5], to = [11.5, 3.5] },
+         { name = "transport-belt", from = [13.5, 2.5], to = [14.5, 2.5] },
+         { name = "transport-belt", from = [15.5, 2.5], to = [15.5, 2.5], direction = "north" },
+         { name = "transport-belt", from = [15.5, 1.5], to = [18.5, 1.5] },
+         { name = "transport-belt", from = [13.5, 3.5], to = [14.5, 3.5] },
+         { name = "transport-belt", from = [15.5, 3.5], to = [15.5, 4.5] },
+         { name = "transport-belt", from = [15.5, 5.5], to = [18.5, 5.5] },
+         { name = "transport-belt", from = [7.5, 7.5], to = [8.5, 7.5] },
+         { name = "transport-belt", from = [9.5, 7.5], to = [9.5, 10.5] },
+         { name = "transport-belt", from = [9.5, 11.5], to = [11.5, 11.5] },
+         { name = "transport-belt", from = [13.5, 10.5], to = [14.5, 10.5] },
+         { name = "transport-belt", from = [15.5, 10.5], to = [15.5, 10.5], direction = "north" },
+         { name = "transport-belt", from = [15.5, 9.5], to = [18.5, 9.5] },
+         { name = "transport-belt", from = [13.5, 11.5], to = [14.5, 11.5] },
+         { name = "transport-belt", from = [15.5, 11.5], to = [15.5, 12.5] },
+         { name = "transport-belt", from = [15.5, 13.5], to = [18.5, 13.5] }]
+placements = [{ name = "splitter", position = [6.5, 7], direction = "east" }, { name = "splitter", position = [12.5, 3], direction = "east" }, { name = "splitter", position = [12.5, 11], direction = "west" }]

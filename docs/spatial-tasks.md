@@ -239,6 +239,36 @@ New in the grader:
 the grading run after submit, at the grader's 60x speed, a few seconds each. A look stays 30 game seconds, so the
 model sees the ore start to flow, not the full belt. No prompt or view changed.
 
+### Fourth task set: splitters (2026-12-03)
+
+The two splitter tasks above are one splitter each, and "spreads the items, doesn't sort" was all the rules said.
+This set covers what splitters are used for in a real build: splitting a belt several ways, merging several
+belts, sorting with a filter, and getting one lane's items onto both lanes.
+
+| id | goal | the rule it tests | wrong solutions (what they fail) |
+|---|---|---|---|
+| splitter-split-4 | one belt of iron ore to four chests at y 1.5, 5.5, 9.5, 13.5; 3 splitters | a tree of splitters: each output feeds the next splitter's input half | two splitters (the fourth chest gets nothing); the last splitter facing back |
+| splitter-merge-4 | iron, copper, coal and stone from four belts into one, all four reaching the end chest | merging by splitters; a splitter takes its two inputs in turn | side-loaded into one line (two ores never arrive, and too few splitters); the last splitter facing back |
+| splitter-filter | iron ore on one lane, copper on the other; only iron to the top chest, only copper to the bottom one | a filter sends its item to the priority side and the rest to the other; left and right are seen facing the splitter's way | no filter (both chests get both); the filter on the wrong side; a filter with no side (refused). Filtering copper to the right passes |
+| splitter-both-lanes | iron ore on one lane; iron on both lanes of the end belt | split, then side-load one output back onto the lane that's empty | side-loading onto the lane that already has ore; two outputs never joined; no splitter |
+
+Findings from writing the fixtures:
+- **A filterless splitter can sort by luck.** Iron and copper dropped alternately on one lane split exactly into
+  iron one way and copper the other, so the no-filter fixture passed. The ores now come on separate lanes, which a
+  plain splitter spreads to both sides.
+- **Side-loading starves.** A side-loaded belt waits for a gap in the lane it joins. Once the end of the line
+  backs up there are no gaps, and in the side-loaded merge two of the four ores never arrived. That's a real
+  reason to merge with splitters, besides the `placed` check.
+
+New in the grader:
+- **Placement fields `output_priority` (left or right) and `filter` (an item name) for splitters.** A filter
+  needs a side, as in the game's GUI. Placing the splitter again replaces it with the new settings. The view shows
+  them ("filter iron-ore to its left output, everything else to the other"); a mirror variant swaps the side.
+- **`items_in` takes `at_most`,** for "only iron in this chest".
+- **The rules line on splitters now says** that they keep lanes and what a priority and a filter do. The
+  conventions explain left and right on a splitter, and the place tool's schema lists the two fields. This
+  changes the prompt hash for every task (VIEW_VERSION `alerts-2-lanes-fluids-long-splitters`).
+
 ### Variants (2026-11-28)
 
 `task~op` loads a task transformed (task.py `transform`); ops compose (`belt-turn~mx~my` is the task turned half
@@ -254,7 +284,7 @@ Everything with a position is transformed: given entities, resources, obstacles,
 fixtures' placements and lines (a line gets an explicit direction, so a one-tile line turns with it), and
 coordinates written in the goal as `(x,y)`, `x=` and `y=`. A check naming a lane swaps it under a mirror.
 
-The fixtures run in every variant (`check_tasks.py`, 52 tasks in ~90 s before the miners; 64 in ~7 min with them), which tests the transform against the
+The fixtures run in every variant (`check_tasks.py`, 52 tasks in ~90 s before the miners; 64 in ~7 min with them, 80 with the splitter set), which tests the transform against the
 game. The game is not mirror-symmetric in two places it found:
 
 - The burner mining drill drops off its centre line, so a single mirror puts its drop a row away from the

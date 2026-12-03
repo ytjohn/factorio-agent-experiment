@@ -140,6 +140,8 @@ def transform(t: dict, op: str) -> dict:
             p["position"] = P(p["position"])
             if "direction" in p:
                 p["direction"] = D(p["direction"])
+            if "output_priority" in p and op in ("mx", "my"):
+                p["output_priority"] = {"left": "right", "right": "left"}[p["output_priority"]]
         for ln in sol.get("lines", []):
             d = ln.get("direction") or _line_direction(ln)
             ln["from"], ln["to"], ln["direction"] = P(ln["from"]), P(ln["to"]), D(d)
@@ -201,6 +203,10 @@ for i,p in pairs({placements}) do
     r.error='cannot place there: no ore in its mining area'
   else
     local e=s.create_entity(spec)
+    if e and (p.out_pri or p.filter) then
+      local ok=e.type=='splitter' and pcall(function() if p.out_pri then e.splitter_output_priority=p.out_pri end if p.filter then e.splitter_filter=p.filter end end)
+      if ok then r.output_priority=p.out_pri r.filter=p.filter else r.error=e.type=='splitter' and ('cannot set filter '..tostring(p.filter)) or 'only a splitter takes output_priority or filter' e.destroy() e=nil end
+    end
     if e and p.recipe then
       local ok=e.type=='assembling-machine' and pcall(function() e.set_recipe(p.recipe) end)
       if ok then r.recipe=p.recipe else e.destroy() e=nil r.error='cannot set recipe '..tostring(p.recipe)..' on '..p.name end
@@ -244,6 +250,8 @@ for _,e in pairs(s.find_entities_filtered{{area=A}}) do
       local bn=e.belt_neighbours o.outs=#bn.outputs o.ins={{}}
       for _,n in pairs(bn.inputs) do o.ins[#o.ins+1]=n.position end end
     if e.type=='underground-belt' then o.ug=e.belt_to_ground_type o.paired=e.underground_belt_neighbour~=nil end
+    if e.type=='splitter' then o.out_pri=e.splitter_output_priority local f=e.splitter_filter
+      if f then o.filter=type(f.name)=='string' and f.name or f.name.name end end
     if e.type=='inserter' then o.pickup=e.pickup_position o.drop=e.drop_position
       o.held=e.held_stack.valid_for_read and e.held_stack.name or nil end
     if e.type=='mining-drill' then o.drop=e.drop_position end
@@ -275,7 +283,7 @@ for i,c in pairs({checks}) do
   if c.kind=='items_in' then
     local e=at(c.at,c.entity)
     if not e then r.ok=false r.why='no '..tostring(c.entity)..' there'
-    else r.count=e.get_item_count(c.item) r.ok=r.count>=(c.at_least or 1) end
+    else r.count=e.get_item_count(c.item) if c.at_most then r.ok=r.count<=c.at_most else r.ok=r.count>=(c.at_least or 1) end end
   elseif c.kind=='lane_only' then
     local e=at(c.at)
     if not e or (e.type~='transport-belt' and e.type~='underground-belt' and e.type~='splitter') then r.ok=false r.why='no belt there'
@@ -443,6 +451,13 @@ class Attempt:
         recipe = p.get("recipe")
         if recipe is not None and not isinstance(recipe, str):
             return {"i": i, "name": name, "error": "recipe must be a string"}
+        pri, filt = p.get("output_priority"), p.get("filter")
+        if pri is not None and pri not in ("left", "right"):
+            return {"i": i, "name": name, "error": 'output_priority must be "left" or "right"'}
+        if filt is not None and not isinstance(filt, str):
+            return {"i": i, "name": name, "error": "filter must be an item name"}
+        if filt and not pri:
+            return {"i": i, "name": name, "error": "a filter needs output_priority: the side the filtered item goes to"}
         if name not in allowed:
             return {"i": i, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"}
         # Placing over your own entity of the same kind replaces it (turns a belt, swaps an underground's type),
@@ -460,6 +475,10 @@ class Attempt:
             spec["type"] = typ
         if recipe:
             spec["recipe"] = recipe
+        if pri:
+            spec["out_pri"] = pri
+        if filt:
+            spec["filter"] = filt
         r = self.g.lua(PLACE_LUA.format(surface=json.dumps(self.surface), placements=_lua_val([spec])))[0]
         r["i"] = i
         if r.get("replaced"):                  # the old one is gone whether or not the new one went down
@@ -512,7 +531,9 @@ class Attempt:
         """The model's current placements, as place() takes them."""
         return [{"name": p["name"], "position": [p["position"]["x"], p["position"]["y"]],
                  "direction": DIRNAME.get(p.get("direction")), **({"type": p["type"]} if p.get("type") else {}),
-                 **({"recipe": p["recipe"]} if p.get("recipe") else {})}
+                 **({"recipe": p["recipe"]} if p.get("recipe") else {}),
+                 **({"output_priority": p["output_priority"]} if p.get("output_priority") else {}),
+                 **({"filter": p["filter"]} if p.get("filter") else {})}
                 for p in self.mine.values()]
 
     def reset(self) -> "Attempt":
