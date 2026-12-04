@@ -857,3 +857,41 @@ What it gets right and wrong:
   - The other's last look showed the right lane empty, and it submitted claiming both lanes were full.
 - **split-4:** one attempt used up all 30 turns with nothing reaching any chest.
 
+
+## Qwen4-35B-A3B against Qwen3.6 (2026-12-04, `qwen4-hosted` via otari, grid, loop, 6 looks, notes, all variants, x3)
+
+Qwen4 35B-A3B shares Flash-Next's architecture. This run uses 8 of the 13 tasks Qwen3.6-35B-A3B ran on 2026-11-29:
+its weakest ones, plus belt-straight. Results are in rows 20261204T123846, T123851 and T123856, with no ERROR rows.
+
+| task | Qwen4 | Qwen3.6 | Flash-Next |
+|---|---|---|---|
+| pipe-cross | 12/12 | 6/12 | 12/12 |
+| underground-obstacle | 12/12 | 6/12 | 12/12 |
+| belt-straight | 11/12 | 8/12 | 12/12 |
+| red-science | 8/12 | 3/12 | 12/12 |
+| two-items-two-ports | 6/12 | 0/12 | 12/12 |
+| sideload-lane | 6/12 | 1/12 | 12/12 |
+| splitter-merge | 5/12 | 1/12 | 7/12 (12/12 on 2026-12-03) |
+| splitter-split | 1/12 | 2/12 | 12/12 |
+| passed | 61/96 | 27/96 | |
+
+|  | Qwen4 | Qwen3.6 (same 8 tasks) |
+|---|---|---|
+| mean turns, looks | 11.0, 3.0 | 18.0, 3.3 |
+| used all 30 turns | 7 | 28 |
+| failures it submitted | 29 of 35 | 44 of 69 |
+| tokens in / out | 8.0M / 1.5M | 16.4M / 7.0M |
+| hours of attempts | 3.6 | 9.7 |
+| about | $2 | $8 |
+
+- **More than twice the passes, at a quarter of the cost.** It's also faster and uses fewer turns.
+- **It still submits wrong builds.** 29 of its 35 failures were submitted. In two-items-two-ports it lays the
+  two straight rows that 3.6 did, and submits after its own look shows each port getting the wrong item.
+- **splitter-split, 1/12, is its one weak spot.** Most failures have branches that don't connect to the
+  splitter's outputs. In 3 it set `output_priority: left` on a plain split: everything goes to the priority
+  side, which the end inserter keeps from backing up, so the other chest gets nothing. That field and its
+  one-line mention in the conventions were added on 2026-12-03, so 3.6 never had the option. The prompt
+  otherwise matches 3.6's run apart from that line and the tool field.
+- **The longer grading run doesn't favor Qwen4.** splitter-merge and splitter-split now grade over 5400 ticks
+  instead of 1800. Regraded at 5400, none of 3.6's 21 failed splitter builds pass.
+- No variant is harder than another (15, 16, 15, 15 of 24).
