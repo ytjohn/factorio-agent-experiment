@@ -895,3 +895,11 @@ its weakest ones, plus belt-straight. Results are in rows 20261204T123846, T1238
 - **The longer grading run doesn't favor Qwen4.** splitter-merge and splitter-split now grade over 5400 ticks
   instead of 1800. Regraded at 5400, none of 3.6's 21 failed splitter builds pass.
 - No variant is harder than another (15, 16, 15, 15 of 24).
+
+Replays (`spatial/replays/`; all four rebuild exactly):
+- **two-items-two-ports~shift-1, fail:** the two straight rows in one place call, then one look that shows each
+  port getting the wrong item. It submits 12 s in.
+- **sideload-lane~shift-2, pass:** 6 looks and 22 turns to find the side-load, the task where 3.6 went 1/12.
+- **splitter-split~mx-0, fail:** a splitter with `output_priority: left`. The left chest fills and the right gets
+  nothing, and its notes explain priority as overflow.
+- **red-science~mx-0, pass:** 4 turns and 12 s, the same attempt as 3.6's red-science replay.
