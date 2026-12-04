@@ -2,7 +2,7 @@ id = "splitter-split"
 title = "Split one belt into two"
 goal = "Iron ore is dropped on (3.5,5.5). Using the splitter, send it to both the belt starting at (14.5,2.5) and the belt starting at (14.5,8.5), so both chests, (17.5,2.5) and (17.5,8.5), get iron ore."
 area = [[0, 0], [19, 11]]
-ticks = 1800
+ticks = 5400
 allowed = { "transport-belt" = 30, "splitter" = 1 }
 
 [[given]]

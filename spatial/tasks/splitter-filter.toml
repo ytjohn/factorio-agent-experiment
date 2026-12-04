@@ -2,7 +2,7 @@ id = "splitter-filter"
 title = "Sort a mixed belt with a filter splitter"
 goal = "Iron ore is dropped on (3.5,5.5) and copper ore on (5.5,5.5), one on each lane. Using the splitter, send only iron ore to the chest at (17.5,2.5), through the belt starting at (14.5,2.5), and only copper ore to the chest at (17.5,8.5), through the belt starting at (14.5,8.5)."
 area = [[0, 0], [19, 11]]
-ticks = 2400
+ticks = 5400
 allowed = { "transport-belt" = 30, "splitter" = 1 }
 
 [[given]]

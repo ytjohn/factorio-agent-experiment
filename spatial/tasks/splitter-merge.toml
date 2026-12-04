@@ -2,7 +2,7 @@ id = "splitter-merge"
 title = "Join two belts with a splitter"
 goal = "Iron ore is dropped on (3.5,2.5) and copper ore on (3.5,8.5). Join the two into the belt that starts at (12.5,5.5), using the splitter, so both reach the chest at (17.5,5.5)."
 area = [[0, 0], [19, 11]]
-ticks = 1800
+ticks = 5400
 allowed = { "transport-belt" = 30, "splitter" = 1 }
 
 [[given]]

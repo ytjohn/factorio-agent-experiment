@@ -256,9 +256,10 @@ Findings from writing the fixtures:
 - **A filterless splitter can sort by luck.** Iron and copper dropped alternately on one lane split exactly into
   iron one way and copper the other, so the no-filter fixture passed. The ores now come on separate lanes, which a
   plain splitter spreads to both sides.
-- **Side-loading starves.** A side-loaded belt waits for a gap in the lane it joins. Once the end of the line
-  backs up there are no gaps, and in the side-loaded merge two of the four ores never arrived. That's a real
-  reason to merge with splitters, besides the `placed` check.
+- **Side-loading can starve.** A side-loaded belt waits for a gap in the lane it joins. Once the end of the line
+  backs up there are no gaps, and in the fixture's side-loaded merge two of the four ores never arrived. That
+  depends on the layout: Flash-Next built two side-loaded merges that got all four ores to the chest, so the
+  `placed` check is what fails a merge without splitters.
 
 New in the grader:
 - **Placement fields `output_priority` (left or right) and `filter` (an item name) for splitters.** A filter
@@ -813,3 +814,46 @@ T223956, commit 48a6ef0. As graded then, 34/36; with the `belt_full` fix below, 
 So the miners are in reach for Flash-Next, unlike the multi-body workshop levels. Harder versions would need
 obstacles in the patch, a patch too tall for one belt, or a second ore. The splitter task from the earlier
 spatial set is where it struggled before; a city-block miner build would need that next.
+
+## Opus reference on the splitters (2026-12-03, Opus 5.5, grid, loop, 6 looks, notes, x1)
+
+4/4 (T115730): splitter-split-4, splitter-merge-4, splitter-filter and splitter-both-lanes. Each took one place
+call, one look and no placement errors, in 18-32 s. The builds are real: the filter task set an iron filter to
+the left output, and each tree used 3 splitters. The new placement fields work.
+
+## Flash-Next on the splitters (2026-12-03, Qwen Flash-Next, grid, loop, 6 looks, notes, all variants, x3)
+
+The four new tasks and the two older ones (T115927). 58/72 as graded then; 62/72 after the grading-run fix below.
+
+| task | as graded | at 5400 ticks | earlier (2026-11-28) |
+|---|---|---|---|
+| splitter-filter | 12/12 | 12/12 | new |
+| splitter-split | 12/12 | 12/12 | 12/12 |
+| splitter-merge | 10/12 | 12/12 | 9/12 |
+| splitter-split-4 | 11/12 | 11/12 | new |
+| splitter-both-lanes | 8/12 | 10/12 | new |
+| splitter-merge-4 | 5/12 | 5/12 | new |
+
+**The grading run was too short.** A look runs 30 s on the same surface, so after a few looks a build has had
+minutes. The grade rebuilds from scratch and ran only the task's `ticks`. Two both-lanes builds filled both
+lanes by 3600 ticks against 2400 graded. Two splitter-merge builds had 1 ore of 2 at 1800 ticks and pass with
+more. All six splitter tasks now run 5400 ticks (90 s, a few seconds at 60x). Every fixture still gives its
+stated result. Regraded, exactly those four attempts flip to pass, and no pass turns into a fail. Every other
+failure also fails at 9000 ticks.
+
+What it gets right and wrong:
+- **Filters: 12/12.** The field and "left as seen facing the splitter's way" were enough, with no rules text
+  (this run uses `rules none`).
+- **merge-4 is the hard one.** Of the 7 failures:
+  - 2 got all four ores to the chest by side-loading, with no splitters. They ignored "Using splitters", so they
+    fail the `placed` check only.
+  - 4 had ores never arriving, three of them with too few splitters as well. One of the four side-loaded
+    everything and lost two ores, as in the fixture. One used up all 30 turns (41 min), another 25 (19 min).
+  - 1 got three of the four ores to the chest.
+- **both-lanes, the 2 real failures:**
+  - One build's last look showed 4/4, but the left-lane ore was left over from an earlier layout (nothing takes
+    ore off the end). It didn't reset after rebuilding. Its final join had nothing coming in from behind, which
+    makes it a corner, and a corner keeps the ore's lane, so all the ore stayed on one lane.
+  - The other's last look showed the right lane empty, and it submitted claiming both lanes were full.
+- **split-4:** one attempt used up all 30 turns with nothing reaching any chest.
+

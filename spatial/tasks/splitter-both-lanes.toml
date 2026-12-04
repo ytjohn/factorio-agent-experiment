@@ -2,7 +2,7 @@ id = "splitter-both-lanes"
 title = "Iron ore onto both lanes"
 goal = "Iron ore is dropped on one lane of the belt at (3.5,5.5). Using the splitter, get iron ore onto both lanes of the belt that runs from (13.5,5.5) to (16.5,5.5)."
 area = [[0, 0], [19, 11]]
-ticks = 2400
+ticks = 5400
 allowed = { "transport-belt" = 30, "splitter" = 1 }
 
 [[given]]
