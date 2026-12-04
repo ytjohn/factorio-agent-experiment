@@ -578,3 +578,35 @@ Qwen4 used 9.7M tokens in and 1.1M out over 3 hours of attempts, against Flash-N
 
 For gothmud, Qwen4 handles single-body sequences well and long multi-body planning poorly. Flash-Next is
 better here, as it was on the spatial tasks.
+
+## Replays (2026-12-04)
+
+`workshop/replay.py` writes a page that steps through a recorded attempt, like the spatial replays:
+
+    .venv/bin/python workshop/replay.py workshop/results/<run>/<task>-<repeat>.json
+
+**How it works.** It doesn't redraw the record. It re-runs run.py's own loop on a fresh grader, with a stand-in
+model that gives back the recorded replies in order. While the game runs between turns, it keeps a frame every
+game second. The page shows:
+- the workshop with the bodies and their trails, and what each machine and chest holds;
+- the model's words, its thinking, each call and what came back (refused calls in red);
+- the view it was shown, and the final checks.
+
+**Checking against the record.** Each tool result and view is compared with the record. An attempt is built
+where the original was (its origin moves along the map with each attempt the grader ran before it), otherwise
+walking paths round differently.
+
+**When replays drift.** Five of the six replays below are exact. The W6 jobs one drifts by 3 results: a body
+ends up at a different point in its job, and then a machine's contents differ. A likely cause is pathfinder
+state the original grader carried over from earlier attempts; this isn't proven. The page says when a replay
+differs from the record.
+
+| replay | what it shows |
+|---|---|
+| Flash-Next W7 jobs #0, pass | agent_1 on repeating plates-east jobs (9, then 7, then 4 passes) while agent_2 runs gears to out-chest: the pattern W7 asks for |
+| Qwen4 W7 jobs #2, fail | at 90 s agent_1 stands idle with 10 plates while gear-asm is short of plates; 6 of its 10 refused calls are jobs with `repeat` sent as a string |
+| Qwen4 W7 hand #1, fail | 97 of 100 gears delivered by hand in 11 turns |
+| Qwen4 W3-2 hand #1, fail | two bodies, smelting and assembling: the cable and gears come up short |
+| Qwen4 W6 hand #0, pass | green science by hand |
+| Qwen4 W6 jobs #2, fail | one green science pack in the chest (drifts 3 results from the record) |
+

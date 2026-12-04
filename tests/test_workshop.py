@@ -395,3 +395,52 @@ def test_a_task_caps_the_turns_and_sets_the_check_in(g):
         assert meta["turns"] == 2 and meta["check_in"] == 3600
     finally:
         a.close()
+
+
+_spec = importlib.util.spec_from_file_location("workshop_replay", WS / "replay.py")
+RP = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(RP)
+
+
+def test_a_recorded_model_gives_back_its_turns_in_order_then_stops():
+    seen = []
+    m = RP.RecordedModel([{"role": "user", "content": "goal"},
+                          {"role": "assistant", "content": "a", "tool_calls": [{"id": "c0"}]},
+                          {"role": "tool", "content": "done"},
+                          {"role": "assistant", "content": "b", "reasoning": "hmm"}],
+                         on_turn=lambda n, msg: seen.append(n))
+    first, second = (m.chat([], None)["choices"][0]["message"] for _ in range(2))
+    assert first["content"] == "a" and first["tool_calls"] == [{"id": "c0"}]
+    assert second["content"] == "b" and second["reasoning"] == "hmm" and "tool_calls" not in second
+    assert seen == [1, 2]
+    with pytest.raises(RP.OutOfRecord):
+        m.chat([], None)
+
+
+@pytest.mark.grader
+def test_a_replay_rebuilds_the_attempt_exactly(g, tmp_path):
+    model = FakeModel([
+        [("set_recipe", J(body="agent_1", machine="gear-asm", recipe="iron-gear-wheel")),
+         ("take", J(body="agent_1", **{"from": "plate-chest"}, item="iron-plate", count=20)),
+         ("put", J(body="agent_1", into="gear-asm", item="iron-plate")),
+         ("wait", J(body="agent_1", machine="gear-asm", output="iron-gear-wheel", at_least=10))],
+        [("take", J(body="agent_1", **{"from": "gear-asm"}, item="iron-gear-wheel")),
+         ("put", J(body="agent_1", into="out-chest", item="iron-gear-wheel"))],
+        [("submit", "{}")]])
+    log, meta = [], {}
+    a = R.run_loop(g, model, W.load("w1-assembler"), log, meta)
+    try:
+        passed = a.grade()["passed"]
+    finally:
+        a.close()
+    rec = tmp_path / "run" / "w1-assembler-0.json"
+    rec.parent.mkdir()
+    rec.write_text(json.dumps({"row": {"task": "w1-assembler", "repeat": 0, "model": "scripted", "arm": "hand",
+                                       "memory": "notes", "passed": passed}, "messages": log}))
+    page = RP.export(rec, tmp_path / "page.html", PORT + 8)
+    text = page.read_text()
+    data = json.loads(text.split("const D = ", 1)[1].split(";\nconst $", 1)[0])
+    assert data["mismatches"] == 0 and data["error"] is None
+    kinds = [s["kind"] for s in data["steps"]]
+    assert kinds[0] == "start" and kinds.count("turn") == 3 and "frame" in kinds and kinds[-1] == "grade"
+    assert data["steps"][-1]["grade"]["passed"] is True
