@@ -544,3 +544,37 @@ Hand T011400, jobs T014000, commit add39fa.
 - **So jobs keep a place**, on tasks that are long and repetitive with a turn cap. The next step from the W7 plan
   applies: make jobs forgiving, so that a take finding nothing is skipped or waits instead of counting toward
   stuck. That fits the wake-conditions decision. It waits for a go-ahead.
+
+## Qwen4-35B-A3B on the ladder (2026-12-04, `qwen4-hosted` via otari, both arms, notes, x3)
+
+W0 to W7 without the surplus variants, 3 attempts per task and arm. Rows 20261204T160946 (hand) and T160951 (jobs).
+Flash-Next's column adds up all its runs on these tasks, some on earlier harness versions, so read it as a guide.
+
+| task | Qwen4 hand | Flash-Next hand | Qwen4 jobs | Flash-Next jobs |
+|---|---|---|---|---|
+| W0, W1, W2, W3, W4 | 15/15 | 35/36 | 14/15 | 42/45 |
+| W3-2 (two bodies) | 0/3 | 3/6 | 1/3 | 2/9 |
+| W5 | 3/3 | 5/6 | 2/3 | 7/9 |
+| W5-2 (two bodies) | 1/3 | 5/6 | 0/3 | 2/6 |
+| W6 | 3/3 | 5/6 | 0/3 | 7/9 |
+| W6-2 (two bodies) | 0/3 | 3/6 | 0/3 | 1/6 |
+| W6-3 (exact plates) | 0/3 | 0/6 | 0/3 | 1/6 |
+| W7 (12 turns) | 0/3 | 2/3 | 0/3 | 3/3 |
+| passed | 22/36 | 58/75 | 17/36 | 65/93 |
+
+Qwen4 used 9.7M tokens in and 1.1M out over 3 hours of attempts, against Flash-Next's 10.4M and 4.7M over 20 hours.
+
+- **The single-body levels are solid: 29/30 across W0 to W4.** Hand play holds up to W6 (3/3).
+- **Everything past that fails.** Qwen4 is 2/30 on the multi-body levels, W6-3 and W7, against Flash-Next's 22/57.
+  - W6 and W6-2 mostly run out of game time with the chain half built (0 to 7 science packs).
+  - W7 with jobs made 74 to 123 gears and delivered 0 to 73.
+  - W7 by hand got 97 of 100 into the chest once.
+- **Jobs do worse than hand again (17 against 22),** as with Flash-Next.
+- **It sends `repeat` as a string.** 22 job calls gave "True", "4" and the like. The harness refuses those as
+  malformed; the model often sent them again, and in W7 they were most of the refusals (21). Accepting
+  "true"/"false" and numeric strings would be a small change, but it isn't what sank W7.
+- **It's fast and spends few output tokens.** It stops early rather than checking its work: 13 failures
+  were submitted, and 14 ran out of game time.
+
+For gothmud, Qwen4 handles single-body sequences well and long multi-body planning poorly. Flash-Next is
+better here, as it was on the spatial tasks.
