@@ -579,6 +579,35 @@ Qwen4 used 9.7M tokens in and 1.1M out over 3 hours of attempts, against Flash-N
 For gothmud, Qwen4 handles single-body sequences well and long multi-body planning poorly. Flash-Next is
 better here, as it was on the spatial tasks.
 
+## Qwen4-35B-A3B local on fran (2026-12-05, llama.cpp Q8_0, both arms, notes, x3)
+
+The same 12 tasks as the hosted run, served by llama.cpp v1.1.1 (HIP, gfx1151) on fran: ggml-org Q8_0 with its
+MTP draft head, 2 slots, `OTARI_BASE_URL=http://localhost:8090/v1`, model `qwen4-q8`. Effort `low`: the Qwen4
+template knows only low/high/xhigh/off and llama-server refuses `medium` (400); hosted `medium` reasons about as
+long as `low`. Rows 20261205T180732, T214057 and T222351 (hand and jobs); T180732 also holds W6-3 x1.25 rows
+from a launch without `--tasks`, which are left out below.
+
+| task | local hand | hosted hand | local jobs | hosted jobs |
+|---|---|---|---|---|
+| W0, W1, W2, W3, W4 | 14/15 | 15/15 | 12/15 | 14/15 |
+| W3-2 (two bodies) | 0/3 | 0/3 | 0/3 | 1/3 |
+| W5 | 3/3 | 3/3 | 1/3 | 2/3 |
+| W5-2 (two bodies) | 0/3 | 1/3 | 0/3 | 0/3 |
+| W6 | 3/3 | 3/3 | **1/3** | 0/3 |
+| W6-2 (two bodies) | 0/3 | 0/3 | 0/3 | 0/3 |
+| W6-3 (exact plates) | 0/3 (1 error) | 0/3 | 0/3 | 0/3 |
+| W7 (12 turns) | 0/3 | 0/3 | **1/3** | 0/3 |
+| passed | 20/36 | 22/36 | 15/36 | 17/36 |
+
+- **The quant plays like the hosted model,** two attempts behind in each arm, within the noise of three repeats.
+  Same shape: single-body levels pass, multi-body levels fail. It took one W6 and one W7 with jobs where hosted
+  took none.
+- **It is slower:** median attempt 211 s by hand and 215 s with jobs, against 122 s and 85 s hosted. Decode is
+  ~30-40 tok/s with both slots busy, and W6-3 attempts generate 25k-95k tokens, so one attempt can take an hour.
+- **llama-server refuses a history holding a tool call with truncated JSON arguments** (HTTP 500, "Failed to
+  parse tool call arguments as JSON"), on every retry, so the attempt dies (W6-3 hand #0). Hosted endpoints pass
+  the string through. Before fran serves real sessions, the harness should repair or drop such arguments.
+
 ## Replays (2026-12-04)
 
 `workshop/replay.py` writes a page that steps through a recorded attempt, like the spatial replays:
