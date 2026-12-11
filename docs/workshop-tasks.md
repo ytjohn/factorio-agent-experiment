@@ -629,6 +629,29 @@ Rows 20261210T221716 (hand and jobs).
 - By hand it can't keep pace: each turn moves one load, and 12 turns aren't enough for 100 gears.
 - Attempts take 2-12 min (137-727 s), between hosted and fran.
 
+## Qwen4 on axel, the whole ladder (2026-12-10, vLLM FP8, both arms, notes, x3)
+
+With the repeat fix, the same 12 tasks as the hosted run. Rows 20261210T225143 (hand and jobs). Effort sent: low.
+
+| task | axel hand | hosted hand | axel jobs | hosted jobs |
+|---|---|---|---|---|
+| W0, W1, W2, W3, W4 | 15/15 | 15/15 | 13/15 | 14/15 |
+| W3-2 (two bodies) | 0/3 | 0/3 | 0/3 | 1/3 |
+| W5 | 3/3 | 3/3 | 3/3 | 2/3 |
+| W5-2 (two bodies) | 0/3 | 1/3 | 0/3 | 0/3 |
+| W6 | 3/3 | 3/3 | 0/3 | 0/3 |
+| W6-2 (two bodies) | 0/3 | 0/3 | 0/3 | 0/3 |
+| W6-3 (exact plates) | 0/3 | 0/3 | 0/3 | 0/3 |
+| W7 (12 turns) | 1/3 | 0/3 | **3/3** | 0/3 |
+| passed | 22/36 | 22/36 | **19/36** | 17/36 |
+
+- **W7 with jobs went 3/3**, from 0/3 hosted: the repeat fix. With the W7-only run above, 5/6 on axel.
+- **Otherwise the same model:** the single-body levels pass and the multi-body levels fail, in both arms.
+- **Refused calls with jobs fell from 58 to 48**, and none are about the form of a job any more: 16 are a new job
+  for a body already on one (cancel it first), 6 a walk to a name that isn't given, 3 a step out of reach.
+- Median attempt 197 s by hand and 155 s with jobs, against 99 s and 84 s hosted (three runs shared the server).
+  No errors.
+
 ## Replays (2026-12-04)
 
 `workshop/replay.py` writes a page that steps through a recorded attempt, like the spatial replays:
