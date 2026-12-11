@@ -906,3 +906,28 @@ Replays (`spatial/replays/`; all four rebuild exactly):
 - **splitter-split~mx-0, fail:** a splitter with `output_priority: left`. The left chest fills and the right gets
   nothing, and its notes explain priority as overflow.
 - **red-science~mx-0, pass:** 4 turns and 12 s, the same attempt as 3.6's red-science replay.
+
+## Qwen4 on axel on the splitters (2026-12-10, `axel-qwen4`, vLLM FP8, grid, loop, 6 looks, notes, all variants, x3)
+
+The six splitter tasks after the leftover-items note (a new prompt hash), run T225143, effort low. 15/72, against
+Flash-Next's 62/72 on the old prompt.
+
+| task | axel Qwen4 | Flash-Next | median attempt |
+|---|---|---|---|
+| splitter-both-lanes | 7/12 | 10/12 | 346 s |
+| splitter-filter | 3/12 | 12/12 | 313 s |
+| splitter-split | 2/12 | 12/12 (hosted Qwen4 1/12) | 384 s |
+| splitter-merge | 2/12 | 12/12 | 229 s |
+| splitter-split-4 | 1/12 | 11/12 | 655 s |
+| splitter-merge-4 | 0/12 | 5/12 | 741 s |
+
+- **Splitters are a real weak spot for Qwen4, not the new note.** Hosted Qwen4 already went 1/12 on splitter-split
+  before the note. Of the 57 failures, 40 were submitted with ore not arriving and 17 ran out of turns; none
+  had a placement error at the end.
+- **It submits on the wrong evidence.** In the splitter-merge failures read, a feed belt points away from the
+  splitter (the view lists it as a belt end holding ore) and the inserters at the sources show
+  `waiting_for_space_in_destination`; it reads that as "items reaching the chest" and submits with none there.
+- **The note took:** it reset in 51/72 attempts (Flash-Next 13/72 on the old prompt). Both-lanes, where the note
+  came from, is its best task.
+- Slow: the four-way tasks run 30 turns at up to 33 min an attempt. No errors.
+
