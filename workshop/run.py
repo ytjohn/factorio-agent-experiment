@@ -8,7 +8,8 @@ jobs (the hand arm's tools plus job, cancel and pass_time: a body runs a list of
 A turn's tool calls are orders, queued per body in the order given. After the turn the game runs (it is paused
 while the model thinks) until a body that had orders finishes them or fails a step, or time is up; then each call
 gets its step's outcome, and the model a fresh view. Results: workshop/results/<run>.jsonl, one row per attempt;
-transcripts in workshop/results/<run>/. The model clients are spatial/run.py's (otari, OpenRouter, claude-*).
+transcripts in workshop/results/<run>/. The model clients are spatial/run.py's (otari, OpenRouter, claude-*); a pi
+provider name (--model axel-qwen4) is called at the endpoint ~/.pi/agent/models.json gives it, with no doppler.
 """
 
 from __future__ import annotations
@@ -312,7 +313,7 @@ def main() -> int:
                 finally:
                     if att is not None:
                         _close(att)
-                row = {"run": run_id, "model": a.model, "arm": a.arm, "memory": a.memory, "effort": a.effort or None,
+                row = {"run": run_id, "model": a.model, "arm": a.arm, "memory": a.memory, "effort": model.effort or None,
                        "task": tid, "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "credit": res.get("credit"), "ticks": res.get("ticks"), **meta,
                        "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm, meta.get("check_in", round(a.check_in * 60))), "commit": commit,

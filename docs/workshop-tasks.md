@@ -608,6 +608,27 @@ from a launch without `--tasks`, which are left out below.
   parse tool call arguments as JSON"), on every retry, so the attempt dies (W6-3 hand #0). Hosted endpoints pass
   the string through. Before fran serves real sessions, the harness should repair or drop such arguments.
 
+## Qwen4 on axel, W7 after the repeat fix (2026-12-10, vLLM FP8, both arms, notes, x3)
+
+Two harness changes before this run:
+- **A job's `repeat` given as text is read as its value** (`"true"`, `"false"`, `"4"`; shop._repeat). Qwen4 sent it
+  as a string in every jobs run so far, and those jobs were refused (22 calls in the hosted run).
+- **`--model axel-qwen4`** calls the provider pi's ~/.pi/agent/models.json names, at its own endpoint, key and
+  `thinkingLevelMap` (the server refuses `medium`; the map sends it as `low`), with no doppler. Served by vLLM from
+  the Qwen4-35B-A3B FP8 checkpoint. Rows now record the effort actually sent.
+
+Rows 20261210T221716 (hand and jobs).
+
+| W7 (12 turns) | axel | hosted | fran Q8 |
+|---|---|---|---|
+| hand | 0/3 (26, 26, 80 gears) | 0/3 | 0/3 |
+| jobs | **2/3** (100, 60, 100 gears) | 0/3 | 1/3 |
+
+- **Every jobs attempt sent `repeat: "true"`, 9 jobs in all**, now accepted. The two passes are each three or four
+  repeating jobs (plates to the gear assembler, gears to the out-chest) set up in six turns and left running.
+- By hand it can't keep pace: each turn moves one load, and 12 turns aren't enough for 100 gears.
+- Attempts take 2-12 min (137-727 s), between hosted and fran.
+
 ## Replays (2026-12-04)
 
 `workshop/replay.py` writes a page that steps through a recorded attempt, like the spatial replays:

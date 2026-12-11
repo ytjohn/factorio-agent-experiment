@@ -6,7 +6,7 @@ import hashlib
 
 from views import ALERT_STATUS, CONVENTIONS
 
-VIEW_VERSION = "alerts-2-lanes-fluids-long-splitters"   # bump when what a view shows changes (part of the prompt hash)
+VIEW_VERSION = "alerts-2-lanes-fluids-long-splitters-leftovers"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
@@ -99,7 +99,8 @@ TOOLS = [
                                       "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "reset", "description": "Clear every item from belts, the ground and "
                                       "machines, and put the given entities back as they started. Your placements "
-                                      "stay. Uses no game time and no look.",
+                                      "stay. Uses no game time and no look. Use it after changing the layout, so "
+                                      "the next look shows only what the new layout does.",
                                       "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "submit", "description": "Done: grade what is placed.",
                                       "parameters": {"type": "object", "properties": {}}}},

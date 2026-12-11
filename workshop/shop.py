@@ -36,6 +36,22 @@ REACH = 10                   # a character's reach_distance
 STOPPED = ("item_ingredient_shortage", "no_ingredients", "no_recipe", "no_fuel", "no_power")
 
 
+def _repeat(rep):
+    """A job's repeat as given, or read from text: "true"/"false" and "4" mean true, false and 4 (Qwen4 sends them
+    as strings, docs/workshop-tasks.md); anything else is left for the check to refuse."""
+    if isinstance(rep, str):
+        t = rep.strip().lower()
+        if t in ("true", "yes"):
+            return True
+        if t in ("false", "no", "once"):
+            return False
+        if t.isdigit():
+            return int(t)
+    if isinstance(rep, float) and rep.is_integer():
+        return int(rep)
+    return rep
+
+
 class StepError(Exception):
     pass
 
@@ -428,7 +444,7 @@ class Attempt:
             except StepError as exc:
                 raise StepError(f"step {i}: {exc}") from None
             clean.append(st)
-        rep = job.get("repeat", False)
+        rep = _repeat(job.get("repeat", False))
         if not (isinstance(rep, bool) or (isinstance(rep, int) and rep >= 1)):
             raise StepError("repeat is true (until stop_when or time is up), false (once), or a number of passes")
         stop = job.get("stop_when")

@@ -273,3 +273,15 @@ def test_a_splitter_filter_is_set_shown_and_kept_on_reset(g):
 def test_every_fixture_fails_for_its_stated_reason():
     # its own grader, on the next port: check_tasks starts one
     assert check_tasks.main([], port=PORT + 2) == 0
+
+
+def test_a_pi_provider_is_called_at_its_own_endpoint(tmp_path):
+    f = tmp_path / "models.json"
+    f.write_text(json.dumps({"providers": {
+        "axel-qwen4": {"api": "openai-completions", "apiKey": "vllm", "baseUrl": "http://axel:8000/v1/",
+                       "models": [{"id": "Qwen4-35B-A3B", "thinkingLevelMap": {"medium": "low"}}]},
+        "other": {"api": "anthropic-messages", "baseUrl": "http://x", "models": [{"id": "m"}]}}}))
+    assert R.pi_provider("axel-qwen4", f) == ("http://axel:8000/v1", "Qwen4-35B-A3B", "vllm", {"medium": "low"})
+    assert R.pi_provider("other", f) is None
+    assert R.pi_provider("m5cave:flashnext-oq6e", f) is None
+    assert R.pi_provider("x", tmp_path / "missing.json") is None

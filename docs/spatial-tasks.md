@@ -854,6 +854,9 @@ What it gets right and wrong:
   - One build's last look showed 4/4, but the left-lane ore was left over from an earlier layout (nothing takes
     ore off the end). It didn't reset after rebuilding. Its final join had nothing coming in from behind, which
     makes it a corner, and a corner keeps the ore's lane, so all the ore stayed on one lane.
+    Since 2026-12-10 the conventions say items from an earlier layout stay until a reset, and `reset`'s
+    description says to use it after changing the layout (VIEW_VERSION `...-splitters-leftovers`, a new prompt
+    hash).
   - The other's last look showed the right lane empty, and it submitted claiming both lanes were full.
 - **split-4:** one attempt used up all 30 turns with nothing reaching any chest.
 

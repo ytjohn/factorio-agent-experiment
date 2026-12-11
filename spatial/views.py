@@ -31,7 +31,9 @@ CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 e
                "underground to the next pipe-to-ground beyond it on the opposite side. An assembling machine is placed "
                "with a recipe (\"recipe\": \"automation-science-pack\"). A splitter's left and right are as seen looking the way "
                "it faces; it can be placed with \"output_priority\" (left or right) and a \"filter\" (an item name, which "
-               "needs an output_priority).")
+               "needs an output_priority). Items stay where they are when you change the layout: ore left on a belt or in a "
+               "chest from an earlier layout is still there in the next look, and the grade runs your final layout "
+               "from empty, so use reset before judging a rebuilt layout by its look.")
 
 
 def _fmt(d: dict) -> str:

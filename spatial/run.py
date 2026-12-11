@@ -5,7 +5,8 @@
       .venv/bin/python spatial/run.py --model or-glm-flash --view grid --mode oneshot --rules none [--tasks a,b] [--repeat 1]
 
 Models go through otari's OpenAI-compatible API (GLM, local Qwen, others); claude-* models through the Anthropic SDK
-(claude_model.py, key ANTHROPIC_API_KEY). Each attempt's final placements are graded
+(claude_model.py, key ANTHROPIC_API_KEY). A provider named in ~/.pi/agent/models.json (axel-qwen4) is called at its
+own endpoint with its own key and effort map, with no doppler. Each attempt's final placements are graded
 on a fresh surface (so looking in loop mode doesn't change the grade). Results: spatial/results/<run>.jsonl, one row
 per attempt; transcripts in spatial/results/<run>/.
 """
@@ -37,22 +38,45 @@ MAX_TURNS = 30          # loop mode: model calls per attempt, whatever the look 
 LOOK_TICKS = 1800
 
 
+PI_MODELS = Path.home() / ".pi/agent/models.json"
+
+
+def pi_provider(name: str, path: Path = PI_MODELS) -> tuple[str, str, str, dict] | None:
+    """(base URL, model id, key, effort map) for a provider named in pi's models.json whose API is OpenAI-style (e.g.
+    axel-qwen4, a local vLLM), or None. The file is only read. A provider with several models answers with its first.
+    The effort map is the model's thinkingLevelMap (Qwen4's server takes low/high/xhigh/off and refuses medium)."""
+    try:
+        prov = json.loads(path.read_text()).get("providers", {}).get(name)
+    except (OSError, ValueError):
+        return None
+    if not prov or prov.get("api") != "openai-completions" or not prov.get("models"):
+        return None
+    m = prov["models"][0]
+    return prov["baseUrl"].rstrip("/"), m["id"], prov.get("apiKey") or "none", m.get("thinkingLevelMap") or {}
+
+
 class Model:
-    """One OpenAI-compatible chat endpoint (otari)."""
+    """One OpenAI-compatible chat endpoint: otari, or a pi provider called directly."""
 
     def __init__(self, name: str, effort: str | None, max_tokens: int):
         self.name, self.effort, self.max_tokens = name, effort, max_tokens
+        self.base, self.model = OTARI, name
+        direct = pi_provider(name)
+        if direct:            # a pi provider (~/.pi/agent/models.json) is called at its own endpoint, not through otari
+            self.base, self.model, self.key, levels = direct
+            self.effort = levels.get(effort, effort) if effort else effort
+            return
         self.key = os.environ.get("OTARI_FLEET_API_KEY")
         if not self.key:
             sys.exit("OTARI_FLEET_API_KEY not set: run under doppler (see the docstring)")
 
     def chat(self, messages: list, tools: list | None = None) -> dict:
-        body = {"model": self.name, "messages": messages, "max_tokens": self.max_tokens}
+        body = {"model": self.model, "messages": messages, "max_tokens": self.max_tokens}
         if self.effort:
             body["reasoning_effort"] = self.effort
         if tools:
             body["tools"] = tools
-        req = urllib.request.Request(f"{OTARI}/chat/completions", data=json.dumps(body).encode(),
+        req = urllib.request.Request(f"{self.base}/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Authorization": f"Bearer {self.key}",
                                               "Content-Type": "application/json"})
         # A model host that drops off the network (m5cave did, 2026-11-27) would otherwise fail every remaining
@@ -286,7 +310,7 @@ def main() -> int:
                     errors += 1
                 row = {"run": run_id, "model": a.model, "view": a.view, "mode": a.mode, "rules": a.rules,
                        "loops": a.loops if a.mode == "loop" else None,
-                       "memory": a.memory if a.mode == "loop" else None, "effort": a.effort or None,
+                       "memory": a.memory if a.mode == "loop" else None, "effort": model.effort or None,
                        "task": tid, "base": t["base"], "variant": t["variant"] or None,
                        "repeat": rep, "passed": res["passed"], "checks": res["checks"], "credit": res.get("credit"),
                        "placement_errors": len(res.get("placement_errors_final") or []), "placements": len(placements),

@@ -444,3 +444,9 @@ def test_a_replay_rebuilds_the_attempt_exactly(g, tmp_path):
     kinds = [s["kind"] for s in data["steps"]]
     assert kinds[0] == "start" and kinds.count("turn") == 3 and "frame" in kinds and kinds[-1] == "grade"
     assert data["steps"][-1]["grade"]["passed"] is True
+
+
+@pytest.mark.parametrize("given,read", [("True", True), (" true ", True), ("false", False), ("4", 4), (4.0, 4),
+                                        (True, True), (3, 3), ("often", "often"), ("-2", "-2")])
+def test_a_jobs_repeat_given_as_text_is_read_as_its_value(given, read):
+    assert W._repeat(given) == read
