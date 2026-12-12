@@ -301,6 +301,9 @@ def test_the_training_export_sends_history_as_the_model_saw_it_and_checks_starts
                       "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "look", "arguments": "{}"}}]}
     assert out[2] == {"role": "assistant", "content": "done"}
     assert E.as_sent(log, "thinking")[0]["content"] == "(My reasoning on this turn:)\nthink"
+    assert E.effort_for({"effort": "medium"}, "row") == "low"         # Qwen4 has no medium; axel's map sends low
+    assert E.effort_for({"effort": "high"}, "row") == "high"
+    assert E.effort_for({"effort": "high"}, "low") == "low"
     start = "(3.5,5.5) inserter facing south [no_power] (given, can't be moved)\n(4.5,5.5) transport-belt facing east"
     later = "(3.5,5.5) inserter facing south [working] (given, can't be moved)"
     assert E.fits("spatial", start, [{"role": "tool", "content": "placed"}, {"role": "tool", "content": later}])

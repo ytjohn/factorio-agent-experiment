@@ -8,19 +8,30 @@ learning (RL).
 |---|---|
 | `export.py` | the export; writes `training/data/<name>/` (kept out of git, like the transcripts it is made from) |
 | `render_heads.py` | rebuilds the start of a conversation with the harness code that made it (export.py runs it) |
+| `sft.py` | LoRA fine-tuning of Qwen4 on the SFT files with Unsloth, reporting to W&B; `--check` encodes only |
+| `wandb_evals.py` | logs graded runs to W&B Weave as evaluations (project `factorio`) |
+| `models.toml` | what each model alias in the results is (model, quant, where it ran); names models in W&B |
 
 ```
 .venv/bin/python training/export.py --name all --tokenizer http://axel:8000
 .venv/bin/python training/export.py --name qwen4 --models qwen4 --test-tasks w6-green-science
+uv run --with transformers --with tiktoken --with xgrammar training/sft.py --check --tokenizer <Qwen4 checkpoint dir>
+uv run training/wandb_evals.py --since 20261212                  # dry run; add --push under doppler to send
 ```
+
+The W&B key is `WANB_API_KEY` in Doppler (ytnoc/prd); the scripts take it or `WANDB_API_KEY`:
+`doppler run -p ytnoc -c prd --only-secrets WANB_API_KEY -- uv run training/wandb_evals.py --push`.
 
 ## The files
 
 - **`sft-train.jsonl`, `sft-test.jsonl`**: the passing attempts, one chat example per line:
   `{"messages": [...], "tools": [...], "meta": {...}}`. `messages` is the OpenAI chat format (system, user,
   assistant with `tool_calls`, tool) that Unsloth's and most trainers' chat templates take. Each assistant message
-  has its own thinking as `reasoning_content`. A Qwen template shows it for the last turn only, the way the model
-  saw its own history. An example ends on the model's last turn. `tools` is the tool list as sent; it is `null`
+  has its own thinking as `reasoning_content`; Qwen4's template renders it in `<think>` on every turn, so every
+  turn's thinking is trained. An example ends on the model's last turn. `reasoning_effort` is the level to render
+  it under (pass it as the template's `reasoning_effort`): Qwen4's template opens with "Reasoning effort is set to
+  ...", and says high when none is given. `--effort` sets one level for all examples (default low, how
+  axel-qwen4 is played), or `row` for the level each attempt was sent. `tools` is the tool list as sent; it is `null`
   for one-shot spatial attempts, which had none.
 - **`trajectories.jsonl`**: every graded attempt, passed or not, in the same form plus `reward` (1 passed, 0 not).
   `meta.checks_ok` / `meta.checks` give a partial score if wanted. Use it for RL baselines, rejection sampling and
@@ -30,7 +41,7 @@ learning (RL).
 - **`report.md`**: counts by model and split, what was left out and why, and token lengths.
 
 `meta` on each example: harness, task, base, variant, split, model, passed, checks_ok/checks, arm, mode, memory,
-turns, prompt hash, commit, run, repeat, how the head was got (`recorded`, `rebuilt (working tree)` or
+effort sent, turns, prompt hash, commit, run, repeat, how the head was got (`recorded`, `rebuilt (working tree)` or
 `rebuilt (<commit>)`), and tokens (with `--tokenizer`).
 
 ## The split
@@ -78,3 +89,34 @@ The export of 2026-12-11 (all models but Claude), from 2,432 graded attempts:
 That gives 1,109 SFT train and 133 test examples, and 2,139 trajectories.
 
 **Lengths** with Qwen4's chat template: of 1,242 passing attempts, 1,015 fit in 32k tokens and 1,161 in 64k.
+
+## Fine-tuning (`sft.py`)
+
+Each example is encoded with Qwen4's own chat encoder (`encoding_qwen4.py` in the checkpoint, loaded with
+`trust_remote_code`), which returns the token ids and the loss labels together. Only the model's turns are trained:
+its thinking, text and tool calls, not the system prompt, the views or the tool results (about 53% of the tokens).
+Every turn's thinking is kept (`preserve_thinking`), as the harness sends it back. Examples longer than `--max-len`
+are left out rather than cut, since a cut attempt no longer ends where it passed; so are examples the encoder
+can't render (a tool call cut off at the token cap and retried).
+
+With the 2026-12-12 export at `--max-len 16384`: 796 train and 71 test examples, 5.3M tokens, 2.8M trained.
+Mostly Flash-Next (362) and GLM (189); Qwen4's own passes are 147, most of them workshop (its spatial passes run
+long). `--models` narrows the sources; `--harness` one harness.
+
+The defaults follow Unsloth's Qwen4 guide: LoRA rank 16 on attention (`--experts` adds the routed experts), NF4
+experts (`--quant nf4`, about 42 GB at 1k tokens on Unsloth's numbers; memory grows with length, so measure on the
+box before a long run), lr 2e-4, batch 1 with 4-step accumulation. The adapter goes to `training/runs/<name>/`;
+`--gguf` also saves it as a GGUF LoRA for llama.cpp's `--lora`, so the base GGUF plus the adapter can be played
+through the harness and compared with the base alone on the same server.
+
+## Evaluations in W&B (`wandb_evals.py`)
+
+One Weave evaluation per results file. The model is named from `models.toml` with the harness settings, e.g.
+"Qwen4-35B-A3B FP8 @axel vLLM / jobs-mem-notes"; the alias, quant and host are its metadata. The dataset is the
+set of tasks the run attempted (`<harness>-<n>tasks-<hash>`), so runs on the same tasks line up under
+Evals -> Compare. Each attempt is a prediction (example id the task, trial index the repeat) with scores `passed`
+and `checks` (the fraction of grade checks met); its output is the row's stats (turns, tokens, time, ...), and the
+summary has the token and time totals. Weave records no token usage of its own for results logged afterwards.
+
+Runs already logged are listed in `training/data/wandb-logged.json` and skipped, so after new runs
+`wandb_evals.py --push` adds just those.

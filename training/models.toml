@@ -1,0 +1,73 @@
+# What each model name in the results is: the names are local aliases (otari routes, pi providers, local servers).
+# Used to name models in W&B (training/wandb_evals.py). Edit freely; an alias missing here is logged under its own name.
+#   model: the model itself; where: what served it; quant: weights as served ("" when not known)
+
+["m5cave:flashnext-oq6e"]
+model = "Qwen Flash-Next"
+where = "m5cave (local), via otari"
+quant = "oQ6e"
+
+["axel:flashnext-fp4"]
+model = "Qwen Flash-Next"
+where = "axel vLLM"
+quant = "FP4"
+
+["axel-qwen4"]
+model = "Qwen4-35B-A3B"
+where = "axel vLLM"
+quant = "FP8"
+
+["qwen4-q8"]
+model = "Qwen4-35B-A3B"
+where = "fran llama.cpp"
+quant = "Q8_0"
+
+["qwen4-hosted"]
+model = "Qwen4-35B-A3B"
+where = "hosted, via otari"
+quant = ""
+
+["or-glm-flash"]
+model = "GLM 5.3 Flash"
+where = "OpenRouter, via otari"
+quant = ""
+
+["openrouter:qwen/qwen3.6-35b-a3b"]
+model = "Qwen3.6-35B-A3B"
+where = "OpenRouter, via otari"
+quant = ""
+
+["openrouter:qwen/qwen3.5-9b"]
+model = "Qwen3.5-9B"
+where = "OpenRouter, via otari"
+quant = ""
+
+["openrouter:ibm-granite/granite-4.2-8b"]
+model = "Granite 4.2 8B"
+where = "OpenRouter, via otari"
+quant = ""
+
+["openrouter:thinkingmachines/inkling-2-mini"]
+model = "Inkling 2 mini"
+where = "OpenRouter, via otari"
+quant = ""
+
+["liquid/lfm-3-1.7b"]
+model = "LFM3 1.7B"
+where = "OpenRouter, via otari"
+quant = ""
+
+["raon-1-nano"]
+model = "Raon-1-nano (3B)"
+where = "fran llama.cpp"
+quant = "Q8_0"
+
+["claude-opus-5-5"]
+model = "Claude Opus 5.5"
+where = "Anthropic"
+quant = ""
+
+["claude-sonnet-5-5"]
+model = "Claude Sonnet 5.5"
+where = "Anthropic"
+quant = ""

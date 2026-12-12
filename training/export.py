@@ -177,7 +177,7 @@ def meta(r: dict, split: str, head_from: str) -> dict:
             "variant": row.get("variant"), "split": split, "model": row["model"], "passed": bool(row["passed"]),
             "checks_ok": sum(1 for c in checks if c.get("ok")), "checks": len(checks),
             "arm": row.get("arm"), "mode": row.get("mode"), "memory": row.get("memory"),
-            "turns": row.get("turns"), "prompt": row.get("prompt"), "commit": row.get("commit"),
+            "effort": row.get("effort"), "turns": row.get("turns"), "prompt": row.get("prompt"), "commit": row.get("commit"),
             "run": row["run"], "repeat": row["repeat"], "head": head_from}
 
 
@@ -201,8 +201,17 @@ def fits(kind: str, start: str, log: list) -> bool | None:
     return None
 
 
+def effort_for(row: dict, effort: str) -> str:
+    """The reasoning effort an example is rendered under: one level for every example (the level the trained model
+    will be played at), or "row" for the level each attempt was sent. Qwen4's levels are off, low, high and xhigh;
+    medium is sent as low, as axel's vLLM map does."""
+    e = (row.get("effort") or "medium") if effort == "row" else effort
+    return {"medium": "low", "minimal": "low"}.get(e, e)
+
+
 def count_tokens(url: str, model: str, ex: dict) -> int | None:
     body = {"model": model, "messages": ex["messages"], "add_generation_prompt": False,
+            "chat_template_kwargs": {"reasoning_effort": ex["reasoning_effort"]},
             **({"tools": ex["tools"]} if ex.get("tools") else {})}
     req = urllib.request.Request(url.rstrip("/") + "/tokenize", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
@@ -226,6 +235,10 @@ def main() -> int:
     ap.add_argument("--unverified", action="store_true",
                     help="also export rebuilt starts that couldn't be checked (no later view, and the code versions "
                          "with its prompt disagree or there is only one)")
+    ap.add_argument("--effort", default="low",
+                    help="the reasoning effort each example is rendered under (Qwen4's template states it in a system "
+                         "line and says high when none is given): a level for all, matching how the trained model "
+                         "will be played (axel-qwen4 sends low), or 'row' for each attempt's own (default low)")
     ap.add_argument("--port", type=int, default=34391)
     a = ap.parse_args()
 
@@ -344,7 +357,7 @@ def main() -> int:
         base = row.get("base") or row["task"].split("~")[0]
         split = "test" if (row.get("variant") in test_variants or base in test_tasks) else "train"
         ex = {"messages": [dict(m) for m in head] + as_sent(log, row.get("memory") or "none"), "tools": tools,
-              "meta": meta(r, split, head_from)}
+              "reasoning_effort": effort_for(row, a.effort), "meta": meta(r, split, head_from)}
         if a.tokenizer:
             ex["meta"]["tokens"] = count_tokens(a.tokenizer, a.tokenizer_model, ex)
             if ex["meta"]["tokens"]:
