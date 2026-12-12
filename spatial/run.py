@@ -163,18 +163,21 @@ def tool_args(c: dict) -> dict | None:
 
 
 def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: list, meta: dict,
-             memory: str = "none") -> list:
+             memory: str = "none", head: dict | None = None) -> list:
     """memory: what the model gets back of its own earlier turns. "none": its reply text and tool calls (the
     OpenAI-style default; the thinking is dropped). "thinking": the thinking too, as text at the front of its reply
     (plain text, not <think> tags, which a chat template may strip). "notes": as "none", but told so and asked to
     keep a Notes line in its reply text.
 
     meta is filled in as the attempt goes (tokens, turns, looks...), so it survives a failed call; the attempt's
-    surface is closed however the loop ends."""
+    surface is closed however the loop ends. head, if given, gets the prompt as sent (system and first user message,
+    and the tools), for the attempt's record: the training export needs it (training/export.py)."""
     a = T.Attempt(g, t)
     try:
         msg = P.user_message(t, V.render(a.view(), a.area, view), "loop", rules, loops, LOOK_TICKS // 60, memory)
         messages = [{"role": "system", "content": P.SYSTEM}, {"role": "user", "content": msg}]
+        if head is not None:
+            head.update(messages=[dict(m) for m in messages], tools=P.TOOLS)
         meta.update(turns=0, looks=0, submitted=False, placement_errors_during=0, resets=0)
         while meta["turns"] < MAX_TURNS and not meta["submitted"]:
             meta["turns"] += 1
@@ -295,12 +298,13 @@ def main() -> int:
             for rep in range(a.repeat):
                 log: list = []
                 meta: dict = {}
+                head: dict = {}
                 t0 = time.time()
                 try:
                     if a.mode == "oneshot":
                         placements = run_oneshot(g, model, t, a.view, a.rules, log, meta)
                     else:
-                        placements = run_loop(g, model, t, a.view, a.rules, a.loops, log, meta, a.memory)
+                        placements = run_loop(g, model, t, a.view, a.rules, a.loops, log, meta, a.memory, head)
                     res = grade(g, t, placements)
                     err = None
                 except Exception as exc:
@@ -319,7 +323,7 @@ def main() -> int:
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")
                 (RESULTS / run_id / f"{tid}-{rep}.json").write_text(json.dumps(
-                    {"row": row, "placements": placements, "messages": log}, indent=1, default=str))
+                    {"row": row, "placements": placements, **({"head": head} if head else {}), "messages": log}, indent=1, default=str))
                 passed += bool(res["passed"])
                 fails = [c["kind"] for c in res["checks"] if not c.get("ok") and not c.get("credit")]
                 cr = res.get("credit")

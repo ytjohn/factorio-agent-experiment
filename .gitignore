@@ -34,3 +34,7 @@ tmp/
 spatial/.runtime/
 spatial/results/*/
 workshop/results/*/
+
+# training exports (made from the transcripts) and the code versions they were rebuilt with
+training/data/
+training/.snapshots/

@@ -285,3 +285,27 @@ def test_a_pi_provider_is_called_at_its_own_endpoint(tmp_path):
     assert R.pi_provider("other", f) is None
     assert R.pi_provider("m5cave:flashnext-oq6e", f) is None
     assert R.pi_provider("x", tmp_path / "missing.json") is None
+
+
+def test_the_training_export_sends_history_as_the_model_saw_it_and_checks_starts():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("export", Path(__file__).resolve().parent.parent / "training/export.py")
+    E = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(E)
+    log = [{"role": "assistant", "content": None, "reasoning": "think",
+            "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "look", "arguments": {}}}]},
+           {"role": "tool", "tool_call_id": "c1", "content": "ok"},
+           {"role": "assistant", "content": "done", "reasoning": None}]
+    out = E.as_sent(log, "none")
+    assert out[0] == {"role": "assistant", "content": "", "reasoning_content": "think",
+                      "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "look", "arguments": "{}"}}]}
+    assert out[2] == {"role": "assistant", "content": "done"}
+    assert E.as_sent(log, "thinking")[0]["content"] == "(My reasoning on this turn:)\nthink"
+    start = "(3.5,5.5) inserter facing south [no_power] (given, can't be moved)\n(4.5,5.5) transport-belt facing east"
+    later = "(3.5,5.5) inserter facing south [working] (given, can't be moved)"
+    assert E.fits("spatial", start, [{"role": "tool", "content": "placed"}, {"role": "tool", "content": later}])
+    assert E.fits("spatial", start, [{"role": "tool", "content": later.replace("3.5,5.5", "2.5,5.5")}]) is False
+    assert E.fits("spatial", start, [{"role": "tool", "content": "Submitted."}]) is None
+    w = "Machines:\n  furnace: stone-furnace at (8,4), status no_fuel\nChests:\n  out: wooden-chest at (11.5,4.5), nothing"
+    assert E.fits("workshop", w, [{"role": "user", "content": w.replace("no_fuel", "working")}])
+    assert E.fits("workshop", w, [{"role": "user", "content": w.replace("furnace:", "gear-asm:")}]) is False

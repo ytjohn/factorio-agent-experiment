@@ -149,7 +149,7 @@ def to_step(name: str, args: dict) -> dict:
 
 
 def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", max_turns: int = MAX_TURNS,
-             arm: str = "hand", check_in: int = CHECK_IN) -> W.Attempt:
+             arm: str = "hand", check_in: int = CHECK_IN, head: dict | None = None) -> W.Attempt:
     a = W.Attempt(g, t)
     max_turns = min(max_turns, int(t.get("turns", max_turns)))         # a task may cap the turns (W7)
     check_in = round(t["check_in"] * 60) if "check_in" in t and check_in else check_in   # and set its check-in
@@ -159,6 +159,8 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
             + a.view())
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": goal}]
+    if head is not None:        # the prompt as sent, for the attempt's record (training/export.py)
+        head.update(messages=[dict(m) for m in messages], tools=tools)
     meta.update(turns=0, submitted=False, orders=0, refused=0, failed_steps=0, time_up=False,
                 **({"jobs": 0, "jobs_stuck": 0, "check_in": check_in, "wakes": {}} if arm == "jobs" else {}))
     try:
@@ -300,10 +302,11 @@ def main() -> int:
             for rep in range(a.repeat):
                 log: list = []
                 meta: dict = {}
+                head: dict = {}
                 t0 = time.time()
                 att = None
                 try:
-                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm, round(a.check_in * 60))
+                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm, round(a.check_in * 60), head)
                     res, err = att.grade(), None
                     steps = {n_: b["log"] for n_, b in att.bodies.items()}
                     jobs = {n_: b["jobs"] for n_, b in att.bodies.items() if b["jobs"]}
@@ -321,7 +324,7 @@ def main() -> int:
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")
                 (RESULTS / run_id / f"{tid}-{rep}.json").write_text(json.dumps(
-                    {"row": row, "steps": steps, "jobs": jobs, "messages": log}, indent=1, default=str))
+                    {"row": row, "steps": steps, "jobs": jobs, **({"head": head} if head else {}), "messages": log}, indent=1, default=str))
                 passed += bool(res["passed"])
                 fails = [f"{c['kind']}#{c['i']}" for c in res["checks"] if not c.get("ok") and not c.get("credit")]
                 print(f"{'ERROR' if err else 'PASS' if res['passed'] else 'fail'} {tid}#{rep}  {row['secs']}s  "
