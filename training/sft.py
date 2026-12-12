@@ -96,6 +96,8 @@ def main() -> int:
     ap.add_argument("--max-len", type=int, default=16384, help="leave out examples longer than this (tokens)")
     ap.add_argument("--effort", default="", help="render every example under this effort (default: each example's)")
     ap.add_argument("--check", action="store_true", help="only encode the data and report; no training")
+    ap.add_argument("--probe", default="", help="comma-separated lengths (tokens): load the model, run one training "
+                                                "step at each length and report peak memory and time; no training")
     # training
     ap.add_argument("--name", default="sft", help="the run's name: output under training/runs/<name>, W&B run name")
     ap.add_argument("--quant", default="nf4", choices=["bf16", "fp8", "nf4"],
@@ -133,7 +135,7 @@ def main() -> int:
             print("\n--- its trained tokens (head) ---\n" + trained[:1500])
         return 0
 
-    if not a.no_wandb:
+    if not a.no_wandb and not a.probe:
         key = os.environ.get("WANDB_API_KEY") or os.environ.get("WANB_API_KEY")
         if not key:
             print("no WANDB_API_KEY (or WANB_API_KEY); run under doppler, or --no-wandb", file=sys.stderr)
@@ -146,16 +148,47 @@ def main() -> int:
     from datasets import Dataset
     from transformers import Trainer, TrainingArguments
 
+    import time
+    t0 = time.time()
     model, processor = FastModel.from_pretrained(
-        model_name=a.model, max_seq_length=a.max_len, load_in_4bit=a.quant == "nf4",
+        model_name=a.model, max_seq_length=max([a.max_len] + [int(x) for x in a.probe.split(",") if x]), load_in_4bit=a.quant == "nf4",
         full_finetuning=False, trust_remote_code=True)
     model = FastModel.get_peft_model(
         model, finetune_vision_layers=False, finetune_language_layers=True, finetune_attention_modules=True,
         finetune_mlp_modules=a.experts, r=a.rank, lora_alpha=a.alpha, lora_dropout=0, bias="none",
         random_state=3407, use_gradient_checkpointing="unsloth")
+    print(f"loaded in {time.time() - t0:.0f}s; {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB peak so far; "
+          f"trainable {sum(p.numel() for p in model.parameters() if p.requires_grad):,}", flush=True)
 
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(a.tokenizer or a.model, trust_remote_code=True)
+
+    if a.probe:
+        # one forward and backward pass per length, on the start of the longest training example (cut to length),
+        # with the labels it carries there
+        enc = encoder_for(tok)
+        longest = max(train_ex, key=lambda e: e["meta"].get("tokens") or 0)
+        ids, labels = encode(enc, longest, a.effort)
+        model.train()
+        for n in [int(x) for x in a.probe.split(",") if x]:
+            x = torch.tensor([ids[:n]], device="cuda")
+            y = torch.tensor([labels[:n]], device="cuda")
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats()
+            t = time.time()
+            try:
+                loss = model(input_ids=x, labels=y).loss
+                loss.backward()
+                torch.cuda.synchronize()
+                print(f"probe {x.shape[1]:>6} tokens: peak {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB, "
+                      f"{time.time() - t:.1f}s, loss {loss.item():.3f}", flush=True)
+            except torch.OutOfMemoryError:
+                print(f"probe {x.shape[1]:>6} tokens: out of memory", flush=True)
+                break
+            finally:
+                model.zero_grad(set_to_none=True)
+        return 0
+
     train_rows, train_stats = encode_all(tok, train_ex, a.max_len, a.effort)
     test_rows, test_stats = encode_all(tok, test_ex, a.max_len, a.effort)
     report(train_rows, train_stats, "train")
@@ -174,7 +207,8 @@ def main() -> int:
     args = TrainingArguments(
         output_dir=str(out), per_device_train_batch_size=1, per_device_eval_batch_size=1,
         gradient_accumulation_steps=a.grad_accum, num_train_epochs=a.epochs, max_steps=a.max_steps,
-        learning_rate=a.lr, warmup_ratio=0.03, lr_scheduler_type="cosine", optim="adamw_8bit", weight_decay=0.01,
+        learning_rate=a.lr, warmup_steps=0.03,         # a fraction of the steps (transformers 5.27 dropped warmup_ratio)
+        lr_scheduler_type="cosine", optim="adamw_8bit", weight_decay=0.01,
         logging_steps=1, eval_strategy="steps" if test_rows else "no", eval_steps=a.eval_every,
         save_strategy="steps", save_steps=a.eval_every, save_total_limit=3, bf16=True, seed=3407,
         report_to="none" if a.no_wandb else "wandb", run_name=a.name, remove_unused_columns=False)

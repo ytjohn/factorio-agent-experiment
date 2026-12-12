@@ -109,6 +109,32 @@ box before a long run), lr 2e-4, batch 1 with 4-step accumulation. The adapter g
 `--gguf` also saves it as a GGUF LoRA for llama.cpp's `--lora`, so the base GGUF plus the adapter can be played
 through the harness and compared with the base alone on the same server.
 
+### On flo (2026-12-12)
+
+flo (Strix Halo, gfx1151, 112 GiB for the GPU) trains with the Python of Unsloth Studio's install
+(`~/.unsloth/studio/unsloth_studio`: Unsloth 2026.12.8, torch 2.11 ROCm 7.13), with newer packages put ahead of it
+on `PYTHONPATH` from `~/factorio-train/pylib`, so Studio itself is untouched: transformers 5.27.1 (Unsloth refuses
+Qwen4 below 5.26, though its metadata caps transformers at 5.18), huggingface-hub 2.7, tokenizers 0.23, kernels
+0.19, datasets 5.2, plus wandb and xgrammar (Qwen4's tokenizer code imports it). The base is the BF16 checkpoint
+Qwen/Qwen4-35B-A3B (114 GB, its 20B n-gram table included), loaded with NF4 experts in about 25 s.
+
+`--probe` (one forward and backward pass per length, NF4, attention LoRA, 32.6M trainable):
+
+| tokens | peak allocated | one step |
+|---|---|---|
+| 4k | 27.1 GiB | 35 s |
+| 8k | 40.2 GiB | 88 s |
+| 16k | 47.7 GiB | 160 s |
+| 32k | 53.4 GiB | 1,189 s |
+
+About 100 tokens/s up to 16k; past that attention dominates (no Flash Attention on this GPU, xFormers instead).
+The process's own footprint is much larger than the peak allocated: about 84 GB of GTT during the 4k run (PyTorch's
+cache and the loader's buffers), so check free memory before a long-context run.
+
+First run, `qwen4-4k-first` (4k cap: 255 examples, mostly the early spatial tasks and W0-W2; 1 epoch, 64 steps,
+52 min): train loss about 0.47 throughout, test loss (4 examples) 0.393 at step 40 and 0.388 at the end. The
+adapter and its GGUF LoRA (`Qwen4-35B-A3B-lora-q8_0.gguf`, 60 MB) are in `~/factorio-train/runs/`.
+
 ## Evaluations in W&B (`wandb_evals.py`)
 
 One Weave evaluation per results file. The model is named from `models.toml` with the harness settings, e.g.
