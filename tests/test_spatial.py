@@ -347,3 +347,22 @@ def test_sft_leaves_the_models_turns_without_thinking_out_of_the_loss():
     S.mask_empty_thinking(s, "untrain-close")
     assert [x.trainable for x in s[8:14]] == [False, False, False, True, True, False]
     assert s[3].trainable          # a turn that thought keeps its closing tag
+
+
+@pytest.mark.grader
+def test_keep_memory_sends_each_turns_thinking_back_with_it(g):
+    class Thinker(FakeModel):
+        sent = []
+
+        def chat(self, messages, tools=None):
+            self.sent.append([dict(m) for m in messages])
+            r = super().chat(messages, tools)
+            r["choices"][0]["message"]["reasoning"] = f"thought {len(self.sent)}"
+            return r
+
+    for memory, kept in (("keep", True), ("notes", False), ("none", False)):
+        model = Thinker([[("look", "{}")], [("submit", "{}")]])
+        model.sent = []
+        R.run_loop(g, model, T.load("belt-straight"), "grid", "none", 6, [], {}, memory)
+        earlier = [m for m in model.sent[-1] if m["role"] == "assistant"]
+        assert [m.get("reasoning_content") for m in earlier] == (["thought 1"] if kept else [None]), memory

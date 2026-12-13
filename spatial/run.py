@@ -167,7 +167,9 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
     """memory: what the model gets back of its own earlier turns. "none": its reply text and tool calls (the
     OpenAI-style default; the thinking is dropped). "thinking": the thinking too, as text at the front of its reply
     (plain text, not <think> tags, which a chat template may strip). "notes": as "none", but told so and asked to
-    keep a Notes line in its reply text.
+    keep a Notes line in its reply text. "keep": its thinking goes back with each turn as reasoning_content, the
+    field a reasoning model's chat template renders in that turn's <think> block (Qwen4's interleaved thinking; with
+    the others its earlier turns show an empty <think></think>, which it then copies).
 
     meta is filled in as the attempt goes (tokens, turns, looks...), so it survives a failed call; the attempt's
     surface is closed however the loop ends. head, if given, gets the prompt as sent (system and first user message,
@@ -191,7 +193,8 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
                         "reasoning": thought})
             if memory == "thinking" and thought:
                 content = f"(My reasoning on this turn:)\n{thought}\n\n{content}".rstrip()
-            messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})})
+            messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
+                             **({"reasoning_content": thought} if memory == "keep" and thought else {})})
             if not calls:
                 messages.append({"role": "user", "content": "Use the tools: place, remove, look, or submit when done."})
                 log.append(messages[-1])
@@ -265,7 +268,7 @@ def main() -> int:
     ap.add_argument("--variants", default="", help=f"also run each task's variants: comma-separated, or 'all' "
                     f"({','.join(T.VARIANTS)})")
     ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--memory", choices=["none", "thinking", "notes"], default="none",
+    ap.add_argument("--memory", choices=["none", "thinking", "notes", "keep"], default="none",
                     help="loop: what the model gets back of its earlier turns (see run_loop)")
     ap.add_argument("--port", type=int, default=34297, help="grader game port (RCON is port - 6982)")
     a = ap.parse_args()
