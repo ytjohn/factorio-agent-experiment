@@ -71,3 +71,13 @@ quant = ""
 model = "Claude Sonnet 5.5"
 where = "Anthropic"
 quant = ""
+
+["flo-qwen4-q8"]
+model = "Qwen4-35B-A3B"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0"
+
+["flo-qwen4-q8-sft-4k-first"]
+model = "Qwen4-35B-A3B + SFT qwen4-4k-first"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0, LoRA q8_0"

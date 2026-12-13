@@ -135,6 +135,39 @@ First run, `qwen4-4k-first` (4k cap: 255 examples, mostly the early spatial task
 52 min): train loss about 0.47 throughout, test loss (4 examples) 0.393 at step 40 and 0.388 at the end. The
 adapter and its GGUF LoRA (`Qwen4-35B-A3B-lora-q8_0.gguf`, 60 MB) are in `~/factorio-train/runs/`.
 
+### First evaluation: `qwen4-4k-first` against its base (2026-12-12)
+
+Both served by flo's llama.cpp (Unsloth's ROCm build, v1.1.1-dev b13146): Qwen4-35B-A3B Q8_0 with its MTP draft
+head, 2 slots of 131k, `--jinja`; the adapter as `--lora` (its GGUF, applied: a greedy reply changes with the
+adapter's scale). Spatial grid, loop, notes, effort low, the shift variants x3. Models `flo-qwen4-q8` and
+`flo-qwen4-q8-sft-4k-first`; rows 20261212T143328/143331/153604/153607 (base) and T181741/181743/195053/195055.
+
+| set | base | with adapter |
+|---|---|---|
+| early (belt-straight, belt-turn, inserter-feed, underground-obstacle, port-underground, power-drills, sideload-lane) | 19/21 | 13/21 |
+| splitters (both-lanes, filter, split, merge, split-4, merge-4) | 8/18 | 1/18 |
+
+The adapter made Qwen4 skip its thinking. Thinking per assistant turn, from the transcripts:
+
+| | turns with none | median chars | first turn median |
+|---|---|---|---|
+| base, early | 33% | 249 | 1,126 |
+| adapter, early | 67% | 0 | 912 |
+| base, splitters | 39% | 273 | 7,294 |
+| adapter, splitters | 78% | 0 | 6,956 |
+
+It still plans on the first turn, then acts without thinking: median 6 turns per early attempt against 3, 19 resets
+against 6, 3 attempts at the 30-turn cap against 1.
+
+Not the serving: Qwen4's reference encoder (training) and llama.cpp's template (serving) render the same training
+conversation identically, apart from the generation prompt llama.cpp appends. The data: at low effort Qwen4 often
+closes `<think>` at once (its own recorded turns have no thinking 28-46% of the time; GLM's 36%, perhaps partly
+thinking OpenRouter didn't return), and the encoder trains the closing `</think>`. So every empty-thinking turn
+teaches skipping, the cheapest habit to learn, and the 4k set is mostly short follow-up turns.
+
+For the next run: leave turns without thinking out of the loss (kept as context), drop GLM's passes, and report
+thinking per turn and the empty-turn rate for the training set and for evaluations.
+
 ## Evaluations in W&B (`wandb_evals.py`)
 
 One Weave evaluation per results file. The model is named from `models.toml` with the harness settings, e.g.
