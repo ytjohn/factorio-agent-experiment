@@ -312,3 +312,38 @@ def test_the_training_export_sends_history_as_the_model_saw_it_and_checks_starts
     w = "Machines:\n  furnace: stone-furnace at (8,4), status no_fuel\nChests:\n  out: wooden-chest at (11.5,4.5), nothing"
     assert E.fits("workshop", w, [{"role": "user", "content": w.replace("no_fuel", "working")}])
     assert E.fits("workshop", w, [{"role": "user", "content": w.replace("furnace:", "gear-asm:")}]) is False
+
+
+def test_sft_leaves_the_models_turns_without_thinking_out_of_the_loss():
+    import importlib.util
+    from dataclasses import dataclass
+    spec = importlib.util.spec_from_file_location("sft", Path(__file__).resolve().parent.parent / "training/sft.py")
+    S = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(S)
+
+    @dataclass
+    class Seg:                      # the shape of encoding_qwen4.EncodeSegment
+        text: str
+        allow_special: bool
+        trainable: bool
+        tag: str
+
+    def turn(thought):
+        return ([Seg("<|im_start|>assistant\n", True, False, "asst/role"), Seg("<think>", True, False, "asst/think")]
+                + ([Seg(thought, False, True, "asst/think")] if thought else [])
+                + [Seg("</think>", True, True, "asst/think"), Seg("<tool_call>...", False, True, "asst/tool"),
+                   Seg("<|im_end|>", True, True, "asst/role"), Seg("\n", True, False, "asst/role")])
+
+    def segs():
+        return ([Seg("<|im_start|>user\nview<|im_end|>\n", True, False, "user")] + turn("plan the belt") + turn("")
+                + [Seg("<|im_start|>tool\nok<|im_end|>\n", True, False, "tool")])
+
+    s = segs()
+    assert S.mask_empty_thinking(s, "skip-turn") == (2, 1)
+    thought, empty = s[1:8], s[8:14]
+    assert [x.trainable for x in thought] == [False, False, True, True, True, True, False]
+    assert not any(x.trainable for x in empty)
+    s = segs()
+    S.mask_empty_thinking(s, "untrain-close")
+    assert [x.trainable for x in s[8:14]] == [False, False, False, True, True, False]
+    assert s[3].trainable          # a turn that thought keeps its closing tag

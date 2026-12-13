@@ -7,6 +7,11 @@ export.py --effort) and keep every turn's thinking, as the harness sends it back
 
 Examples longer than --max-len tokens are left out, not cut: a cut attempt no longer ends where it passed.
 
+Turns without thinking (--empty-think). At low effort Qwen4 often closes <think> at once, and the encoder trains that
+closing tag, so every such turn in the data teaches skipping the thinking: the first adapter (4k, all sources) did so
+on 67-78% of turns against the base's 33-39% and lost most of what the base passed. By default those turns stay in
+the context but aren't trained (skip-turn); untrain-close trains them except the closing tag; train is the old way.
+
     # check the data and the encoding only (no GPU, no Unsloth)
     uv run --with transformers --with tiktoken training/sft.py --check --tokenizer <Qwen4 checkpoint dir>
 
@@ -27,12 +32,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def load_examples(path: Path, models: list[str], harness: str) -> list[dict]:
+def load_examples(path: Path, models: list[str], harness: str, exclude: list[str] = ()) -> list[dict]:
     out = []
     for line in path.read_text().splitlines():
         ex = json.loads(line)
         m = ex["meta"]
         if models and not any(x in m["model"] for x in models):
+            continue
+        if any(x in m["model"] for x in exclude):
             continue
         if harness and m["harness"] != harness:
             continue
@@ -46,13 +53,44 @@ def encoder_for(tok):
     return mod.Qwen4ChatEncoder(tok)
 
 
-def encode(enc, ex: dict, effort: str) -> tuple[list[int], list[int]]:
-    return enc.render_tokens_and_labels(ex["messages"], ex.get("tools") or None,
-                                        reasoning_effort=effort or ex.get("reasoning_effort") or "low",
-                                        preserve_thinking=True)
+def mask_empty_thinking(segs: list, mode: str) -> tuple[int, int]:
+    """Untrain the model's turns that have no thinking, in the encoder's segment list, in place. A turn runs from its
+    "<|im_start|>assistant" segment to its "<|im_end|>"; it thought if it has a data segment tagged asst/think (the
+    tags around it are control segments). Returns (assistant turns, turns without thinking)."""
+    turns, cur = [], None
+    for i, s in enumerate(segs):
+        if s.tag == "asst/role" and s.allow_special and s.text.startswith("<|im_start|>"):
+            cur = [i]
+        elif cur is not None:
+            cur.append(i)
+            if s.tag == "asst/role" and s.allow_special and "<|im_end|>" in s.text:
+                turns.append(cur)
+                cur = None
+    empty = 0
+    for t in turns:
+        if any(segs[i].tag == "asst/think" and not segs[i].allow_special for i in t):
+            continue
+        empty += 1
+        for i in t:
+            if mode == "skip-turn" or (mode == "untrain-close" and segs[i].tag == "asst/think"
+                                       and "</think>" in segs[i].text):
+                segs[i].trainable = False
+    return len(turns), empty
 
 
-def encode_all(tok, exs: list[dict], max_len: int, effort: str) -> tuple[list[dict], collections.Counter]:
+def encode(enc, ex: dict, effort: str, empty_think: str = "skip-turn",
+           counts: collections.Counter | None = None) -> tuple[list[int], list[int]]:
+    segs = enc.encode(ex["messages"], ex.get("tools") or None,
+                      reasoning_effort=effort or ex.get("reasoning_effort") or "low", preserve_thinking=True)
+    n, empty = mask_empty_thinking(segs, empty_think) if empty_think != "train" else (0, 0)
+    if counts is not None:
+        counts["turns"] += n
+        counts["turns without thinking"] += empty
+    return enc.to_tokens_and_labels(segs)
+
+
+def encode_all(tok, exs: list[dict], max_len: int, effort: str,
+               empty_think: str = "skip-turn") -> tuple[list[dict], collections.Counter]:
     enc = encoder_for(tok)
     rows, stats = [], collections.Counter()
     for ex in exs:
@@ -60,7 +98,8 @@ def encode_all(tok, exs: list[dict], max_len: int, effort: str) -> tuple[list[di
             stats["too long"] += 1
             continue
         try:
-            ids, labels = encode(enc, ex, effort)
+            turn_counts = collections.Counter()
+            ids, labels = encode(enc, ex, effort, empty_think, turn_counts)
         except ValueError as e:
             # e.g. a tool call cut off at the token cap and retried: the encoder can't render it, and that turn
             # shouldn't be trained on
@@ -69,6 +108,7 @@ def encode_all(tok, exs: list[dict], max_len: int, effort: str) -> tuple[list[di
         if len(ids) > max_len:
             stats["too long"] += 1
             continue
+        stats.update(turn_counts)
         stats["kept"] += 1
         stats["tokens"] += len(ids)
         stats["trained tokens"] += sum(1 for x in labels if x >= 0)
@@ -82,6 +122,9 @@ def report(rows: list[dict], stats: collections.Counter, split: str) -> None:
           f"{stats['tokens']:,} tokens, {stats['trained tokens']:,} trained "
           f"({stats['trained tokens'] / max(stats['tokens'], 1):.0%})"
           + "".join(f"; {k} {v}" for k, v in stats.items() if k.startswith("unrenderable")))
+    if stats["turns"]:
+        print(f"  model turns {stats['turns']:,}, without thinking {stats['turns without thinking']:,} "
+              f"({stats['turns without thinking'] / stats['turns']:.0%}; see --empty-think)")
     for (h, m), n in sorted(by.items()):
         print(f"  {h:9} {m:45} {n}")
 
@@ -93,6 +136,9 @@ def main() -> int:
     ap.add_argument("--tokenizer", default="", help="where to load the tokenizer from (default: --model)")
     ap.add_argument("--models", default="", help="comma-separated parts of source model names to keep")
     ap.add_argument("--harness", default="", choices=["", "spatial", "workshop"])
+    ap.add_argument("--exclude-models", default="", help="comma-separated parts of source model names to leave out")
+    ap.add_argument("--empty-think", default="skip-turn", choices=["skip-turn", "untrain-close", "train"],
+                    help="what to do with the model's turns that have no thinking (see above; default skip-turn)")
     ap.add_argument("--max-len", type=int, default=16384, help="leave out examples longer than this (tokens)")
     ap.add_argument("--effort", default="", help="render every example under this effort (default: each example's)")
     ap.add_argument("--check", action="store_true", help="only encode the data and report; no training")
@@ -113,22 +159,25 @@ def main() -> int:
     ap.add_argument("--eval-every", type=int, default=50, help="steps between losses on the test split")
     ap.add_argument("--wandb-project", default="factorio")
     ap.add_argument("--no-wandb", action="store_true")
+    ap.add_argument("--resume", default="", help="a checkpoint directory under training/runs/<name>/ to go on from, "
+                                                 "or 'last' for the newest")
     ap.add_argument("--gguf", action="store_true", help="also save the adapter as a GGUF LoRA for llama.cpp --lora")
     a = ap.parse_args()
 
     data = Path(a.data)
     models = [m for m in a.models.split(",") if m]
-    train_ex = load_examples(data / "sft-train.jsonl", models, a.harness)
-    test_ex = load_examples(data / "sft-test.jsonl", models, a.harness)
+    excl = [m for m in a.exclude_models.split(",") if m]
+    train_ex = load_examples(data / "sft-train.jsonl", models, a.harness, excl)
+    test_ex = load_examples(data / "sft-test.jsonl", models, a.harness, excl)
 
     if a.check:
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(a.tokenizer or a.model, trust_remote_code=True)
         for split, exs in (("train", train_ex), ("test", test_ex)):
-            rows, stats = encode_all(tok, exs, a.max_len, a.effort)
+            rows, stats = encode_all(tok, exs, a.max_len, a.effort, a.empty_think)
             report(rows, stats, split)
         if train_ex:
-            ids, labels = encode(encoder_for(tok), train_ex[0], a.effort)
+            ids, labels = encode(encoder_for(tok), train_ex[0], a.effort, a.empty_think)
             text = tok.decode(ids)
             trained = tok.decode([i for i, lab in zip(ids, labels) if lab >= 0])
             print("\n--- first example, as rendered (head) ---\n" + text[:1500])
@@ -168,7 +217,7 @@ def main() -> int:
         # with the labels it carries there
         enc = encoder_for(tok)
         longest = max(train_ex, key=lambda e: e["meta"].get("tokens") or 0)
-        ids, labels = encode(enc, longest, a.effort)
+        ids, labels = encode(enc, longest, a.effort, a.empty_think)
         model.train()
         for n in [int(x) for x in a.probe.split(",") if x]:
             x = torch.tensor([ids[:n]], device="cuda")
@@ -189,8 +238,8 @@ def main() -> int:
                 model.zero_grad(set_to_none=True)
         return 0
 
-    train_rows, train_stats = encode_all(tok, train_ex, a.max_len, a.effort)
-    test_rows, test_stats = encode_all(tok, test_ex, a.max_len, a.effort)
+    train_rows, train_stats = encode_all(tok, train_ex, a.max_len, a.effort, a.empty_think)
+    test_rows, test_stats = encode_all(tok, test_ex, a.max_len, a.effort, a.empty_think)
     report(train_rows, train_stats, "train")
     report(test_rows, test_stats, "test")
     strip = lambda rows: [{"input_ids": r["input_ids"], "labels": r["labels"]} for r in rows]   # noqa: E731
@@ -216,12 +265,22 @@ def main() -> int:
         import wandb      # started here so the run carries the data's description; the Trainer reuses it
         wandb.init(project=os.environ["WANDB_PROJECT"], name=a.name, config={
             "data": str(data), "models": a.models, "harness": a.harness, "max_len": a.max_len, "quant": a.quant,
-            "experts": a.experts, "rank": a.rank, "train_examples": len(train_rows), "test_examples": len(test_rows),
+            "experts": a.experts, "rank": a.rank, "empty_think": a.empty_think, "exclude_models": a.exclude_models,
+            "turns": train_stats["turns"], "turns_without_thinking": train_stats["turns without thinking"],
+            "train_examples": len(train_rows), "test_examples": len(test_rows),
             "trained_tokens": train_stats["trained tokens"]})
     trainer = Trainer(model=model, args=args, train_dataset=Dataset.from_list(strip(train_rows)),
                       eval_dataset=Dataset.from_list(strip(test_rows)) if test_rows else None,
                       data_collator=collate)
-    trainer.train()
+    resume = None
+    if a.resume == "last":
+        cks = sorted(out.glob("checkpoint-*"), key=lambda c: int(c.name.split("-")[1]))
+        resume = str(cks[-1]) if cks else None
+    elif a.resume:
+        resume = a.resume
+    if resume:
+        print(f"resuming from {resume}", flush=True)
+    trainer.train(resume_from_checkpoint=resume)
     model.save_pretrained(str(out / "adapter"))
     processor.save_pretrained(str(out / "adapter"))
     if a.gguf:
