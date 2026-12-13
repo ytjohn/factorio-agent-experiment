@@ -3,7 +3,9 @@
 Each example is encoded with Qwen4's own chat encoder (encoding_qwen4.py, shipped with the checkpoint), which gives
 the token ids and the loss labels together: only the model's turns are trained (its thinking, its text and its tool
 calls), not the system prompt, the views or the tool results. Examples render under their `reasoning_effort` (see
-export.py --effort) and keep every turn's thinking, as the harness sends it back.
+export.py --effort) and keep every turn's thinking in the history (preserve_thinking). In play only spatial
+--memory keep sends it back; the other modes drop it, so for their attempts the history in training shows thinking
+the model didn't see when it played.
 
 Examples longer than --max-len tokens are left out, not cut: a cut attempt no longer ends where it passed.
 

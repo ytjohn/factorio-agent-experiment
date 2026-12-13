@@ -95,7 +95,9 @@ That gives 1,109 SFT train and 133 test examples, and 2,139 trajectories.
 Each example is encoded with Qwen4's own chat encoder (`encoding_qwen4.py` in the checkpoint, loaded with
 `trust_remote_code`), which returns the token ids and the loss labels together. Only the model's turns are trained:
 its thinking, text and tool calls, not the system prompt, the views or the tool results (about 53% of the tokens).
-Every turn's thinking is kept (`preserve_thinking`), as the harness sends it back. Examples longer than `--max-len`
+Every turn's thinking is kept in the history (`preserve_thinking`). In play only `--memory keep` (spatial) sends
+it back; the none and notes modes drop it, so the model saw its earlier turns with an empty `<think></think>`. For
+those attempts the training history shows thinking the model didn't see when it played. Examples longer than `--max-len`
 are left out rather than cut, since a cut attempt no longer ends where it passed; so are examples the encoder
 can't render (a tool call cut off at the token cap and retried).
 
@@ -167,6 +169,39 @@ teaches skipping, the cheapest habit to learn, and the 4k set is mostly short fo
 
 For the next run: leave turns without thinking out of the loss (kept as context), drop GLM's passes, and report
 thinking per turn and the empty-turn rate for the training set and for evaluations.
+
+### Second run and the thinking the harness drops (2026-12-13)
+
+`qwen4-8k-think`: `--max-len 8192 --exclude-models or-glm-flash`, empty-think turns out of the loss (skip-turn): 377
+train / 33 test examples, 1.9M tokens, 95 steps, about 4 h; test loss 0.598 at step 30, 0.589 at 90.
+
+While checking why Qwen4 skips thinking, it turned out the harness never sent a turn's thinking back: in memory none
+and notes the model sees each earlier turn of its own as an empty `<think></think>`, and copies it. `--memory keep`
+(spatial) sends it back as `reasoning_content`, which is how Qwen4's interleaved thinking is meant to run. Same tasks
+as before, shift variants ×3, flo llama.cpp Q8_0, effort low; errors are attempts the grader didn't count (mostly a
+history past a slot's 131k context, a couple of llama-server 500s on a cut-off tool call):
+
+| setup | set | passed | errors | turns without thinking | median thinking chars | median turns |
+|---|---|---|---|---|---|---|
+| base, notes | early | 19/21 | 0 | 33% | 249 | 3 |
+| base, notes | splitters | 8/18 | 0 | 39% | 273 | 15.5 |
+| **base, keep** | early | 17/20 | 1 | 15% | 485 | 3 |
+| **base, keep** | splitters | **12/17** | 1 | 6% | 627 | 11 |
+| 4k adapter, notes | early | 13/21 | 0 | 67% | 0 | 6 |
+| 4k adapter, notes | splitters | 1/18 | 0 | 77% | 0 | 13 |
+| 8k adapter, notes | early | 19/21 | 0 | 35% | 151 | 3 |
+| 8k adapter, notes | splitters | 4/17 | 1 | 60% | 0 | 21 |
+| 8k adapter, keep | early | 18/19 | 2 | 0% | 2460 | 3 |
+| 8k adapter, keep | splitters | 6/14 | 4 | 0% | 2570 | 10.5 |
+
+- The biggest gain is from the harness, not the training: the base with `keep` passes 12/17 splitters against 8/18.
+- Leaving the empty-think turns out of the loss repaired the early tasks (19/21, level with the base); the splitters are
+  still behind, and under notes memory the adapter falls back into unthought `place` loops in long attempts.
+- With `keep` the 8k adapter always thinks, ten times as much as the base; long attempts outgrow the context (4 of
+  18 splitter attempts) and run up to 90 minutes. Its training data has thinking on every turn of the history and
+  long thoughts from stronger models, so it overshoots once the history shows it.
+- Next: collect passes from the base under `keep` (Qwen4's own play, in the format it would be trained on) and train
+  on those, with a length budget on thinking or a cap on kept history.
 
 ## Evaluations in W&B (`wandb_evals.py`)
 
