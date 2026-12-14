@@ -1,0 +1,74 @@
+{
+ "suite": "pilot",
+ "file": "pilot.jsonl",
+ "sha256": "507eb809eb5c84260d43205d9a04e90ffb83cbd6b6fe27ade5bb3d32f8d02ee6",
+ "frozen": "2026-12-13",
+ "generator": "sokoban-gen-1",
+ "solver": "sokoban-solver-1",
+ "seed": 20261213,
+ "count_per_stage": 300,
+ "chunk": 10,
+ "command": "python3 sokoban/generate.py --seed 20261213 --stages S1,S2,S3,S4,S5 --count 300 --out sokoban/suites/pilot.jsonl",
+ "counts": {
+  "S1/dev": {
+   "puzzles": 31,
+   "families": 5
+  },
+  "S1/test": {
+   "puzzles": 22,
+   "families": 3
+  },
+  "S1/train": {
+   "puzzles": 124,
+   "families": 13
+  },
+  "S2/dev": {
+   "puzzles": 24,
+   "families": 24
+  },
+  "S2/test": {
+   "puzzles": 34,
+   "families": 29
+  },
+  "S2/train": {
+   "puzzles": 219,
+   "families": 196
+  },
+  "S3/dev": {
+   "puzzles": 28,
+   "families": 21
+  },
+  "S3/test": {
+   "puzzles": 34,
+   "families": 26
+  },
+  "S3/train": {
+   "puzzles": 238,
+   "families": 162
+  },
+  "S4/dev": {
+   "puzzles": 31,
+   "families": 17
+  },
+  "S4/test": {
+   "puzzles": 31,
+   "families": 16
+  },
+  "S4/train": {
+   "puzzles": 238,
+   "families": 119
+  },
+  "S5/dev": {
+   "puzzles": 36,
+   "families": 20
+  },
+  "S5/test": {
+   "puzzles": 42,
+   "families": 29
+  },
+  "S5/train": {
+   "puzzles": 222,
+   "families": 156
+  }
+ }
+}
