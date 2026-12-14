@@ -475,6 +475,36 @@ Support JSONL event logging and deterministic replay of every model action. Reus
 - Report splitter and other spatial performance separately from early-task regressions.
 - Preserve both positive and negative results. A well-controlled null result is a valid experimental outcome.
 
+## 13a. Results so far
+
+### Gate 1 — base Qwen4 (2026-12-13/14)
+
+Base Qwen4-35B-A3B Q8_0, flo llama.cpp (ROCm), effort `low`, memory `keep`, move batches of 8, 16k output tokens
+per call. Frozen test splits of `sokoban/suites/pilot.jsonl` (S1–S5) and `pilot-s6.jsonl` (S6). One attempt per
+puzzle; no attempt was lost to an error. Results in `sokoban/results/*base*.jsonl`.
+
+| Stage | Agent solved | One-shot solved |
+| --- | ---: | ---: |
+| S1 | 21/22 | 20/22 |
+| S2 | 32/34 | 18/34 |
+| S3 | 32/34 | 27/34 |
+| S4 | 26/31 | 16/31 |
+| S5 | 38/42 | 14/42 |
+| S6 | 29/31 | 3/31 |
+| **All** | **178/194 (92%)** | **98/194 (51%)** |
+
+- **Agent mode is near the ceiling at every stage.** S1–S5's 14 failures all ended in a proven deadlock; S6's two
+  were the model giving up (one dead, one still solvable). Solved puzzles use the minimum number of pushes (median
+  push efficiency 1.0). About 35–39% of agent turns have no thinking, as in the Factorio runs.
+- **One-shot has the room.** Of S1–S5's 68 failures, 61 left a still-solvable board: 39 plans hit a wall or box
+  partway (the state tracked in the head went wrong), 11 were too short, 11 were unparsed (6 hit the output cap).
+  On S6, 21 of 28 failures were unparsed, nearly all at the output cap: median thinking ~34k characters.
+- Generation: S1 yields few distinct puzzles (one box, open room: 21 families); S6 takes about an hour for 300 puzzles on 32 cores.
+
+**Consequence.** An adapter can gain at most a few points in agent mode on these boards. The primary Sokoban
+benchmark becomes one-shot S2–S6 plus agent S4–S6 (proposed), with S1–S3 agent as regression checks. Next: S-R
+collection (the base's solved attempts on train puzzles, both modes), then S-R and S-B adapters.
+
 ## 14. Longer-term direction
 
 If Sokoban training proves useful, expand beyond Sokoban using other deterministic text-based environments:

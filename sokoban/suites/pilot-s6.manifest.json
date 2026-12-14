@@ -1,0 +1,26 @@
+{
+ "suite": "pilot-s6",
+ "file": "pilot-s6.jsonl",
+ "sha256": "138a2b8c86c4c0c89a24f5179d66d8ee948cd9c0693d77979a1f3be62b34dea6",
+ "frozen": "2026-12-14",
+ "generator": "sokoban-gen-1 (S6 trap-check budget 3000)",
+ "solver": "sokoban-solver-1",
+ "seed": 20261213,
+ "count_per_stage": 300,
+ "chunk": 5,
+ "command": "python3 sokoban/generate.py --seed 20261213 --stages S6 --count 300 --chunk 5 --out sokoban/suites/pilot-s6.jsonl",
+ "counts": {
+  "S6/dev": {
+   "puzzles": 31,
+   "families": 24
+  },
+  "S6/test": {
+   "puzzles": 31,
+   "families": 27
+  },
+  "S6/train": {
+   "puzzles": 238,
+   "families": 217
+  }
+ }
+}

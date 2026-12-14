@@ -265,7 +265,8 @@ def generate(stage: str, count: int, seed: int | str, per_family: int = 3, max_t
             sol = S.solve(level, start, 100_000)
             if sol.status != "solved" or not spec.pushes[0] <= sol.n_pushes <= spec.pushes[1]:
                 continue
-            m = measures(level, start, sol.moves)
+            # S6 boards are large: a smaller budget per trap check (unproven pushes count as unknown_pushes)
+            m = measures(level, start, sol.moves, budget=3_000 if stage == "S6" else 20_000)
             m["detour"] = sol.n_pushes - m["manhattan"]
             m["interference"] = sol.n_pushes - m["lower_bound_pushes"]
             # walls fully enclosed by the floor area's outline count as interior obstacles
