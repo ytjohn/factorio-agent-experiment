@@ -25,6 +25,7 @@ import argparse
 import collections
 import glob
 import hashlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -33,7 +34,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import engine as E  # noqa: E402
-import run as R  # noqa: E402
+
+# sokoban/run.py under its own name: spatial/run.py is also imported as "run" (tests load both)
+if "sokoban_run" not in sys.modules:
+    _spec = importlib.util.spec_from_file_location("sokoban_run", HERE / "run.py")
+    sys.modules["sokoban_run"] = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(sys.modules["sokoban_run"])
+R = sys.modules["sokoban_run"]
 from engine import DIRS, OPPOSITE, fmt_list, fmt_pos, step  # noqa: E402
 
 NAMES = {"N": "north", "S": "south", "E": "east", "W": "west"}

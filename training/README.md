@@ -212,5 +212,16 @@ Evals -> Compare. Each attempt is a prediction (example id the task, trial index
 and `checks` (the fraction of grade checks met); its output is the row's stats (turns, tokens, time, ...), and the
 summary has the token and time totals. Weave records no token usage of its own for results logged afterwards.
 
+**Factorio and Sokoban in one project (2026-12-14).** Both go to ytjohn-coreweave/factorio, kept apart by what a
+run tested and what its model was trained on, because the transfer test puts Sokoban-trained adapters on Factorio
+tasks next to the base:
+
+- Evaluations: attribute `environment` (`factorio` for spatial and workshop, `sokoban`) and `trained_on` (model
+  metadata from `models.toml`: `none`, `factorio`, `sokoban`). Sokoban evaluations are one per run and stage,
+  named `sokoban/<run>/<stage>`, with datasets `sokoban-<stage>-<n>puzzles-<hash>` (one-shot and agent runs on a
+  stage share it) and scores `solved` and `deadlocked`. Train-split Sokoban runs (S-R sampling) aren't logged.
+- Training runs (`sft.py`): group and tag `train:<domain>` (`factorio`, `sokoban`, from the data's harness) and
+  job type `sft`; the domain is also in the run config as `train_domain`.
+
 Runs already logged are listed in `training/data/wandb-logged.json` and skipped, so after new runs
 `wandb_evals.py --push` adds just those.

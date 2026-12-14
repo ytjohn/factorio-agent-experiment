@@ -49,6 +49,14 @@ def load_examples(path: Path, models: list[str], harness: str, exclude: list[str
     return out
 
 
+def train_domain(exs: list[dict]) -> str:
+    """What the data is from, for W&B: "factorio" (the spatial and workshop harnesses), "sokoban", or both joined
+    with "+". Runs are grouped and tagged by it (train:<domain>), so a Sokoban-trained adapter can't be mistaken for
+    a Factorio one."""
+    kinds = {"factorio" if e["meta"]["harness"] in ("spatial", "workshop") else e["meta"]["harness"] for e in exs}
+    return "+".join(sorted(kinds)) or "none"
+
+
 def encoder_for(tok):
     """Qwen4's chat encoder, from the module trust_remote_code loaded the tokenizer from."""
     mod = importlib.import_module(type(tok).__module__)
@@ -265,8 +273,10 @@ def main() -> int:
         report_to="none" if a.no_wandb else "wandb", run_name=a.name, remove_unused_columns=False)
     if not a.no_wandb:
         import wandb      # started here so the run carries the data's description; the Trainer reuses it
-        wandb.init(project=os.environ["WANDB_PROJECT"], name=a.name, config={
-            "data": str(data), "models": a.models, "harness": a.harness, "max_len": a.max_len, "quant": a.quant,
+        domain = train_domain(train_ex)
+        wandb.init(project=os.environ["WANDB_PROJECT"], name=a.name, group=f"train:{domain}", job_type="sft",
+                   tags=[f"train:{domain}", "sft"], config={
+            "train_domain": domain, "data": str(data), "models": a.models, "harness": a.harness, "max_len": a.max_len, "quant": a.quant,
             "experts": a.experts, "rank": a.rank, "empty_think": a.empty_think, "exclude_models": a.exclude_models,
             "turns": train_stats["turns"], "turns_without_thinking": train_stats["turns without thinking"],
             "train_examples": len(train_rows), "test_examples": len(test_rows),

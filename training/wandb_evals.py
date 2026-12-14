@@ -15,6 +15,13 @@ row's stats, scores `passed` (bool) and `checks` (the fraction of grade checks m
 The results were computed earlier, so Weave records no token counts of its own: they are in each output, and
 their totals in the summary.
 
+Two environments share the project, so every evaluation says which it tested and what its model was trained on:
+attribute `environment` ("factorio" for the spatial and workshop harnesses, "sokoban") and model metadata
+`trained_on` (from models.toml: "none" for a model we didn't fine-tune, else the training data's domain). Sokoban
+evaluations are one per run and stage, named "sokoban/<run>/<stage>", their datasets
+"sokoban-<stage>-<n>puzzles-<hash>" (inputs: puzzle and stage; train-split runs are data collection, not logged), and
+their scores are `solved` and `deadlocked` (ended in a proven dead state) instead of `passed` and `checks`.
+
 Without --push it only prints what it would log. Runs already logged are kept in training/data/wandb-logged.json
 and skipped.
 
@@ -39,6 +46,7 @@ MODELS = tomllib.loads((HERE / "models.toml").read_text())
 
 SETTINGS = ("view", "mode", "rules", "loops", "memory", "arm", "check_in", "effort")
 BULK = {"run", "model", "task", "base", "variant", "repeat", "passed", "prompt", "commit"} | set(SETTINGS)
+ENVIRONMENT = {"spatial": "factorio", "workshop": "factorio", "sokoban": "sokoban"}
 
 
 def slug(s: str) -> str:
@@ -47,7 +55,7 @@ def slug(s: str) -> str:
 
 def runs(since: str, match: list[str]) -> list[dict]:
     out = []
-    for kind in ("spatial", "workshop"):
+    for kind in ("spatial", "workshop", "sokoban"):
         for jl in sorted((ROOT / kind / "results").glob("*.jsonl")):
             name = jl.stem
             if since and name[:8] < since:
@@ -55,6 +63,16 @@ def runs(since: str, match: list[str]) -> list[dict]:
             if match and not any(m in name for m in match):
                 continue
             rows = [json.loads(x) for x in jl.read_text().splitlines() if x.strip()]
+            if kind == "sokoban":
+                # the same keys as the Factorio harnesses (task, passed), and one evaluation per stage and split, so
+                # every model's run on a stage's puzzles shares a dataset; train-split runs collect training data
+                # (S-R sampling) and aren't evaluations
+                rows = [dict(r, task=r["puzzle_id"], passed=r["solved"]) for r in rows
+                        if r.get("solved") is not None and r["split"] != "train"]
+                for key in sorted({(r["stage"], r["split"]) for r in rows}):
+                    part = [r for r in rows if (r["stage"], r["split"]) == key]
+                    out.append({"harness": kind, "run": f"{name}/{key[0]}", "rows": part})
+                continue
             rows = [r for r in rows if r.get("passed") is not None]       # harness errors aren't graded
             if rows:
                 out.append({"harness": kind, "run": name, "rows": rows})
@@ -63,6 +81,7 @@ def runs(since: str, match: list[str]) -> list[dict]:
 
 def config(run: str, alias: str) -> str:
     """The harness settings: the run name without its timestamp and model alias."""
+    run = run.split("/")[0]       # a Sokoban evaluation is <run>/<stage>
     rest = run.split("-", 1)[1] if re.match(r"\d{8}T\d{6}-", run) else run
     for a in (alias, alias.replace(":", "_").replace("/", "_"), alias.replace(":", "-").replace("/", "-")):
         if rest.startswith(a + "-"):
@@ -74,15 +93,20 @@ def model_ref(run: str, row: dict) -> dict:
     alias = row["model"]
     m = MODELS.get(alias, {})
     name = m.get("model") or alias
+    trained_on = m.get("trained_on", "none")
     label = " ".join(x for x in (name, m.get("quant")) if x) + (f" @{m['where'].split(',')[0]}" if m.get("where") else "")
     settings = config(run, alias)
     return {"name": f"{label} / {settings}",
             "metadata": {"alias": alias, "model": name, "quant": m.get("quant", ""), "where": m.get("where", ""),
-                         "settings": settings}}
+                         "settings": settings, "trained_on": trained_on}}
 
 
 def task_rows(rows: list[dict]) -> list[dict]:
     seen = {}
+    if "puzzle_id" in rows[0]:
+        for r in rows:
+            seen.setdefault(r["task"], {"task": r["task"], "stage": r["stage"]})
+        return [seen[t] for t in sorted(seen)]
     for r in rows:
         seen.setdefault(r["task"], {"task": r["task"], "base": r.get("base") or r["task"].split("~")[0],
                                     "variant": r.get("variant") or ""})
@@ -91,6 +115,8 @@ def task_rows(rows: list[dict]) -> list[dict]:
 
 def dataset_name(harness: str, tasks: list[dict]) -> str:
     h = hashlib.sha256("\n".join(t["task"] for t in tasks).encode()).hexdigest()[:6]
+    if harness == "sokoban":
+        return f"sokoban-{tasks[0]['stage']}-{len(tasks)}puzzles-{h}"
     return f"{harness}-{len(tasks)}tasks-{h}"
 
 
@@ -103,12 +129,15 @@ def describe(run: dict) -> dict:
     rows = run["rows"]
     tasks = task_rows(rows)
     first = rows[0]
+    env = ENVIRONMENT[run["harness"]]
+    model = model_ref(run["run"], first)
     return {
-        "name": run["run"],
-        "model": model_ref(run["run"], first),
+        "name": f"sokoban/{run['run']}" if env == "sokoban" else run["run"],
+        "model": model,
         "dataset": dataset_name(run["harness"], tasks),
         "tasks": tasks,
-        "attributes": {"harness": run["harness"], "run": run["run"], "model": first["model"],
+        "attributes": {"environment": env, "trained_on": model["metadata"]["trained_on"],
+                       "harness": run["harness"], "run": run["run"], "model": first["model"],
                        "model_name": model_ref(run["run"], first)["metadata"]["model"],
                        "prompt": first.get("prompt"), "commit": first.get("commit"),
                        **{k: first[k] for k in SETTINGS if first.get(k) is not None}},
@@ -122,7 +151,10 @@ def summary(rows: list[dict]) -> dict:
     return {"attempts": len(rows), "passed": sum(1 for r in rows if r["passed"]),
             "pass_rate": sum(1 for r in rows if r["passed"]) / len(rows),
             "tokens_in": tot("in"), "tokens_out": tot("out"), "tokens_reasoning": tot("reasoning"),
-            "secs": round(tot("secs"), 1), "turns_mean": tot("turns") / len(rows)}
+            "secs": round(tot("secs"), 1), "turns_mean": tot("turns") / len(rows),
+            **({f"pass_rate_{st}": sum(1 for r in rows if r["stage"] == st and r["passed"])
+                / sum(1 for r in rows if r["stage"] == st) for st in sorted({r["stage"] for r in rows})}
+               if "stage" in rows[0] else {})}
 
 
 def push(run: dict, d: dict) -> str:
@@ -130,14 +162,22 @@ def push(run: dict, d: dict) -> str:
     from weave import EvaluationLogger
 
     ds = weave.Dataset(name=d["dataset"], rows=d["tasks"])
+    soko = d["attributes"]["environment"] == "sokoban"
     ev = EvaluationLogger(name=d["name"], model=d["model"], dataset=ds, eval_attributes=d["attributes"],
-                          scorers=["passed", "checks"])
+                          scorers=["solved", "deadlocked"] if soko else ["passed", "checks"])
     for r in run["rows"]:
         out = {k: v for k, v in r.items() if k not in BULK}
-        inputs = {"task": r["task"], "base": r.get("base") or r["task"].split("~")[0], "variant": r.get("variant") or ""}
+        if soko:
+            inputs = {"task": r["task"], "stage": r["stage"]}
+        else:
+            inputs = {"task": r["task"], "base": r.get("base") or r["task"].split("~")[0], "variant": r.get("variant") or ""}
         pred = ev.log_prediction(inputs=inputs, output=out, example_id=r["task"], trial_index=r.get("repeat"))
-        pred.log_score(scorer="passed", score=bool(r["passed"]))
-        pred.log_score(scorer="checks", score=checks_frac(r))
+        if soko:
+            pred.log_score(scorer="solved", score=bool(r["passed"]))
+            pred.log_score(scorer="deadlocked", score=r.get("end_state") == "dead")
+        else:
+            pred.log_score(scorer="passed", score=bool(r["passed"]))
+            pred.log_score(scorer="checks", score=checks_frac(r))
         pred.finish()
     ev.log_summary(summary(run["rows"]))
     return ev.ui_url if isinstance(ev.ui_url, str) else ev.ui_url()

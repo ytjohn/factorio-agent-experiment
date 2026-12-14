@@ -204,7 +204,9 @@ def test_canonical_form_ignores_rotation_and_reflection():
 
 # ---------------------------------------------------------------- harness
 
-import run as R  # noqa: E402
+import export as X  # noqa: E402
+
+R = X.R          # sokoban/run.py, loaded as "sokoban_run" (spatial/run.py is "run")
 
 
 class Scripted:
@@ -264,9 +266,6 @@ def test_oneshot_answer_parsing():
 
 
 # ---------------------------------------------------------------- export
-
-import export as X  # noqa: E402
-
 
 def test_b_examples_are_grounded_and_replay():
     p = {"board": DOC_BOARD, "solution_actions": "WNESENNENW", "solution_moves": 10, "solution_pushes": 4}
