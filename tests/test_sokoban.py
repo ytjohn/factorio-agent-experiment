@@ -261,3 +261,34 @@ def test_oneshot_answer_parsing():
     assert R.parse_moves("no answer") is None
     g = R.run_oneshot(Scripted(["Moves: WNESENNENW"]), PUZZLE, [], {}, {})
     assert g.solved
+
+
+# ---------------------------------------------------------------- export
+
+import export as X  # noqa: E402
+
+
+def test_b_examples_are_grounded_and_replay():
+    p = {"board": DOC_BOARD, "solution_actions": "WNESENNENW", "solution_moves": 10, "solution_pushes": 4}
+    one = X.b_oneshot(p)
+    think = one["messages"][-1]["reasoning_content"]
+    assert "Push the box at (2,3) east to (3,3): I need to stand at (1,3)" in think
+    assert "From (2,4) the path there is W,N." in think
+    assert "Push the box at (3,3) north to (3,1)" in think and "every box is on a goal" in think
+    assert R.parse_moves(one["messages"][-1]["content"]) == "WNESENNENW"
+    ag = X.b_agent(p)
+    calls = [json.loads(m["tool_calls"][0]["function"]["arguments"])["moves"] for m in ag["messages"]
+             if m.get("tool_calls")]
+    assert "".join(calls) == "WNESENNENW" and all(len(c) <= 8 for c in calls)
+    assert ag["messages"][-1]["role"] == "assistant" and "Solved: yes" in ag["messages"][-2]["content"]
+
+
+def test_pilot_b_exports_replay_for_every_stage():
+    suite = Path(__file__).resolve().parent.parent / "sokoban" / "suites" / "pilot.jsonl"
+    seen = set()
+    for line in suite.read_text().splitlines():
+        p = json.loads(line)
+        if p["stage"] not in seen:
+            seen.add(p["stage"])
+            X.b_oneshot(p); X.b_agent(p)          # both assert every claim against the engine
+    assert seen == {"S1", "S2", "S3", "S4", "S5"}

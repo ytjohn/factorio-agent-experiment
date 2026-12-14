@@ -86,3 +86,13 @@ quant = "Q8_0, LoRA q8_0"
 model = "Qwen4-35B-A3B + SFT qwen4-8k-think"
 where = "flo llama.cpp (ROCm)"
 quant = "Q8_0, LoRA q8_0"
+
+["flo-qwen4-q8-sok-B"]
+model = "Qwen4-35B-A3B + SFT qwen4-sok-B (Sokoban, solver + grounded thinking)"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0, LoRA q8_0"
+
+["flo-qwen4-q8-sok-R"]
+model = "Qwen4-35B-A3B + SFT qwen4-sok-R (Sokoban, own solved attempts)"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0, LoRA q8_0"

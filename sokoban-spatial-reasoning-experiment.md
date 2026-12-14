@@ -502,7 +502,7 @@ puzzle; no attempt was lost to an error. Results in `sokoban/results/*base*.json
 - Generation: S1 yields few distinct puzzles (one box, open room: 21 families); S6 takes about an hour for 300 puzzles on 32 cores.
 
 **Consequence.** An adapter can gain at most a few points in agent mode on these boards. The primary Sokoban
-benchmark becomes one-shot S2–S6 plus agent S4–S6 (proposed), with S1–S3 agent as regression checks. Next: S-R
+benchmark is one-shot S2–S6 plus agent S4–S6 (decided 2026-12-14), with S1–S3 agent as regression checks. Next: S-R
 collection (the base's solved attempts on train puzzles, both modes), then S-R and S-B adapters.
 
 ## 14. Longer-term direction
