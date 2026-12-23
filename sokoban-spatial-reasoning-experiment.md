@@ -505,6 +505,35 @@ puzzle; no attempt was lost to an error. Results in `sokoban/results/*base*.json
 benchmark is one-shot S2–S6 plus agent S4–S6 (decided 2026-12-14), with S1–S3 agent as regression checks. Next: S-R
 collection (the base's solved attempts on train puzzles, both modes), then S-R and S-B adapters.
 
+### Gate 2 — the first two adapters (2026-12-14/15)
+
+`qwen4-sok-R` (SFT on the base's own solved attempts) and `qwen4-sok-B` (solver solutions with grounded thinking),
+same server, settings and test puzzles as Gate 1, one attempt per puzzle. Results in
+`sokoban/results/*sok-R*.jsonl` and `*sok-B*.jsonl`.
+
+| | Base | sok-R | sok-B |
+| --- | ---: | ---: | ---: |
+| One-shot S2 | 18/34 | 12/34 | 0/34 |
+| One-shot S3 | 27/34 | 26/34 | 1/34 |
+| One-shot S4 | 16/31 | 13/31 | 0/31 |
+| One-shot S5 | 14/42 | 18/42 | 0/42 |
+| One-shot S6 | 3/31 | 4/31 | 0/31 |
+| **One-shot S2–S6** | **78/172** | **73/172** | **1/172** |
+| Agent S4 | 26/31 | 26/31 | 2/31 |
+| Agent S5 | 38/42 | 36/42 | 1/42 |
+| Agent S6 | 29/31 | 25/31 | 0/31 |
+| **Agent S4–S6** | **93/104** | **87/104** | **3/104** |
+| Agent S1 (regression) | 21/22 | 22/22 | 15/22 |
+| Agent S2 (regression) | 32/34 | 30/34 | 1/34 |
+| Agent S3 (regression) | 32/34 | 26/27 | 2/34 |
+
+- **Gate 2 is not passed.** sok-R is level with the base or slightly below it on both primary sets; sok-B solves
+  almost nothing in either mode, the regression stages included.
+- sok-R's S3 regression file has 27 rows, not 34: seven attempts were not recorded.
+- Not yet looked at: why sok-B collapsed (the transcripts are in `sokoban/results/<run>/`), and whether any of
+  sok-R's differences from the base are more than noise at one attempt per puzzle.
+- Gate 3 has not been run.
+
 ## 14. Longer-term direction
 
 If Sokoban training proves useful, expand beyond Sokoban using other deterministic text-based environments:

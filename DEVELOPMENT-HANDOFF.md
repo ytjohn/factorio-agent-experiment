@@ -1,8 +1,37 @@
 # Factorio agents: development handoff
 
-Updated 2026-11-26, after sa-2 session 4. Start here when opening a fresh coding session. The project's first
+Updated 2026-12-23 (the section "Where things stand (2026-12-23)"); the play-session sections are as of 2026-11-26,
+after sa-2 session 4. Start here when opening a fresh coding session. The project's first
 handoff (the mod's rescue and 2.1 port, the dev server, the raw mod API and its test runner) is kept as
 [docs/origins.md](docs/origins.md).
+
+## Where things stand (2026-12-23)
+
+Play sessions stopped after sa-2 session 4 (2026-11-26); everything below this section describes them and is
+unchanged. Since then the work has been on whether a small local model can be trained to do the spatial tasks:
+
+| When | What | Where it is written up |
+|---|---|---|
+| Nov 27 - Dec 11 | Spatial and workshop graders: single tasks, graded from a fresh rebuild, many models | `docs/spatial-tasks.md`, `docs/workshop-tasks.md` |
+| Dec 11 - 13 | Export of graded attempts; two Qwen4 LoRA runs on Factorio data. Neither beat the base. Sending each turn's thinking back (`--memory keep`) helped more than either | `training/README.md` |
+| Dec 13 - 15 | Sokoban as a training ground for transfer: engine, solver, frozen suites, Gate 1 (base), two adapters (sok-R, sok-B) evaluated | `sokoban-spatial-reasoning-experiment.md`, 13a |
+| Dec 15 - 23 | Paused (the user was on another project) | |
+| Dec 23 | Moved to flo: repo, graders, training and serving on one host; `training/serve.sh`; this file and `CLAUDE.md` | `training/README.md`, "Where it runs" |
+
+**Sokoban, where it stopped.** Gate 2 is not passed: neither adapter improved on the base on the primary benchmark
+(one-shot S2-S6, agent S4-S6), and sok-B collapsed. Gate 3 (Factorio transfer) has not been run. The numbers are
+in the brief, 13a. What to try next is undecided.
+
+**Loose ends.**
+
+- flo's llama-server on :8090 is still the one started by hand on Dec 14 with the sok-R adapter. `serve.sh` has
+  been tested on a small model only; the first real switch will be its first load of a Qwen4 adapter.
+- 11 evaluation runs from Dec 14-15 (the sok-B and sok-R ones among them) are not in W&B yet:
+  `training/wandb_evals.py --since 20261214` lists them, `--push` sends them.
+- The adapters made before the move are in `~/factorio-train/runs/` on flo, with the packages training needs in
+  `~/factorio-train/pylib`. New runs go to `training/runs/`; `serve.sh` looks in both.
+- The play-session stack (spindle-next, bun, the server and viewer units) is on fran only. To run a session on
+  flo it would have to be installed there; `state/` and `data/saves/` are already copied.
 
 ## What this is
 
@@ -18,7 +47,7 @@ designing their own factory. The question is whether agents can follow a rigid, 
 Longer term: local open-weight models as leads, a model benchmark once the harness holds still
 ([docs/benchmark.md](docs/benchmark.md)), and a base that runs unattended for long stretches.
 
-## Where things stand (2026-11-26)
+## Play sessions: where things stand (2026-11-26)
 
 World **sa-2**: seed 1331634487, Space Age mods on, cliffs and enemies off, 5 bodies. Playbook anchor NN23, the
 kit depot in NN42, the steam block in NM48. Four sessions so far (`docs/sessions.toml`):
