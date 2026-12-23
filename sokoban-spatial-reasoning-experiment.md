@@ -530,9 +530,53 @@ same server, settings and test puzzles as Gate 1, one attempt per puzzle. Result
 - **Gate 2 is not passed.** sok-R is level with the base or slightly below it on both primary sets; sok-B solves
   almost nothing in either mode, the regression stages included.
 - sok-R's S3 regression file has 27 rows, not 34: seven attempts were not recorded.
-- Not yet looked at: why sok-B collapsed (the transcripts are in `sokoban/results/<run>/`), and whether any of
-  sok-R's differences from the base are more than noise at one attempt per puzzle.
 - Gate 3 has not been run.
+
+### Why (diagnosis from the transcripts, 2026-12-23)
+
+**sok-B learned the form of the grounded thinking, not how to get its contents.** Its test loss fell to 0.043 and
+166 of its 172 one-shot answers are in the training template word for word, with a third as much thinking as the
+base (median 1.6k characters against 3.9k). Checking each stated group against the engine, the first false
+statement in those 166:
+
+| First false statement | Attempts |
+| --- | ---: |
+| the walk to the stance runs into a wall or a box | 77 |
+| the stance is a wall or a box | 33 |
+| the walk pushes a box on the way | 28 |
+| the push itself is blocked | 17 |
+| the walk ends somewhere else | 7 |
+| the box named isn't there | 1 |
+| none found (plan true but unfinished) | 3 |
+
+It never puts the stance on the wrong side of the box: the geometry of a push was learned. What the template
+states without working out (which push the solver chose, whether the stance is floor, the path there) it makes up.
+The training thinking gave those as results with no steps a model could follow to reach them, and it replaced the
+base's own checking (reading the row, testing each tile). In agent mode the same habit meets real feedback and
+doesn't use it: 23 blocked moves per attempt against the base's 1.9, 32 turns against 8, ending at the turn or
+move budget.
+
+**sok-R is not distinguishable from the base.** Paired on the same puzzles (exact McNemar):
+
+| Set | Base only | sok-R only | Both | p |
+| --- | ---: | ---: | ---: | ---: |
+| One-shot S2-S6 (172) | 34 | 29 | 44 | 0.62 |
+| Agent S4-S6 (104) | 13 | 7 | 80 | 0.26 |
+
+No single stage differs either (smallest p 0.18, one-shot S2). 63 of 172 one-shot puzzles changed outcome between
+the two runs, so one attempt per puzzle can't see a difference smaller than about 15 points. The run was also small
+(169 examples, 43 steps, test loss 0.270 from the start to the end) and trained the model on what it already does.
+
+**What follows for the next adapter.**
+
+- Measure the base's own noise first: a second and third base attempt on the one-shot test puzzles gives the
+  spread any adapter has to beat, and costs no training.
+- Thinking written for training has to show the work a model can do token by token: the row read out, each tile
+  of a walk checked as floor, each push's target checked, as the base's own passing attempts do. A B2 could be made
+  by the engine in that form.
+- R as built selects the base's lucky samples, not a better policy. To move it, the examples need to be ones the
+  base rarely produces: one-shot solutions to puzzles it solves only sometimes (kept from many samples), or its
+  agent-mode solutions rewritten as one-shot plans.
 
 ## 14. Longer-term direction
 
