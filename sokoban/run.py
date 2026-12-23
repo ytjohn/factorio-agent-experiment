@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Put Sokoban puzzles to a model and score them (sokoban-spatial-reasoning-experiment.md §4, §10).
 
-    OTARI_BASE_URL=http://flo:8090/v1 doppler run -p ytnoc -c prd --only-secrets OTARI_FLEET_API_KEY -- \\
-      python3 sokoban/run.py --model flo-qwen4-q8 --suite sokoban/suites/pilot-test.jsonl --mode agent \\
+    OTARI_BASE_URL=http://localhost:8090/v1 \\
+      .venv/bin/python sokoban/run.py --model flo-qwen4-q8 --suite sokoban/suites/pilot-test.jsonl --mode agent \\
       --memory keep --effort low [--stages S1,S2] [--limit 10] [--repeat 1]
 
 Modes. agent (primary): the model gets the board and the tools observe / move / status, and plays until it solves
 the puzzle, stops calling tools, or runs out of its move or turn budget. oneshot: the model gets the board and
 answers with a whole move sequence, which is played through the same engine.
+
+On flo the model is flo's own llama-server (training/serve.sh switches between the base and an adapter), which
+needs no key. Through otari, leave OTARI_BASE_URL unset and run under doppler for OTARI_FLEET_API_KEY.
 
 The model never sees the solver, the solution, or whether a state is dead; the scorer checks deadlock afterwards.
 Model clients are spatial/run.py's (otari, pi providers called directly; claude-* through the Anthropic SDK), and

@@ -9,6 +9,7 @@ learning (RL).
 | `export.py` | the export; writes `training/data/<name>/` (kept out of git, like the transcripts it is made from) |
 | `render_heads.py` | rebuilds the start of a conversation with the harness code that made it (export.py runs it) |
 | `sft.py` | LoRA fine-tuning of Qwen4 on the SFT files with Unsloth, reporting to W&B; `--check` encodes only |
+| `serve.sh` | on flo: switches the llama-server between the base and a run's adapter (`base`, `<run>`, `status`, `stop`, `logs`) |
 | `wandb_evals.py` | logs graded runs to W&B Weave as evaluations (project `factorio`) |
 | `models.toml` | what each model alias in the results is (model, quant, where it ran); names models in W&B |
 
@@ -110,6 +111,23 @@ experts (`--quant nf4`, about 42 GB at 1k tokens on Unsloth's numbers; memory gr
 box before a long run), lr 2e-4, batch 1 with 4-step accumulation. The adapter goes to `training/runs/<name>/`;
 `--gguf` also saves it as a GGUF LoRA for llama.cpp's `--lora`, so the base GGUF plus the adapter can be played
 through the harness and compared with the base alone on the same server.
+
+### Where it runs (since 2026-12-23)
+
+The repo, the graders' Factorio headless and the transcripts are on flo (`~/projects/factorio-agents`), next to the
+training and the llama-server, so a train, serve, evaluate round needs no other host. One model is in memory at a
+time: stop the server before a training run, and start it again on the new adapter after.
+
+```
+training/serve.sh stop                                  # free the memory for sft.py
+training/serve.sh qwen4-sok-R                           # base + that run's GGUF LoRA, alias flo-qwen4-q8-sok-R
+training/serve.sh base                                  # the base alone, alias flo-qwen4-q8
+OTARI_BASE_URL=http://localhost:8090/v1 .venv/bin/python sokoban/run.py --model flo-qwen4-q8-sok-R ...
+```
+
+`serve.sh` takes the alias as a second argument where a results name differs from the default
+(`qwen4-8k-think flo-qwen4-q8-sft-8k-think`). It looks for a run under `training/runs/`, then `~/factorio-train/runs/`
+(the runs made before the move).
 
 ### On flo (2026-12-12)
 

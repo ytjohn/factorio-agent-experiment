@@ -6,7 +6,8 @@
 
 Models go through otari's OpenAI-compatible API (GLM, local Qwen, others); claude-* models through the Anthropic SDK
 (claude_model.py, key ANTHROPIC_API_KEY). A provider named in ~/.pi/agent/models.json (axel-qwen4) is called at its
-own endpoint with its own key and effort map, with no doppler. Each attempt's final placements are graded
+own endpoint with its own key and effort map, with no doppler. With OTARI_BASE_URL set to another endpoint (flo's
+llama-server, http://localhost:8090/v1) the key is not needed. Each attempt's final placements are graded
 on a fresh surface (so looking in loop mode doesn't change the grade). Results: spatial/results/<run>.jsonl, one row
 per attempt; transcripts in spatial/results/<run>/.
 """
@@ -68,7 +69,9 @@ class Model:
             return
         self.key = os.environ.get("OTARI_FLEET_API_KEY")
         if not self.key:
-            sys.exit("OTARI_FLEET_API_KEY not set: run under doppler (see the docstring)")
+            if "OTARI_BASE_URL" not in os.environ:      # otari itself needs the key
+                sys.exit("OTARI_FLEET_API_KEY not set: run under doppler (see the docstring)")
+            self.key = "none"                           # another endpoint (a local llama-server) takes any
 
     def chat(self, messages: list, tools: list | None = None) -> dict:
         body = {"model": self.model, "messages": messages, "max_tokens": self.max_tokens}
