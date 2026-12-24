@@ -1,5 +1,5 @@
 /**
- * The Factorio gateway as a spindle-next plugin.
+ * The Factorio gateway as a spindle plugin.
  *
  * agent.yaml:
  *
@@ -36,5 +36,5 @@ const factorio: ChannelPlugin = {
   extensionPaths: () => [join(here, "extension")],
 };
 
-const plugin: SpindlePlugin = { name: "factorio", channels: [factorio] };
+const plugin: SpindlePlugin = { name: "factorio", requiresApi: "1.0", channels: [factorio] };
 export default plugin;

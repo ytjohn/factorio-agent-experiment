@@ -9,7 +9,7 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "spindle/api": ["../../spindle-next/src/api.ts"]
+      "spindle/api": ["../../spindle/src/api.ts"]
     },
     "esModuleInterop": true
   },
