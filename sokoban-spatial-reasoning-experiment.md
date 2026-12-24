@@ -594,6 +594,31 @@ no attempt lost to an error). Solved, one-shot:
   at least two attempts a puzzle, and counts as better from about +11 puzzles on S2-S6.
 - Unparsed answers (mostly the 16k output cap) vary too: 32, 20, 23 for the base, 25 for sok-R; on S6 14 to 21 of 31.
 
+### The second round: B2, C and R2 (started 2026-12-24)
+
+Three new exports (`sokoban/export.py`), each trained with the settings of the first two runs so that only the
+data differs, and screened on the **dev** split (one-shot S2-S5, two attempts a puzzle) before any is run on test:
+
+| Run | Data | Train examples | Trained tokens |
+| --- | --- | ---: | ---: |
+| `qwen4-sok-B2` | solver solutions, each tile relied on read off its board row | 449 | 917k |
+| `qwen4-sok-C` | counterfactual questions: trace a sequence, the first blocked move, the stance for a push, a box pushed into a corner | 898 | 290k |
+| `qwen4-sok-R2` | the base's own one-shot solutions to train puzzles it solves only sometimes (up to 5 attempts a puzzle: 95 sometimes, 10 always, 15 never) | 142 | about 470k |
+
+The base on the dev split (runs `*base-dev*`, no attempt lost):
+
+| Stage | Attempt 1 | Attempt 2 |
+| --- | ---: | ---: |
+| S2 (24) | 14 | 11 |
+| S3 (28) | 16 | 11 |
+| S4 (31) | 7 | 14 |
+| S5 (36) | 16 | 16 |
+| **S2-S5 (119)** | **53** | **52** |
+
+105 of 238 attempts (44%), in line with the test split's 42%. 25 puzzles solved twice, 55 once, 39 never. An
+adapter's two-attempt total is compared with the base's 105: two standard deviations of that difference are about
+21 attempts (9 points), so an adapter passes the screen from about 126 of 238.
+
 **What follows for the next adapter.**
 
 - The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.

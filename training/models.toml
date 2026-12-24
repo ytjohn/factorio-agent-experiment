@@ -100,3 +100,21 @@ model = "Qwen4-35B-A3B + SFT qwen4-sok-R (Sokoban, own solved attempts)"
 where = "flo llama.cpp (ROCm)"
 quant = "Q8_0, LoRA q8_0"
 trained_on = "sokoban"
+
+["flo-qwen4-q8-sok-B2"]
+model = "Qwen4-35B-A3B + SFT qwen4-sok-B2 (Sokoban, solver solutions with the work shown)"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0, LoRA q8_0"
+trained_on = "sokoban"
+
+["flo-qwen4-q8-sok-C"]
+model = "Qwen4-35B-A3B + SFT qwen4-sok-C (Sokoban, counterfactual questions)"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0, LoRA q8_0"
+trained_on = "sokoban"
+
+["flo-qwen4-q8-sok-R2"]
+model = "Qwen4-35B-A3B + SFT qwen4-sok-R2 (Sokoban, own solved attempts on puzzles it solves only sometimes)"
+where = "flo llama.cpp (ROCm)"
+quant = "Q8_0, LoRA q8_0"
+trained_on = "sokoban"
