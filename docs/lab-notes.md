@@ -6,6 +6,21 @@ can be checked. Funny failures belong here too, with the transcript that shows t
 
 Not the place for the state of the project (DEVELOPMENT-HANDOFF.md) or the full results (the brief, the READMEs).
 
+## 2026-12-24
+
+**The baseline was a lucky run.** Gate 1 had the base at 78 of 172 one-shot. Asked twice more, the same model on
+the same puzzles scored 70 and 68. About 60 puzzles change outcome between any two runs; only 27 of 172 are solved
+all three times, 54 never, and the other 91 some of the time. `sok-R`'s 73, which looked like a small loss
+against 78, is in the middle of the base's own range.
+
+- Lesson: at temperature 1 a one-shot Sokoban answer is close to a coin toss on half the puzzles. A single run is
+  one draw; the first number written down for a baseline is not the baseline.
+- Lesson: the earlier guess that a difference under 15 points couldn't be seen was too gloomy. Measured, it is
+  about 9 points at one attempt a puzzle and 6.5 at two.
+- What changed: adapters are judged against the three-run mean (72) with two attempts a puzzle; better means about
+  +11 puzzles.
+- Evidence: brief 13a, "The base against itself"; runs `sokoban/results/*base-rep*.jsonl`.
+
 ## 2026-12-23
 
 **The adapter that walks through walls, in perfect prose.** `sok-B` was trained on solver solutions with a neat

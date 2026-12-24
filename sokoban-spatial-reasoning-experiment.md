@@ -564,13 +564,39 @@ move budget.
 | Agent S4-S6 (104) | 13 | 7 | 80 | 0.26 |
 
 No single stage differs either (smallest p 0.18, one-shot S2). 63 of 172 one-shot puzzles changed outcome between
-the two runs, so one attempt per puzzle can't see a difference smaller than about 15 points. The run was also small
+the two runs, so one attempt per puzzle can't see a small difference (measured below: under about 9 points). The run was also small
 (169 examples, 43 steps, test loss 0.270 from the start to the end) and trained the model on what it already does.
+
+### The base against itself (2026-12-23/24)
+
+Two more base attempts at every one-shot test puzzle, same server and settings as Gate 1 (runs `*base-rep*`,
+no attempt lost to an error). Solved, one-shot:
+
+| Stage | Gate 1 | Repeat 1 | Repeat 2 | sok-R |
+| --- | ---: | ---: | ---: | ---: |
+| S2 (34) | 18 | 14 | 11 | 12 |
+| S3 (34) | 27 | 18 | 21 | 26 |
+| S4 (31) | 16 | 12 | 16 | 13 |
+| S5 (42) | 14 | 20 | 17 | 18 |
+| S6 (31) | 3 | 6 | 3 | 4 |
+| **S2-S6 (172)** | **78** | **70** | **68** | **73** |
+
+- **The base's one-shot rate is about 72/172 (42%), not 78.** Gate 1 was its best of three; single stages move by
+  up to 9 puzzles between runs (S3: 27, 18, 21).
+- **Two base runs disagree as much as the base and sok-R do.** 58 to 64 puzzles change outcome between any two
+  base runs; between sok-R and a base run, 63 to 79. sok-R's 73 sits inside the base's own 68 to 78.
+- **Most puzzles are a coin toss for the base.** Solved in 0, 1, 2, 3 of 3 attempts: 54, 47, 44, 27 puzzles. Only
+  27 are solved every time, and 91 of 172 are solved sometimes. (sok-R solved 14 of the 54 the base never did
+  in three tries, which a fourth base attempt would also be expected to pick up some of.)
+- **The noise band.** One run's total has a standard deviation of about 5.5 puzzles (3.2 points). For a paired
+  comparison of an adapter with the base, two standard deviations of the difference are about 9 points at one
+  attempt a puzzle each, 6.5 at two, 5 at three. An adapter is compared with the base's three-run mean (72), with
+  at least two attempts a puzzle, and counts as better from about +11 puzzles on S2-S6.
+- Unparsed answers (mostly the 16k output cap) vary too: 32, 20, 23 for the base, 25 for sok-R; on S6 14 to 21 of 31.
 
 **What follows for the next adapter.**
 
-- Measure the base's own noise first: a second and third base attempt on the one-shot test puzzles gives the
-  spread any adapter has to beat, and costs no training.
+- The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.
 - Thinking written for training has to show the work a model can do token by token: the row read out, each tile
   of a walk checked as floor, each push's target checked, as the base's own passing attempts do. A B2 could be made
   by the engine in that form.
