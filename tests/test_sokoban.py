@@ -291,3 +291,42 @@ def test_pilot_b_exports_replay_for_every_stage():
             seen.add(p["stage"])
             X.b_oneshot(p); X.b_agent(p)          # both assert every claim against the engine
     assert seen == {"S1", "S2", "S3", "S4", "S5"}
+
+
+def _rows_along(p: dict) -> set:
+    """(y, row text) for every state the solution passes through."""
+    level, st = E.parse(p["board"])
+    seen = {(y, r) for y, r in enumerate(E.grid(level, st))}
+    for d in p["solution_actions"]:
+        st, _ = E.apply(level, st, d)
+        seen |= {(y, r) for y, r in enumerate(E.grid(level, st))}
+    return seen
+
+
+def test_b2_shows_its_work_and_every_quoted_row_is_a_real_board_row():
+    import collections, re
+    p = {"board": DOC_BOARD, "solution_actions": "WNESENNENW", "solution_moves": 10, "solution_pushes": 4}
+    one = X.b_oneshot(p, "B2")
+    think = one["messages"][-1]["reasoning_content"]
+    assert "Box (2,3) goes east one tile to (3,3). To push east I stand on its west side, (1,3)." in think
+    assert "W to (1,4): " in think and "N to (1,3): row 3 is `" in think
+    assert "Push E: box (2,3) to (3,3): " in think and "every box is on a goal" in think
+    assert think.splitlines()[-1].replace("All groups in order: ", "").replace(" ", "") == "WNESENNENW"
+    assert R.parse_moves(one["messages"][-1]["content"]) == "WNESENNENW"
+    suite = Path(__file__).resolve().parent.parent / "sokoban" / "suites" / "pilot.jsonl"
+    done = collections.Counter()
+    for line in suite.read_text().splitlines():
+        p = json.loads(line)
+        if done[p["stage"]] >= 5:
+            continue
+        done[p["stage"]] += 1
+        rows = _rows_along(p)
+        ag = X.b_agent(p, variant="B2")
+        calls = [json.loads(m["tool_calls"][0]["function"]["arguments"])["moves"] for m in ag["messages"]
+                 if m.get("tool_calls")]
+        assert "".join(calls) == p["solution_actions"]
+        for ex in (X.b_oneshot(p, "B2"), ag):
+            text = "\n".join(m.get("reasoning_content") or "" for m in ex["messages"])
+            quoted = re.findall(r"row (\d+) is `([^`]*)`", text)
+            assert quoted and all((int(y), r) in rows for y, r in quoted)
+    assert set(done) == {"S1", "S2", "S3", "S4", "S5"}

@@ -1,0 +1,52 @@
+# Lab notes
+
+A dated record of what was tried, what happened and what it taught, kept as the work goes, for later write-ups.
+Newest first. Each entry says where the evidence is (results file, transcript, commit), so a quote or a number
+can be checked. Funny failures belong here too, with the transcript that shows them.
+
+Not the place for the state of the project (DEVELOPMENT-HANDOFF.md) or the full results (the brief, the READMEs).
+
+## 2026-12-23
+
+**The adapter that walks through walls, in perfect prose.** `sok-B` was trained on solver solutions with a neat
+explanation attached to each push: the box, where to stand, the path there, the state afterwards. Its test loss
+went to 0.043, the best of any run so far. It then solved 1 of 172 one-shot puzzles, against the base's 78.
+
+It had learned the explanation and not the puzzle. 166 of its 172 answers are in the training wording to the
+letter, and in 163 of those a statement is false by the second push or so: 77 times the path it describes runs
+into a wall or a box. It never once stands on the wrong side of a box, so it did learn what a push is. On one
+S2 board (`S2-11fb66fd9546`, run `20261214T171632-...-sok-B-oneshot-eval`) it begins by pushing a box east into a
+wall and reports, calmly, that the box is now at (5,2).
+
+In agent mode, where the game answers back, it kept to its story: 23 blocked moves an attempt against the base's
+1.9, until the move or turn budget ran out.
+
+- Lesson: a low loss on templated text says the template was learned. The parts a solver worked out and the text
+  only states (which push, is that tile floor, what is the path) can't be learned from the statement; the model
+  fills them with something that reads right.
+- Lesson: the training text also replaced what the base did well on its own, reading a row and testing a tile.
+- What changed: the B2 export reads every tile it relies on off the board row (`sokoban/export.py --variant B2`).
+- Evidence: brief 13a, "Why"; the checker is `tmp/check_sokB_claims.py` (not in git).
+
+**Training a model on what it already does changes nothing.** `sok-R` was trained on the base's own solved
+attempts: 169 examples, 43 steps, test loss 0.270 at the start and at the end. Paired with the base on the same 172
+puzzles it wins 29 and loses 34 (exact McNemar p 0.62).
+
+- Lesson: 63 of 172 puzzles changed outcome between two runs of nearly the same model. One attempt a puzzle
+  can't show a difference under about 15 points; measure the base against itself before any adapter.
+- What changed: two more base attempts on the test puzzles (runs `*base-rep*`), and the R2 export keeps solved
+  attempts only from puzzles the base solves some of the time.
+
+**The question behind it.** If training can't move a model on Sokoban, is there hope for Factorio? Neither failure
+answers that: one data set taught nothing new and the other taught making things up. And Sokoban leaves less room
+than Factorio does: the base solves 92% in agent mode, against 12 of 17 splitter tasks and none of the multi-body
+workshop levels.
+
+## Before these notes (to be filled in from the history when writing up)
+
+- Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one
+  shot on the same harness (`docs/experiments.md`, `docs/sessions.toml`).
+- Nov 26: the belt route planner that wasn't built, and the graded tests that were, so that the agents reason
+  rather than fill in a script's blueprints (`docs/spatial-tasks.md`, `docs/workshop-tasks.md`).
+- Dec 12: the first Factorio adapter taught Qwen4 to stop thinking (`training/README.md`, "First evaluation").
+- Dec 13: the harness had never sent the model's thinking back; fixing that beat both adapters.
