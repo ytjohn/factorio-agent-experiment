@@ -646,6 +646,16 @@ about a third of the base's). Following each answer's own statements through the
   that is what both adapters lack. Dataset C does contain checks that fail (blocked moves, wall and box stances,
   dead corners); its screen is the test of whether that matters.
 
+**C on the dev split (2026-12-25): 0 of 238.** Runs `*sok-C*dev*`. Every stage and both attempts: 0 (base 105). Test
+loss fell from 0.174 to 0.010. Median thinking 1,177 characters against the base's 6,100; 20 unparsed (base 10); 168
+of the 238 answers hit a blocked move (base 91 of its 133 failures). C was trained on 898 short questions about one
+move or one position ("what happens if I push E from here?"), never on solving, and on a puzzle it answers in that
+form: it states where it stands, traces a handful of moves it has not searched for ("Try S from (3,4)... I walk to
+(3,5)"), and gives them as the answer, often two or three moves for a puzzle that needs twenty. The traces themselves
+are mostly right; what is gone is the search. The adapter did not add a skill to the base's planning, it replaced
+the planning with the format it was trained on. Same lesson as B and B2 from the other side: a LoRA at this size
+takes on the shape of the answers in its data, so data for a task must be attempts at that task.
+
 **What follows for the next adapter.**
 
 - The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.

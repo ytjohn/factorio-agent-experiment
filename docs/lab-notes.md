@@ -103,6 +103,21 @@ models bring and Qwen4 doesn't.
 - Measured next on the training layouts (mx, my; `shift` stays the test): the old prompt, the new prompt, then the
   new prompt with effort high, a 48k output cap and `min_p` 0 (runs tagged s0, s1, s2).
 
+## 2026-12-25: asked questions, it forgot how to solve
+
+Adapter C was the careful one: 898 short questions with checked answers (what does this move do, is this box
+stuck), half of them with the answer "no", so it could not learn that checks pass. Test loss 0.010. On the dev
+puzzles it solved 0 of 238; the base solves 105.
+
+It answers a puzzle the way it answered the questions: "I'm at (3,4). Try S... I walk to (3,5)", a few traced
+moves, then `Moves: NN` for a puzzle needing twenty. Thinking fell from 6,100 characters to 1,177. The tracing is
+mostly correct. It just no longer looks for a plan.
+
+- Lesson: three adapters, three ways to learn the form of the data and not the skill (B: write checks that pass;
+  B2: quote rows that pass; C: answer briefly). Train on attempts at the task itself, or mix them in.
+- Funny part: it is the only adapter whose loss curve looked like success.
+- Evidence: `sokoban/results/*sok-C*dev*`, brief 13a.
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one
