@@ -106,7 +106,7 @@ models bring and Qwen4 doesn't.
 ## 2026-12-25: asked questions, it forgot how to solve
 
 Adapter C was the careful one: 898 short questions with checked answers (what does this move do, is this box
-stuck), half of them with the answer "no", so it could not learn that checks pass. Test loss 0.010. On the dev
+stuck), with yes and no answers mixed, so it could not learn that checks pass. Test loss 0.010. On the dev
 puzzles it solved 0 of 238; the base solves 105.
 
 It answers a puzzle the way it answered the questions: "I'm at (3,4). Try S... I walk to (3,5)", a few traced
