@@ -29,7 +29,18 @@ CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 e
                "is the side it picks up from; it drops on the opposite side. A mining drill's direction is the side "
                "it outputs to. A pipe-to-ground's direction is the side its above-ground connection is on; it connects "
                "underground to the next pipe-to-ground beyond it on the opposite side. An assembling machine is placed "
-               "with a recipe (\"recipe\": \"automation-science-pack\"). A splitter's left and right are as seen looking the way "
+               "with a recipe (\"recipe\": \"automation-science-pack\"). A splitter is 2 tiles wide and 1 tile deep: it covers "
+               "two tiles side by side across the way it faces. Facing east or west it covers two tiles one above the "
+               "other and is placed at x.5 and a whole-number y (at [8.5, 5] it covers tiles (8.5,4.5) and (8.5,5.5)); "
+               "facing north or south it covers two tiles left and right of each other and is placed at a whole-number "
+               "x and y.5. Belts enter it only from the two tiles behind it, each flowing the way the splitter faces, "
+               "and it puts items out only onto the two tiles in front of it: the east-facing one at [8.5, 5] takes "
+               "belts from (7.5,4.5) and (7.5,5.5) and outputs onto (9.5,4.5) and (9.5,5.5). Nothing goes in or out "
+               "through its two short ends (above and below an east-facing one), so a branch must leave from a front "
+               "tile and turn after that. A 3x3 machine (assembling machine, electric mining drill) covers the tile "
+               "at its position and the eight around it; an inserter serves it when its pick or drop tile is any of "
+               "those nine; a drill drops onto the tile just outside the middle of the side it faces. A big pole is "
+               "2x2. A splitter's left and right are as seen looking the way "
                "it faces; it can be placed with \"output_priority\" (left or right) and a \"filter\" (an item name, which "
                "needs an output_priority). Items stay where they are when you change the layout: ore left on a belt or in a "
                "chest from an earlier layout is still there in the next look, and the grade runs your final layout "
@@ -49,6 +60,16 @@ def _tile(p) -> str:
     return f"({math.floor(p['x']) + 0.5:g},{math.floor(p['y']) + 0.5:g})"
 
 
+def splitter_tiles(pos: dict, direction: str) -> dict:
+    """The two tiles a splitter covers, the two behind it and the two in front, each pair as (left, right) seen
+    looking the way it faces."""
+    fx, fy = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}[direction]
+    lx, ly = fy, -fx                                      # left of the facing direction (y grows south)
+    def pair(k):
+        return [_tile({"x": pos["x"] + k * fx + s * 0.5 * lx, "y": pos["y"] + k * fy + s * 0.5 * ly}) for s in (1, -1)]
+    return {"covers": pair(0), "inputs": pair(-1), "outputs": pair(1)}
+
+
 def details(view: dict) -> list[str]:
     out = []
     for e in sorted(view["entities"], key=lambda e: (e["position"]["y"], e["position"]["x"])):
@@ -61,6 +82,11 @@ def details(view: dict) -> list[str]:
             s += f", picks from tile {_tile(e['pickup'])}, drops onto tile {_tile(e['drop'])}"
         if e["type"] == "mining-drill":
             s += f", outputs onto tile {_tile(e['drop'])}"
+        if e["type"] == "splitter":
+            t = splitter_tiles(e["position"], e["direction"])
+            s += (f", covers tiles {t['covers'][0]} and {t['covers'][1]}, takes belts in from tiles {t['inputs'][0]} "
+                  f"(left) and {t['inputs'][1]} (right), outputs onto tiles {t['outputs'][0]} (left) and "
+                  f"{t['outputs'][1]} (right)")
         if "left" in e and (e["left"] or e["right"]):
             s += f", left lane: {_fmt(e['left'])}; right lane: {_fmt(e['right'])}"
         if e["type"] == "splitter" and e.get("out_pri") not in (None, "none"):

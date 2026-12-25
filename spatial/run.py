@@ -73,8 +73,10 @@ class Model:
                 sys.exit("OTARI_FLEET_API_KEY not set: run under doppler (see the docstring)")
             self.key = "none"                           # another endpoint (a local llama-server) takes any
 
+    sampler: dict = {}       # extra request fields (--sampler), e.g. {"min_p": 0}: a llama-server takes them per request
+
     def chat(self, messages: list, tools: list | None = None) -> dict:
-        body = {"model": self.model, "messages": messages, "max_tokens": self.max_tokens}
+        body = {"model": self.model, "messages": messages, "max_tokens": self.max_tokens, **self.sampler}
         if self.effort:
             body["reasoning_effort"] = self.effort
         if tools:
@@ -274,19 +276,23 @@ def main() -> int:
     ap.add_argument("--memory", choices=["none", "thinking", "notes", "keep"], default="none",
                     help="loop: what the model gets back of its earlier turns (see run_loop)")
     ap.add_argument("--port", type=int, default=34297, help="grader game port (RCON is port - 6982)")
+    ap.add_argument("--tag", default="", help="appended to the run name")
+    ap.add_argument("--sampler", type=json.loads, default={}, help='extra request fields as JSON, e.g. \'{"min_p": 0}\' '
+                    "(not for claude- models); recorded in each row")
     a = ap.parse_args()
     if a.model.startswith("claude-"):
         from claude_model import ClaudeModel   # the Anthropic SDK; key ANTHROPIC_API_KEY
         model = ClaudeModel(a.model, a.effort or None, a.max_tokens)
     else:
         model = Model(a.model, a.effort or None, a.max_tokens)
+        model.sampler = a.sampler
     ids = [x for x in a.tasks.split(",") if x] or T.all_tasks()
     ids = T.with_variants(ids, list(T.VARIANTS) if a.variants == "all" else [v for v in a.variants.split(",") if v])
     for tid in ids:
         T.load(tid)        # an unknown task or variant fails here, before any model call
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r"[:/]", "_", a.model)}-{a.view}-{a.mode}-{a.rules}" + (
-        f"-mem-{a.memory}" if a.memory != "none" else "")
+        f"-mem-{a.memory}" if a.memory != "none" else "") + (f"-{a.tag}" if a.tag else "")
     RESULTS.mkdir(exist_ok=True)
     base, n = run_id, 1
     while True:   # two runs started in the same second get -2, -3, ...
@@ -321,6 +327,7 @@ def main() -> int:
                 row = {"run": run_id, "model": a.model, "view": a.view, "mode": a.mode, "rules": a.rules,
                        "loops": a.loops if a.mode == "loop" else None,
                        "memory": a.memory if a.mode == "loop" else None, "effort": model.effort or None,
+                       "max_tokens": a.max_tokens, **({"sampler": a.sampler} if a.sampler else {}),
                        "task": tid, "base": t["base"], "variant": t["variant"] or None,
                        "repeat": rep, "passed": res["passed"], "checks": res["checks"], "credit": res.get("credit"),
                        "placement_errors": len(res.get("placement_errors_final") or []), "placements": len(placements),

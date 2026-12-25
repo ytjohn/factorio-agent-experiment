@@ -27,7 +27,8 @@ def main() -> int:
     rows = []
     for f in sorted(glob.glob(str(HERE / "results" / "*dev*.jsonl"))):
         rows += [r for r in map(json.loads, Path(f).read_text().splitlines())
-                 if r["model"] == a.model and r["mode"] == "oneshot" and r["split"] == "dev"]
+                 if r["model"] == a.model and r["mode"] == "oneshot" and r["split"] == "dev"
+                 and r.get("prompt", "sokoban-prompt-1") == "sokoban-prompt-1"]   # not the --answer spaced arm
     if not rows:
         print(f"no dev rows for {a.model}", file=sys.stderr)
         return 2

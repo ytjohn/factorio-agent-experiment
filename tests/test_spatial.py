@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "spatial"))
 import check_tasks  # noqa: E402
 import run as R  # noqa: E402
 import task as T  # noqa: E402
+import views as V  # noqa: E402
 from instance import BINARY, Instance  # noqa: E402
 
 PORT = 34311
@@ -366,3 +367,15 @@ def test_keep_memory_sends_each_turns_thinking_back_with_it(g):
         R.run_loop(g, model, T.load("belt-straight"), "grid", "none", 6, [], {}, memory)
         earlier = [m for m in model.sent[-1] if m["role"] == "assistant"]
         assert [m.get("reasoning_content") for m in earlier] == (["thought 1"] if kept else [None]), memory
+
+
+def test_a_splitter_line_names_the_tiles_it_covers_takes_from_and_outputs_onto():
+    """The reference of splitter-split: east-facing at (8.5,5), fed from (7.5,5.5). Left is north when facing east."""
+    t = V.splitter_tiles({"x": 8.5, "y": 5}, "east")
+    assert t == {"covers": ["(8.5,4.5)", "(8.5,5.5)"], "inputs": ["(7.5,4.5)", "(7.5,5.5)"],
+                 "outputs": ["(9.5,4.5)", "(9.5,5.5)"]}
+    assert V.splitter_tiles({"x": 5, "y": 8.5}, "south")["outputs"] == ["(5.5,9.5)", "(4.5,9.5)"]   # left is east
+    line = V.details({"entities": [{"name": "splitter", "type": "splitter", "position": {"x": 8.5, "y": 5},
+                                    "direction": "east"}]})[0]
+    assert "takes belts in from tiles (7.5,4.5) (left) and (7.5,5.5) (right)" in line
+    assert "the east-facing one at [8.5, 5] takes belts from (7.5,4.5) and (7.5,5.5)" in V.CONVENTIONS

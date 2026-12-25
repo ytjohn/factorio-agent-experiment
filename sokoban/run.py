@@ -70,6 +70,14 @@ Plan the whole solution, then give it on the last line of your answer as:
 Moves: <directions, e.g. WNESENNENW>
 The moves are played in order from the start position; play stops at the first blocked move."""
 
+# The same request with the moves written apart. In 62% of the base's failed one-shot attempts the thinking holds a
+# move list that solves the puzzle and the joined answer line differs from it (brief, 13a): this arm tests whether
+# the loss is in writing the letters run together. Rows carry prompt "sokoban-prompt-1-spaced".
+ONESHOT_TAIL_SPACED = """
+Plan the whole solution, then give it on the last line of your answer as:
+Moves: <directions separated by spaces, e.g. W N E S E N N E N W>
+The moves are played in order from the start position; play stops at the first blocked move."""
+
 TOOLS = [
     {"type": "function", "function": {
         "name": "move", "description": "Make up to the allowed number of moves, in order, e.g. \"WNE\".",
@@ -164,9 +172,9 @@ def run_agent(model, p: dict, memory: str, batch: int, max_turns: int, log: list
     return g
 
 
-def run_oneshot(model, p: dict, log: list, meta: dict, head: dict) -> E.Game:
+def run_oneshot(model, p: dict, log: list, meta: dict, head: dict, answer: str = "joined") -> E.Game:
     g = E.Game.from_text(p["board"])
-    messages = [{"role": "system", "content": RULES + ONESHOT_TAIL},
+    messages = [{"role": "system", "content": RULES + (ONESHOT_TAIL_SPACED if answer == "spaced" else ONESHOT_TAIL)},
                 {"role": "user", "content": "Solve this puzzle.\n\n" + g.observe()}]
     head.update(messages=[dict(m) for m in messages])
     meta.update(turns=1)
@@ -219,6 +227,8 @@ def main() -> int:
     ap.add_argument("--max-turns", type=int, default=40)
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--tag", default="", help="appended to the run name")
+    ap.add_argument("--answer", choices=["joined", "spaced"], default="joined",
+                    help="oneshot: how the Moves line is asked for (spaced: letters apart, a separate prompt version)")
     a = ap.parse_args()
     if a.model.startswith("claude-"):
         sys.path.insert(0, str(ROOT / "spatial"))
@@ -248,7 +258,7 @@ def main() -> int:
                 if a.mode == "agent":
                     g = run_agent(model, p, a.memory, a.batch, a.max_turns, log, meta, head)
                 else:
-                    g = run_oneshot(model, p, log, meta, head)
+                    g = run_oneshot(model, p, log, meta, head, a.answer)
             except Exception as exc:
                 err = f"{type(exc).__name__}: {exc}"
             ctx = bool(err and ("context" in err.lower() or "exceed" in err.lower()))
@@ -262,7 +272,8 @@ def main() -> int:
                    "push_eff": round(g.pushes / p["solution_pushes"], 3) if g.solved and p["solution_pushes"] else None,
                    "move_eff": round(g.moves / p["solution_moves"], 3) if g.solved and p["solution_moves"] else None,
                    **meta, **thinking_stats(log), "secs": round(time.time() - t0, 1),
-                   "prompt": PROMPT_VERSION, "commit": commit,
+                   "prompt": PROMPT_VERSION + ("-spaced" if a.mode == "oneshot" and a.answer == "spaced" else ""),
+                   "commit": commit,
                    **({"error": err, "context_overflow": ctx} if err else {})}
             with out.open("a") as f:
                 f.write(json.dumps(row) + "\n")
