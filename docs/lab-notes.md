@@ -125,6 +125,16 @@ Nothing beat the base's own noise, so by the rule set beforehand Sokoban trainin
 - Lesson: the dev screen and the bar were set before the runs, so three results cost one night and no argument.
 - Evidence: `sokoban/results/*sok-R2*dev*`, brief 13a.
 
+**Ten spaces.** The check on "it had the answer and typed it wrong" came back: asked for `Moves: W N E S` in place
+of `Moves: WNES`, the same base model on the same puzzles solves 145 of 166, up from 73. 81 attempts flipped to
+solved, 9 the other way. No training, no new model, 89 minutes.
+
+- Lesson: three adapters and two nights went into a planning problem that was a formatting problem. A model that
+  reasons in tokens can lose a 30-letter string in the copying; ask for answers in the form it thinks in.
+- Lesson for Factorio: look for the same thing there before training. The splitter prompt (next) is one.
+- Sokoban is closed as a training ground: nothing left to teach, and it was never the target.
+- Evidence: `sokoban/results/*base-spaced-dev*`, brief 13a.
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one

@@ -666,6 +666,20 @@ so by the rule set before the round Sokoban training stops here. The stronger re
 of the base's one-shot failures are a copying error in the answer line, not a planning failure (the `--answer
 spaced` run, next entry), so there was little left for training to add.
 
+**The copy check (2026-12-25): asking for the moves apart nearly doubles the base.** Runs `*base-spaced-dev*`
+(`sokoban/run.py --answer spaced`, prompt `sokoban-prompt-1-spaced`: the same prompt with the answer line asked for
+as `Moves: W N E S ...`). Base, dev S2-S4, two attempts a puzzle: **145 of 166 (87%) against 73 of 166 (44%)** with
+the moves joined. S2 20,17 (joined 14,11); S3 24,27 (16,11); S4 29,28 (7,14). Paired by puzzle and attempt: 81
+solved only when spaced, 9 only when joined (exact McNemar p < 1e-14). Unparsed 0 against 8. Puzzles solved on both
+attempts: 64 of 83 against 18. So the transcript reading was right: the base planned most of these puzzles all
+along and lost them writing the letters run together. Every one-shot number above this entry, the base's and the
+adapters', measured planning and copying together, and the noise band was mostly copying noise.
+
+**Sokoban as a training ground: closed.** The stop rule already applied (no adapter beat the band). With the
+answer format fixed the base solves 87% one-shot on S2-S4 and 92% in agent mode, which leaves too little room for
+an adapter to show anything, and nothing here is what blocks green science. Sokoban stays as a cheap regression
+check for future adapters (run it with `--answer spaced`). S5, S6 and the test split have not been run spaced.
+
 **What follows for the next adapter.**
 
 - The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.
