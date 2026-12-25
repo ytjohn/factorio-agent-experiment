@@ -75,6 +75,34 @@ answers that: one data set taught nothing new and the other taught making things
 than Factorio does: the base solves 92% in agent mode, against 12 of 17 splitter tasks and none of the multi-body
 workshop levels.
 
+## 2026-12-24, evening: six readers and two things nobody had looked at
+
+Six subagents read the transcripts while the GPU trained (reports in `tmp/analysis/`, on this disk only). Two
+findings changed the plan; both are about the harness, not the model.
+
+**It had the answer and typed it wrong.** In 502 of 816 failed one-shot Sokoban attempts by the base, the thinking
+holds a move list that solves the puzzle, and the `Moves:` line differs from it. The plan is written one move a
+line; the answer is asked for as one joined string (`WNESENNENW`), and letters go missing or double in the joining.
+A cruder independent count (a solving single list anywhere in the thinking) finds 127 of 300 on the test split, a
+lower bound. If that holds, the base plans about three puzzles in four and we have spent two training rounds
+on a copying error.
+
+- Check queued: the same prompt asking for the moves apart (`sokoban/run.py --answer spaced`), base, dev S2-S4
+  twice; the joined reference is 73 of 166.
+- Lesson: read what the model wrote before deciding what it can't do. The grader saw only the last line.
+
+**Nobody told it what a splitter looks like.** 66 of 99 failed base attempts on the splitter tasks put belts where
+a 2x2 or side-fed splitter would want them. The prompt gave placement rules for 1x1, 2x2 and 3x3 entities and
+nothing for a 1x2 one; the view printed "splitter facing east" and no tiles, where an inserter line names both of
+its tiles. All 132 attempts that placed a splitter got the first placement wrong, passes included; 49 of 53 passes
+still say "2x2" somewhere. Flash-Next and Opus pass these tasks on the same prompt, so it is knowledge the bigger
+models bring and Qwen4 doesn't.
+
+- What changed (`d64ac3d`): the conventions state the splitter's shape, where it is placed and which tiles feed it
+  and take from it, with one worked example; each splitter line in the view lists its tiles. New prompt hash.
+- Measured next on the training layouts (mx, my; `shift` stays the test): the old prompt, the new prompt, then the
+  new prompt with effort high, a 48k output cap and `min_p` 0 (runs tagged s0, s1, s2).
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one
