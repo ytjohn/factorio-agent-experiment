@@ -6,6 +6,7 @@ and are skipped when the binary isn't there.
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -257,6 +258,7 @@ def test_the_jobs_arm_has_the_job_tools_and_the_hand_arm_is_as_it_was():
     assert R.prompt_hash("notes") == "1bfbb3d67c49"      # 246d05203973 until take could reach a machine's input
     assert "every 15 s of game time" in sys_j and "every" not in R.arm_prompt("jobs", "notes", 0)[0].split("job")[-1]
     assert R.prompt_hash("notes", "jobs") != R.prompt_hash("notes", "jobs", 0)
+    assert R.prompt_hash("notes", "jobs") == "707eceaf6576"      # e64410ebca63 until a failed job step was retried in place
 
 
 @pytest.mark.grader
@@ -450,3 +452,69 @@ def test_a_replay_rebuilds_the_attempt_exactly(g, tmp_path):
                                         (True, True), (3, 3), ("often", "often"), ("-2", "-2")])
 def test_a_jobs_repeat_given_as_text_is_read_as_its_value(given, read):
     assert W._repeat(given) == read
+
+
+@pytest.mark.grader
+def test_a_put_or_take_from_too_far_says_out_of_reach_and_only_a_full_machine_has_no_room(g):
+    a = W.Attempt(g, W.load("w6-3-green-science"))
+    try:
+        a.order("agent_3", {"set_recipe": {"machine": "belt-asm", "recipe": "transport-belt"}})
+        a.advance()             # belt-asm takes iron plates now, and is empty
+        a.order("agent_2", {"take": {"from": "plate-chest", "item": "iron-plate", "count": 4}})
+        for o in ({"put": {"into": "belt-asm", "item": "iron-plate"}}, {"put": {"into": "fe-a", "item": "iron-plate"}},
+                  {"take": {"from": "iron-ore-chest", "item": "iron-ore"}}):       # each 14 tiles or more from agent_2
+            a.order("agent_2", o)
+            a.advance()
+            e = a.bodies["agent_2"]["log"][-1]
+            where = o[next(iter(o))].get("into") or o[next(iter(o))]["from"]
+            assert e["status"] == "failed" and f"{where} is out of reach: agent_2 is 1" in e["result"], e
+            assert "a body reaches about 10; walk to" in e["result"] and "no room" not in e["result"], e
+        b, belt = a.bodies["agent_2"], a.ids["belt-asm"]
+        full = "Agent: Cannot insert item into entity inventory (insufficient space)"      # the mod's words for it
+        assert a._why(b, belt, "put", "iron-plate", full) == "belt-asm has no room for more iron-plate"
+        assert a._why(b, belt, "put", "iron-plate", "Agent: Entity inventory is invalid") == "Entity inventory is invalid"
+    finally:
+        a.close()
+
+
+@pytest.mark.grader
+def test_a_job_retries_the_step_that_failed_without_redoing_the_ones_before_it(g):
+    a = W.Attempt(g, W.load("w1-assembler"))
+    try:
+        b = a.bodies["agent_1"]
+        a.give_job("agent_1", {"name": "gears", "steps": [
+            {"take": {"from": "plate-chest", "item": "iron-plate", "count": 4}},
+            {"put": {"into": "gear-asm", "item": "iron-plate"}},            # no recipe yet: fails
+            {"wait": {"machine": "gear-asm", "output": "iron-gear-wheel", "at_least": 2}}]})
+        assert a.advance(60) == ["60 ticks passed"]
+        assert b["job"]["fails"] == 1 and "step 2 failed" in b["job"]["trace"][0], b["job"]
+        assert "(pass 1, step 2)" in a.view()
+        a._instant(b, "set_recipe", {"machine": "gear-asm", "recipe": "iron-gear-wheel"})
+        ev = a.advance()
+        assert len(ev) == 1 and "job 'gears' finished after 1 pass" in ev[0], ev
+        assert a._contents(a.ids["plate-chest"], "chest")["iron-plate"] == 36      # a restart would have taken 4 more
+        assert a._carried(b) == {} and a.made().get("iron-gear-wheel") == 2 and b["jobs"][0]["fails"] == 0
+        assert W.JOB_RETRY_TICKS <= a.used() < W.JOB_RETRY_TICKS + 180
+    finally:
+        a.close()
+
+
+@pytest.mark.grader
+@pytest.mark.parametrize("task_id", ["w6-3-green-science", "w6-3-green-science-x200"])
+def test_the_w6_3_goal_says_what_a_furnaces_coal_smelts(g, task_id):
+    t = W.load(task_id)
+    coal, plates = map(int, re.search(r"\((\d+) coal each, enough for (\d+) plates a furnace; there is no more coal\)",
+                                      t["goal"]).groups())
+    ore = next(gv for gv in t["given"] if gv.get("id") == "iron-ore-chest")["items"]["iron-ore"]
+    assert all(gv["fuel"] == {"coal": coal} for gv in t["given"] if "furnace" in gv["name"])
+    assert not any("coal" in gv.get("items", {}) for gv in t["given"]) and plates < ore
+    a = W.Attempt(g, t)
+    try:
+        a.order("agent_1", {"take": {"from": "iron-ore-chest", "item": "iron-ore"}})
+        a.order("agent_1", {"put": {"into": "fe-a", "item": "iron-ore"}})
+        a.advance()
+        g.run_ticks(192 * ore + 120)            # 3.2 s a plate: time for all the ore, were there coal for it
+        fe = next(e for e in a.state()["entities"] if e["id"] == "fe-a")
+        assert fe["output"] == {"iron-plate": plates} and fe["fuel"] == {} and fe["status"] == "no_fuel", fe
+    finally:
+        a.close()

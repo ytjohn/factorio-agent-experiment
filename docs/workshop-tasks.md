@@ -190,7 +190,8 @@ Jobs are as above, with these details settled in the building:
   the walk before it leaves the body (or from where the body is, for the first pass) is refused with "walk to X
   first". A repeating job is checked from its last walk too.
 - A failed step doesn't end the job at once: the job waits 5 s and starts its pass again. Three failures in a row
-  end it as stuck, and the report names the step and the reason.
+  end it as stuck, and the report names the step and the reason. (Since 2026-12-24 the retry is of the failed step,
+  not the pass: "Harness fixes" at the end.)
 - Orders given before a job run first; a body on a job takes no orders. `cancel` stops both.
 - A wait that would never end fails at once. When every busy body has been waiting at least a second on a machine
   that has stopped for want of something (no ingredients, recipe, fuel or power, or an assembler without enough
@@ -683,3 +684,28 @@ differs from the record.
 | Qwen4 W6 hand #0, pass | green science by hand |
 | Qwen4 W6 jobs #2, fail | one green science pack in the chest (drifts 3 results from the record) |
 
+## Harness fixes from the Qwen4 failure analysis (2026-12-24)
+
+Three faults in what the harness told the model, found in the 106 failed Qwen4 attempts
+(`tmp/analysis/workshop/report.md`). Rows from before and after are not like for like on the tasks and arm each one
+touches.
+
+- **Out of reach was reported as something else.** `shop.py` `_why` explained every refused put into an assembler
+  as "`<machine> has no room for more <item>`" and every refused put into a furnace as "a furnace takes ore", without
+  looking at the mod's error, which was "Entity is out of reach". The model went looking for input caps that don't
+  exist. Now any put or take out of reach says "`belt-asm is out of reach: agent_2 is 14.2 tiles from it and a body
+  reaches about 10; walk to belt-asm first`" (a take used to say "Entity is out of reach"), and "no room" is kept for
+  the mod's "insufficient space". Both arms; a tool result, so no prompt hash changes.
+- **A failed job step restarted the pass.** The retry after 5 s began at step 1, so a one-shot job that opened with
+  fixed takes took and fed again (W6 jobs: 22 to 40 gears made where 8 were needed; first seen on W5 and W2 on
+  2026-11-30, above). Nothing in the design asked for the restart. The job now retries the step that failed, with
+  the steps after it still queued, and "3 times in a row" counts that step only. The jobs paragraph of the prompt
+  says so ("tries that step again, without redoing the steps before it"): the jobs arm's hash goes from
+  e64410ebca63 to 707eceaf6576. The hand arm's is unchanged (1bfbb3d67c49). Replays of earlier jobs attempts in which
+  a step failed will drift from their records.
+- **W6-3's furnaces were "fuelled for the job".** True only if the ore is split: each furnace holds 1 coal, 4 MJ,
+  and a stone furnace burns 90 kW for 3.2 s a plate, so 13 plates a furnace (39 in all for 24 ore), and all 16 iron
+  ore in fe-a stops at 13 with no coal to add. The goal now says "(1 coal each, enough for 13 plates a furnace;
+  there is no more coal)". The x2 variant had the same gap (2 coal, 27 plates, 32 iron ore) and says so too; x1.25
+  and x1.5 (20 and 24 iron ore against 27) are left as they were. Fixtures and checks are unchanged. The goal is not
+  part of the prompt hash, so rows on these two tasks carry the same hash before and after.

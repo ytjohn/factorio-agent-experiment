@@ -85,8 +85,8 @@ JOBS = """
 
 You can also give a body a job: a list of steps (the same as the order tools: walk, take, put, set_recipe, wait)
 that it runs by itself, once, a number of passes, or over and over until a stop condition. A job reports back only
-when it ends: finished, or stuck (a step failed 3 times in a row; after each failure the job waits 5 s and starts
-its pass again). A body runs one job at a time and takes no other orders while on it (orders given before the job run first);
+when it ends: finished, or stuck (a step failed 3 times in a row; after each failure the job waits 5 s and tries
+that step again, without redoing the steps before it). A body runs one job at a time and takes no other orders while on it (orders given before the job run first);
 cancel stops it. Use
 pass_time to let the game run while jobs work."""
 

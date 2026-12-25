@@ -31,7 +31,7 @@ VERBS = ("walk", "take", "put", "set_recipe", "wait")
 JOB_KEYS = ("name", "steps", "repeat", "stop_when")
 MAX_JOB_STEPS = 30
 JOB_TRIES = 3                # a job step that fails this many times in a row ends the job as stuck
-JOB_RETRY_TICKS = 300        # and after each failure the job waits 5 s and starts its pass again
+JOB_RETRY_TICKS = 300        # and after each failure the job waits 5 s and tries that step again
 REACH = 10                   # a character's reach_distance
 STOPPED = ("item_ingredient_shortage", "no_ingredients", "no_recipe", "no_fuel", "no_power")
 
@@ -330,7 +330,7 @@ class Attempt:
                 m = re.search(PARTIAL, str(r["result"]))
                 if m:
                     return f"{verb} {m.group(1)} of {m.group(2)} {item}: {gv['id']} is full; the rest stays with {b['name']}"
-                raise StepError(f"{verb}: {self._why(gv, verb, item, r['result'])}")
+                raise StepError(f"{verb}: {self._why(b, gv, verb, item, r['result'])}")
             return f"{'put' if verb == 'put' else 'took'} {n} {item} {'into' if verb == 'put' else 'from'} {gv['id']}"
         if verb == "set_recipe":
             gv = self._entity(arg["machine"])
@@ -350,8 +350,12 @@ class Attempt:
             return f"{gv['id']} now makes {arg['recipe']}"
         raise AssertionError(verb)
 
-    def _why(self, gv: dict, verb: str, item: str, err) -> str:
+    def _why(self, b: dict, gv: dict, verb: str, item: str, err) -> str:
         """A refused put or take, said as what to do about it."""
+        if "out of reach" in str(err):      # first: a put from too far used to be explained as a full machine
+            at = next((bb["position"] for bb in self.state()["bodies"] if bb["name"] == b["name"]), None)
+            far = f"{b['name']} is {math.dist(at, gv['position']):.1f} tiles from it and " if at else ""
+            return f"{gv['id']} is out of reach: {far}a body reaches about {REACH}; walk to {gv['id']} first"
         if verb == "put" and "assembling" in gv["name"]:
             e = next(e for e in self.state()["entities"] if e["id"] == gv["id"])
             if not e.get("recipe"):
@@ -360,7 +364,7 @@ class Attempt:
                              "for _,i in pairs(r.ingredients) do t[#t+1]=i.name end rcon.print(helpers.table_to_json(t))")
             if isinstance(ing, list) and item not in ing:
                 return f"{gv['id']} makes {e['recipe']}, which takes {', '.join(ing)}, not {item}"
-            return f"{gv['id']} has no room for more {item}"
+            return f"{gv['id']} has no room for more {item}" if "insufficient space" in str(err) else _short(err)
         if verb == "put" and "furnace" in gv["name"]:
             return f"{gv['id']} can't take {item}: a furnace takes ore (or plates for steel) and fuel"
         return _short(err)
@@ -539,11 +543,12 @@ class Attempt:
         job = b["job"]
         job["fails"] += 1
         job["trace"].append(f"{self.used() / 60:.1f} s pass {job['passes'] + 1} step {entry['k']} failed: {exc}")
-        b["queue"].clear()
         if job["fails"] >= JOB_TRIES:
             self._end_job(b, "stuck", f"step {entry['k']} ({_say(entry['step'])}) failed {JOB_TRIES} times "
                                       f"in a row: {exc}", events)
         else:
+            # the failed step stays at the head of the queue: a retry from step 1 took and fed again (W6 jobs)
+            entry["status"] = "queued"
             job["retry_at"] = self.used() + JOB_RETRY_TICKS
 
     def _pass_done(self, b: dict, events: list) -> None:
@@ -599,9 +604,9 @@ class Attempt:
 
     def _step_through(self, b: dict, events: list[str]) -> None:
         job = b.get("job")
+        if job and self.used() < job["retry_at"]:
+            return
         if job and not b["queue"]:
-            if self.used() < job["retry_at"]:
-                return
             self._refill(b)
         was_job = bool(b["queue"]) and bool(b["queue"][0].get("job"))   # else orders given before the job
         while b["queue"]:
@@ -618,6 +623,8 @@ class Attempt:
                     entry["result"] = self._instant(b, verb, entry["step"][verb])
                 entry["status"] = "done"
                 b["queue"].pop(0)
+                if entry.get("job"):
+                    job["fails"] = 0        # "in a row": only the step being retried counts
             except StepError as exc:
                 self._fail(b, entry, exc, events)
                 return
