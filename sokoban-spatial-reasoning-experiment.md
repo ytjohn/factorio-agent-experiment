@@ -656,6 +656,16 @@ are mostly right; what is gone is the search. The adapter did not add a skill to
 the planning with the format it was trained on. Same lesson as B and B2 from the other side: a LoRA at this size
 takes on the shape of the answers in its data, so data for a task must be attempts at that task.
 
+**R2 on the dev split (2026-12-25): 112 of 238, inside the base's noise.** Runs `*sok-R2*dev*`. S2 11,13 (base
+14,11); S3 12,14 (16,11); S4 19,18 (7,14); S5 15,10 (16,16). Base 105; the bar was 126. Test loss did not move
+(0.2305 to 0.2312). Median thinking 4,962 characters (base 6,100), 16 unparsed (base 10). The
+S4 gain (37 against 21) is the only stage that moved and was not predicted; it is not followed up, for the reason below.
+
+**The round against the stop rule.** B2 6, C 0, R2 112 of 238 against the base's 105: no adapter beat the noise band,
+so by the rule set before the round Sokoban training stops here. The stronger reason arrived the same night: most
+of the base's one-shot failures are a copying error in the answer line, not a planning failure (the `--answer
+spaced` run, next entry), so there was little left for training to add.
+
 **What follows for the next adapter.**
 
 - The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.

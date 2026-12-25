@@ -118,6 +118,13 @@ mostly correct. It just no longer looks for a plan.
 - Funny part: it is the only adapter whose loss curve looked like success.
 - Evidence: `sokoban/results/*sok-C*dev*`, brief 13a.
 
+**R2, and the end of the round.** R2 (the base's own solved attempts, from puzzles it solves only sometimes) scored
+112 of 238 on the dev split; the base scores 105 and the bar was 126. Loss flat again. Round two: B2 6, C 0, R2 112.
+Nothing beat the base's own noise, so by the rule set beforehand Sokoban training stops.
+
+- Lesson: the dev screen and the bar were set before the runs, so three results cost one night and no argument.
+- Evidence: `sokoban/results/*sok-R2*dev*`, brief 13a.
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one
