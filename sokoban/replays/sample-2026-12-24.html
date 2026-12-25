@@ -61,7 +61,7 @@ for (const a of DATA) {
   card.append(h, el("p", "sub", `${a.model} · puzzle ${a.id} · ${a.moves} moves, ${a.pushes} pushes (best ${a.opt_pushes}), ${a.invalid} blocked`));
   if (a.note) card.append(el("p", "note", a.note));
   const cols = el("div", "cols"), left = el("div"), right = el("div");
-  const size = Math.max(18, Math.min(38, Math.floor(420 / a.w)));
+  const size = Math.max(10, Math.min(38, Math.floor(Math.min(420, document.documentElement.clientWidth - 72) / a.w) - 1));
   const board = el("div", "board"); board.style.setProperty("--s", size + "px");
   board.style.gridTemplateColumns = `repeat(${a.w}, ${size}px)`;
   const walls = new Set(a.walls.map(String)), goals = new Set(a.goals.map(String)), tiles = {};
