@@ -8,6 +8,24 @@ Not the place for the state of the project (DEVELOPMENT-HANDOFF.md) or the full 
 
 ## 2026-12-24
 
+**Show your work, they said.** `sok-B` made up its facts, so B2's training text reads every tile off the board:
+"row 3 is `#    # #`, x=5 is ' ', floor, free." The new adapter does exactly that, in the trained form 222 times
+out of 230, and solved 6 of 166 on the dev split where the base solves 73. In the row it quotes in that very
+sentence, x=5 is a wall.
+
+Every example was a correct solution, so every check in the training data passed. The adapter learned the one
+thing all 449 examples agreed on: the tile is floor, and free. 63 times it read a wall as floor. 65 times it read
+"x=3 is '$', a box" correctly, and walked into the box in the same breath. (Transcript:
+`sokoban/results/20261224T160636-...-sok-B2-devB/S3-3f34594a5ddd-0.json`, which ends with two boxes on one goal.)
+
+- Lesson: a demonstration of checking where the check never fails teaches that checks pass. Verification has to be
+  seen failing, and something has to change because it failed.
+- Lesson: this is the second time a very low loss (0.021) came with a collapse. On templated text the loss measures
+  the template.
+- Lesson: both solver-made sets replace the base's slow, clumsy, working procedure (count along the row, try a
+  push, back out) with a fast fluent one. The thinking got three times shorter and the score went to zero.
+- Evidence: brief 13a, "B2 on the dev split".
+
 **The baseline was a lucky run.** Gate 1 had the base at 78 of 172 one-shot. Asked twice more, the same model on
 the same puzzles scored 70 and 68. About 60 puzzles change outcome between any two runs; only 27 of 172 are solved
 all three times, 54 never, and the other 91 some of the time. `sok-R`'s 73, which looked like a small loss

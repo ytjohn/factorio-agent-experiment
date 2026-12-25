@@ -39,3 +39,7 @@ sokoban/results/*/
 # training exports (made from the transcripts) and the code versions they were rebuilt with
 training/data/
 training/.snapshots/
+
+# written by training/sft.py when run from the repo root
+/wandb/
+/unsloth_compiled_cache/

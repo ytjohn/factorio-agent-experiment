@@ -619,6 +619,33 @@ The base on the dev split (runs `*base-dev*`, no attempt lost):
 adapter's two-attempt total is compared with the base's 105: two standard deviations of that difference are about
 21 attempts (9 points), so an adapter passes the screen from about 126 of 238.
 
+**B2 on the dev split (2026-12-24): collapsed, like B.** Runs `*sok-B2*dev*`. S2-S4: 6 of 166 attempts solved
+(all six on S3) against the base's 73; S5 had none in its first 64 of 72. Test loss 0.021.
+
+222 of the first 230 answers are in the trained form, and short (median thinking 0.8k to 8.6k characters by stage,
+about a third of the base's). Following each answer's own statements through the engine, the first false one:
+
+| First false statement | Attempts |
+| --- | ---: |
+| a tile read wrongly off the row (63 of 82: a wall read as `' '`, floor) | 82 |
+| a box read correctly on the path, and walked into anyway | 65 |
+| the quoted row is not the board's row (a row after earlier pushes, rebuilt wrongly) | 56 |
+| a wall read correctly, and walked into anyway | 13 |
+| other (not behind the box, push blocked, no box there) | 11 |
+| none found | 3 |
+
+- **Every check in the training data passes**, because every example is a valid solution: each tile read ends
+  "floor, free". The adapter learned that the check passes. It writes the check and the conclusion together, and
+  where the board disagrees it either misreads the tile as floor or reads it correctly and goes on regardless.
+- The work is shown one level deeper than in B and is made up one level deeper: the row is quoted, and the
+  character at x is asserted without being counted out (in 54 of 321 cases it doesn't match the row the adapter
+  itself just quoted). The base counts along the row (`x0='#', x1=' ', ...`) when it does this well.
+- Nothing in B or B2 shows how a push is chosen, so the plans are fluent and arbitrary (a box "pushed" onto a
+  goal that already holds one).
+- Consequence: thinking made by a template from a correct solution has no failed checks and no choices in it, and
+  that is what both adapters lack. Dataset C does contain checks that fail (blocked moves, wall and box stances,
+  dead corners); its screen is the test of whether that matters.
+
 **What follows for the next adapter.**
 
 - The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.
