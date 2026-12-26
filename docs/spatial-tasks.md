@@ -931,3 +931,28 @@ Flash-Next's 62/72 on the old prompt.
   came from, is its best task.
 - Slow: the four-way tasks run 30 turns at up to 33 min an attempt. No errors.
 
+## The prompt states the splitter's shape (2026-12-25, `flo-qwen4-q8` base, grid, loop, 6 looks, keep, effort low, base/mx/my, x3)
+
+Runs `20261225T053448-*-s1*` (prompt `f18571e3d7cf`, commit `d64ac3d`) against `20261225T092850-*` (prompt
+`b00b735d6523`, the same harness at `31b38b9`, run from a checkout of it). The hard seven tasks, 63 attempts each;
+`shift` was not run (it stays the test).
+
+| task | old prompt | new prompt |
+|---|---|---|
+| sideload-lane | 7/7 (2 errors) | 8/9 |
+| splitter-both-lanes | 7/8 (1) | 9/9 |
+| splitter-filter | 6/8 (1) | 9/9 |
+| splitter-merge | 8/9 | 9/9 |
+| splitter-merge-4 | 2/9 | 8/9 |
+| splitter-split | 7/9 | 9/9 |
+| splitter-split-4 | 5/8 (1) | 6/8 (1) |
+| **all** | **42/58 (72%), 5 errors** | **58/62 (94%), 1 error** |
+
+- Matching attempts by task, layout and repeat number (57 counted on both sides): 14 pass only on the new prompt,
+  2 only on the old (exact sign test p 0.004). By layout: base 15/20 to 19/21, mx 11/19 to 19/20, my 16/19 to 20/21.
+- **It also halves the work:** 442 s an attempt against 838, 8.2 turns against 13.3, 2.3 looks against 4.0, 13.7k
+  output tokens against 24.5k. Four of the old prompt's five errors are the conversation outgrowing the 131k slot;
+  the new prompt had none of those (its one error, and the old's fifth, is the server failing to parse a tool call).
+- The gain is largest where the shape matters most (merge-4: three splitters). split-4 is the task left: 6 of 8.
+- The old prompt under `keep` (72%) is far better than the 43 of 134 the failure analysis started from; most of
+  those attempts were under `notes`. Kept thinking and the stated shape each account for a large part.

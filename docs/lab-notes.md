@@ -135,6 +135,15 @@ solved, 9 the other way. No training, no new model, 89 minutes.
 - Sokoban is closed as a training ground: nothing left to teach, and it was never the target.
 - Evidence: `sokoban/results/*base-spaced-dev*`, brief 13a.
 
+**Five sentences about a splitter.** The hard seven spatial tasks, base model, nothing trained: 42 of 58 on the old
+prompt, 58 of 62 with the splitter's shape and tiles stated. merge-4 went from 2 of 9 to 8 of 9. Attempts take half
+the time and half the tokens, and the context overflows stopped, because it no longer spends six looks discovering
+what a splitter is.
+
+- Lesson: second time in a day that the model's "inability" was something we hadn't told it or a way we made it
+  answer. Bigger models hide this: Opus and Flash-Next bring the splitter with them.
+- Evidence: `docs/spatial-tasks.md`, last section.
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one
