@@ -144,6 +144,10 @@ what a splitter is.
   answer. Bigger models hide this: Opus and Flash-Next bring the splitter with them.
 - Evidence: `docs/spatial-tasks.md`, last section.
 
+**More thinking bought nothing.** Same prompt with effort high, three times the output cap and the vendor's sampler:
+56 of 63, against 58 of 62 on low. A methods report had flagged all three settings as untested and possibly large.
+They aren't, here. The prompt was the lever; the knobs were not. (`docs/spatial-tasks.md`, last section.)
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one

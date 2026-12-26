@@ -956,3 +956,11 @@ Runs `20261225T053448-*-s1*` (prompt `f18571e3d7cf`, commit `d64ac3d`) against `
 - The gain is largest where the shape matters most (merge-4: three splitters). split-4 is the task left: 6 of 8.
 - The old prompt under `keep` (72%) is far better than the 43 of 134 the failure analysis started from; most of
   those attempts were under `notes`. Kept thinking and the stated shape each account for a large part.
+
+**With effort high, a 48k output cap and `min_p` 0 (runs `*-s2*`, same prompt, same 63 attempts): 56 of 63 (89%),
+no errors.** Not better than 58 of 62: matched by task, layout and repeat, 3 pass only with these settings and 6
+only without. By task: sideload-lane 7/9, both-lanes 8/9, filter 9/9, merge 8/9, merge-4 7/9, split 9/9, split-4 8/9.
+568 s an attempt (442), 7.0 turns (8.2), 14.5k output tokens (13.7k). Thinking per turn is about the same length
+(mean 5.3k characters against 4.3k, median 287 against 379), so `reasoning_effort` high changes little here on this
+server; the cap and `min_p` made no visible difference either. Effort low, 16k cap and the server's sampler stay the
+setup. The remaining failures are spread over tasks (no task is below 6 of 8 on either run).
