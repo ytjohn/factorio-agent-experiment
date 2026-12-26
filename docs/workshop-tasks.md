@@ -727,4 +727,5 @@ the output cap. The failures are short deliveries with the intermediate items ma
 often the inserters and belts are all made, and 0 to 7 packs reach the chest of the 5 or more asked) and most of
 them end on the clock, not on a wrong submit. So the harness faults were real but were not what fails these levels;
 what fails them is getting two or three bodies through the work in the time, as the analysis said. W7 jobs fell from
-6/7 to 0/3; not looked into (three attempts, and the retry change touches exactly the jobs arm, so it should be).
+6/7 to 0/3, all near misses (84, 85 and 99 packs of 100) with no failed step in any of them, so the retry change
+did not run there; why they came up short has not been looked into.
