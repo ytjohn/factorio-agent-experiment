@@ -131,6 +131,15 @@ def prompt_hash(memory: str, arm: str = "hand", check_in: int = CHECK_IN) -> str
     return hashlib.sha256((system + json.dumps(tools)).encode()).hexdigest()[:12]
 
 
+def sent_back(m: dict, memory: str) -> dict:
+    """The model's turn as it goes back to it. memory "keep": with its thinking as reasoning_content, the field a
+    reasoning model's chat template renders in that turn's <think> block (as spatial/run.py does; there it beat
+    notes and both adapters, 2026-12-13). Otherwise the reply text and tool calls only."""
+    calls, thought = m.get("tool_calls") or [], m.get("reasoning") or m.get("reasoning_content")
+    return {"role": "assistant", "content": m.get("content") or "", **({"tool_calls": calls} if calls else {}),
+            **({"reasoning_content": thought} if memory == "keep" and thought else {})}
+
+
 def to_step(name: str, args: dict) -> dict:
     """A tool call as a step (shop.VERBS), or raises shop.StepError."""
     if name == "walk":
@@ -173,7 +182,7 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
             content = m.get("content") or ""
             log.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
                         "reasoning": m.get("reasoning") or m.get("reasoning_content")})
-            messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})})
+            messages.append(sent_back(m, memory))
             if not calls:
                 messages.append({"role": "user", "content": "Use the tools: give orders, look, or submit when done."})
                 log.append(messages[-1])
@@ -268,7 +277,8 @@ def main() -> int:
     ap.add_argument("--max-tokens", type=int, default=16384)
     ap.add_argument("--tasks", default="")
     ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--memory", choices=["none", "notes"], default="notes")
+    ap.add_argument("--memory", choices=["none", "notes", "keep"], default="notes",
+                    help="keep: the model's thinking goes back with each of its turns (no Notes line is asked for)")
     ap.add_argument("--arm", choices=["hand", "jobs"], default="hand")
     ap.add_argument("--check-in", type=float, default=CHECK_IN / 60,
                     help="jobs arm: seconds of game time between turns while only jobs run (0: only when one ends)")

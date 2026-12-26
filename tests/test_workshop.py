@@ -518,3 +518,12 @@ def test_the_w6_3_goal_says_what_a_furnaces_coal_smelts(g, task_id):
         assert fe["output"] == {"iron-plate": plates} and fe["fuel"] == {} and fe["status"] == "no_fuel", fe
     finally:
         a.close()
+
+
+def test_keep_sends_the_thinking_back_and_notes_does_not():
+    m = {"content": "ok", "reasoning_content": "the chest is 3 tiles east", "tool_calls": [{"id": "c1"}]}
+    assert R.sent_back(m, "keep") == {"role": "assistant", "content": "ok", "tool_calls": [{"id": "c1"}],
+                                      "reasoning_content": "the chest is 3 tiles east"}
+    assert R.sent_back(m, "notes") == {"role": "assistant", "content": "ok", "tool_calls": [{"id": "c1"}]}
+    assert R.sent_back({"content": None}, "keep") == {"role": "assistant", "content": ""}
+    assert R.prompt_hash("keep") == R.prompt_hash("none") != R.prompt_hash("notes")    # keep asks for no Notes line
