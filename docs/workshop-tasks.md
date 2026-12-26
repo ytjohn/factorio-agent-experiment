@@ -709,3 +709,22 @@ touches.
   there is no more coal)". The x2 variant had the same gap (2 coal, 27 plates, 32 iron ore) and says so too; x1.25
   and x1.5 (20 and 24 iron ore against 27) are left as they were. Fixtures and checks are unchanged. The goal is not
   part of the prompt hash, so rows on these two tasks carry the same hash before and after.
+
+### After the fixes: base Qwen4, x3 a task and arm (2026-12-26, runs `20261226T0102*flo-qwen4-q8-{hand,jobs}-mem-notes`, commit `d680519`)
+
+| task | hand | jobs | before (same model, earlier runs) |
+|---|---|---|---|
+| W3-2 | 0/3 | 0/3 | 0/3, 0/3 |
+| W5-2 | 0/3 | 1/3 | 0/3, 0/3 |
+| W6 | 3/3 | 1/3 | 3/3, 0/3 |
+| W6-2 | 0/3 | 0/3 | 0/3, 0/3 |
+| W6-3 | 0/3 | 0/3 | 0/3, 0/3 |
+| W7 | 1/3 | 0/3 | 1/6, 6/7 |
+
+The fixes are in what the model sees (77 "is out of reach" messages across the 36 transcripts, no "has no room")
+and they change nothing that counts: the multi-body levels are 1 of 24 against 0 of 24. No errors, no turn cut at
+the output cap. The failures are short deliveries with the intermediate items made (W6-2 and W6-3: circuits, gears,
+often the inserters and belts are all made, and 0 to 7 packs reach the chest of the 5 or more asked) and most of
+them end on the clock, not on a wrong submit. So the harness faults were real but were not what fails these levels;
+what fails them is getting two or three bodies through the work in the time, as the analysis said. W7 jobs fell from
+6/7 to 0/3; not looked into (three attempts, and the retry change touches exactly the jobs arm, so it should be).
