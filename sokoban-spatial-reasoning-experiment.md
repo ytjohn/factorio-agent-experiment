@@ -680,6 +680,13 @@ answer format fixed the base solves 87% one-shot on S2-S4 and 92% in agent mode,
 an adapter to show anything, and nothing here is what blocks green science. Sokoban stays as a cheap regression
 check for future adapters (run it with `--answer spaced`). S5, S6 and the test split have not been run spaced.
 
+**The base on the test split with the moves apart (2026-12-26/27): 265 of 344 (77%), against 216 of 516 (42%)
+joined.** Runs `*base-spaced-test*`, two attempts a puzzle, the same 172 puzzles as the three joined attempts above.
+S2 26,30 of 34 (joined 43 of 102); S3 32,28 of 34 (66 of 102); S4 27,25 of 31 (44 of 93); S5 31,33 of 42 (51 of 126);
+S6 19,14 of 31 (12 of 93). No errors. 28 unparsed, 22 of them on S6 and 5 on S5, and 26 answers were cut at the
+16,384-token output cap (22 on S6, 4 on S5): what holds S6 at 53% is the cap, not the copying. This is the base
+number to quote for one-shot Sokoban; the 42% measured the answer format.
+
 **What follows for the next adapter.**
 
 - The base's own noise is measured (above): judge an adapter against the three-run mean, two attempts a puzzle.
