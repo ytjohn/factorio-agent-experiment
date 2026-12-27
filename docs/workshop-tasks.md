@@ -722,10 +722,12 @@ touches.
 | W7 | 1/3 | 0/3 | 1/6, 6/7 |
 
 The fixes are in what the model sees (77 "is out of reach" messages across the 36 transcripts, no "has no room")
-and they change nothing that counts: the multi-body levels are 1 of 24 against 0 of 24. No errors, no turn cut at
-the output cap. The failures are short deliveries with the intermediate items made (W6-2 and W6-3: circuits, gears,
+and they change nothing that counts: the multi-body levels are 1 of 24 against 0 of 24. No errors. (Corrected 2026-12-27: 34 of the 545 turns, in 13 attempts,
+are 30k+ characters of thinking with no reply and no call, cut at the 16k output cap; the workshop log records no
+finish reason, which is why a first count found none.) The failures are short deliveries with the intermediate items made (W6-2 and W6-3: circuits, gears,
 often the inserters and belts are all made, and 0 to 7 packs reach the chest of the 5 or more asked) and most of
 them end on the clock, not on a wrong submit. So the harness faults were real but were not what fails these levels;
 what fails them is getting two or three bodies through the work in the time, as the analysis said. W7 jobs fell from
 6/7 to 0/3, all near misses (84, 85 and 99 packs of 100) with no failed step in any of them, so the retry change
-did not run there; why they came up short has not been looked into.
+did not run there. Four of the five W7 failures used all 12 turns with game time left (the task caps the turns);
+the view shows no turn count (tmp/analysis/workshop2/report.md).
