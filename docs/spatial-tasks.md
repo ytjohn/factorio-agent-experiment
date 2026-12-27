@@ -973,7 +973,8 @@ red-science and two-items-two-ports; miners-2 5/6; underground-obstacle 5/6; min
 
 - belt-turn: all three failures submitted after one or two looks with nothing in the chest, one of them saying the
   plates "reach the inserter's pickup tile". The easy task fails the way the hard ones used to: a claim, not a check.
-- green-science: the two counted attempts made nothing (no gear, no circuit, no pack) in 19 and 30 turns. It is the
+- green-science: of the two counted attempts one made nothing and one made cable and gears but no circuit or pack
+  (credit 2 of 6), in 30 and 19 turns. It is the
   one spatial task the base cannot do at all, and the one nearest the bar.
 
 **The held-out layout, once (runs `*shift-s1*`, hard seven on `shift`, x3): 17 of 21, no errors.** sideload-lane,
