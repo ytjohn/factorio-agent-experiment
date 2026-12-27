@@ -982,3 +982,26 @@ both-lanes, filter and split-4 3/3; merge-4 and split 2/3; merge 1/3. The earlie
 prompt was 12 of 17 on the same layout. 81% against 71% on about twenty attempts each is inside the noise; the
 training layouts (94% against 72%, 60 attempts each) are the evidence for the prompt, and this says only that the
 held-out layout does not contradict it.
+
+## Prompt and harness changes after the second failure read (2026-12-27; prompt `82d91cd366d7` for loop/none/keep)
+
+From `tmp/analysis/spatial2/report.md` (223 attempts on prompt `f18571e3d7cf`). Not yet run.
+
+- **A full context or a cut-off tool call ends the attempt and what is placed is graded** (`ended` in the row:
+  `context_full`, `cut_tool_call`). They were ERROR rows with no placements, not counted: green-science read 0 of 2
+  where 0 of 6 is the honest figure. All 8 errors in those runs were one of the two, and both come from turns cut
+  at the 16k output cap (27 of 105 green-science turns ended with no tool call; 0 of 440 in the 48k-cap run). Rows
+  also get `cut_turns`, and the log each turn's finish reason.
+- **An empty chest prints `contents: empty`.** It printed nothing, and one attempt read that as "not shown but
+  presumably receiving".
+- **The prompt says how long the grade runs** (the task's ticks; 90 s on the splitter tasks against a 30 s look).
+- **One sentence on submitting:** read the last look against the goal; a named chest or lane still empty means not
+  yet arrived (look again) or broken (follow the items). 16 of the 22 counted failures were submitted with the last
+  look showing the goal unmet, 15 of them with 4 or 5 looks left. A submit warning from the harness is held back
+  until this has been measured.
+- **An inserter feeding an assembling machine takes only what its recipe needs** (assembling machines only; onto a
+  belt or into a chest it moves anything). Every green-science attempt spent its looks separating iron from copper.
+- **green-science's goal no longer says the substations power the whole area:** the three rows beyond the plate belt
+  and the last column have no power (checked in the game), and four of six attempts lost looks finding that out.
+- **"Not allowed here" comes before any other complaint about a placement.** One attempt placed a filter splitter 17
+  turns running on a task with no splitters and was told each time that a filter needs a side.

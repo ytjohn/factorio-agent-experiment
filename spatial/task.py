@@ -438,6 +438,8 @@ class Attempt:
         name = p.get("name")
         if not isinstance(name, str):
             return {"i": i, "error": "name must be a string"}
+        if name not in allowed:      # first: a splitter that isn't allowed was told 17 times that its filter needs a side
+            return {"i": i, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"}
         try:
             pos = _pos(p.get("position"))
         except (TypeError, KeyError, ValueError, IndexError, AttributeError):
@@ -458,8 +460,6 @@ class Attempt:
             return {"i": i, "name": name, "error": "filter must be an item name"}
         if filt and not pri:
             return {"i": i, "name": name, "error": "a filter needs output_priority: the side the filtered item goes to"}
-        if name not in allowed:
-            return {"i": i, "name": name, "error": f"not allowed here (allowed: {', '.join(allowed)})"}
         # Placing over your own entity of the same kind replaces it (turns a belt, swaps an underground's type),
         # as in the game; it doesn't use up the allowance.
         old = next((u for u, m in self.mine.items() if m["name"] == name

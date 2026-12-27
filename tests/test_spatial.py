@@ -50,8 +50,13 @@ def bare_attempt(task_id="sideload-lane"):
     (None, "must be an object"),
 ])
 def test_malformed_placement_is_an_error_result_not_an_exception(p, says):
-    out = bare_attempt().place([p])
+    out = bare_attempt("splitter-filter" if isinstance(p, dict) and p.get("name") == "splitter" else "sideload-lane").place([p])
     assert len(out) == 1 and says in out[0]["error"]
+
+
+def test_an_entity_the_task_does_not_allow_is_told_so_before_anything_else():
+    out = bare_attempt("green-science").place([{"name": "splitter", "position": [1, 1.5], "filter": "coal"}])
+    assert "not allowed here" in out[0]["error"]
 
 
 @pytest.mark.parametrize("raw", ["[]", "null", "3", '"x"', "{bad json"])
@@ -379,3 +384,38 @@ def test_a_splitter_line_names_the_tiles_it_covers_takes_from_and_outputs_onto()
                                     "direction": "east"}]})[0]
     assert "takes belts in from tiles (7.5,4.5) (left) and (7.5,5.5) (right)" in line
     assert "the east-facing one at [8.5, 5] takes belts from (7.5,4.5) and (7.5,5.5)" in V.CONVENTIONS
+
+
+def test_an_empty_chest_says_so_and_the_prompt_gives_the_grades_length():
+    line = V.details({"entities": [{"name": "wooden-chest", "type": "container", "position": {"x": 1.5, "y": 1.5}}]})[0]
+    assert line.endswith("contents: empty")
+    full = V.details({"entities": [{"name": "wooden-chest", "type": "container", "position": {"x": 1.5, "y": 1.5},
+                                    "contents": {"iron-plate": 3}}]})[0]
+    assert "contents: iron-plate 3" in full and "empty" not in full
+    msg = R.P.user_message(T.load("splitter-split"), "VIEW", "loop", "none", 6, 30, "keep")
+    assert "runs them from empty for 90 seconds" in msg and "takes only" not in msg
+    assert "only the items that machine's recipe needs" in V.CONVENTIONS
+
+
+def test_the_green_science_goal_names_the_unpowered_rows_in_every_layout():
+    assert "between y=0 and y=3" in T.load("green-science")["goal"]
+    assert "between y=20 and y=17" in T.load("green-science~my")["goal"]
+    assert "between x=1 and x=0" in T.load("green-science~mx")["goal"]
+
+
+def test_a_full_context_ends_the_attempt_with_what_is_placed(g):
+    """The server refusing the next request (context full) used to make an ERROR row with no placements."""
+    class Full:
+        effort, n = None, 0
+
+        def chat(self, messages, tools=None):
+            self.n += 1
+            if self.n == 2:
+                raise RuntimeError("HTTP 400: b'request (131097 tokens) exceeds the available context size'")
+            call = {"id": "c1", "type": "function", "function": {"name": "place", "arguments": json.dumps(
+                {"placements": [{"name": "transport-belt", "position": [8.5, 8.5], "direction": "east"}]})}}
+            return {"choices": [{"message": {"content": "", "tool_calls": [call]}, "finish_reason": "tool_calls"}]}
+
+    meta: dict = {}
+    placed = R.run_loop(g, Full(), T.load("splitter-split"), "grid", "none", 6, [], meta, "keep")
+    assert meta["ended"] == "context_full" and meta["turns"] == 1 and len(placed) == 1

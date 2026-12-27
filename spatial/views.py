@@ -29,7 +29,10 @@ CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 e
                "is the side it picks up from; it drops on the opposite side. A mining drill's direction is the side "
                "it outputs to. A pipe-to-ground's direction is the side its above-ground connection is on; it connects "
                "underground to the next pipe-to-ground beyond it on the opposite side. An assembling machine is placed "
-               "with a recipe (\"recipe\": \"automation-science-pack\"). A splitter is 2 tiles wide and 1 tile deep: it covers "
+               "with a recipe (\"recipe\": \"automation-science-pack\"). An inserter feeding an assembling machine takes "
+               "from a belt or chest only the items that machine's recipe needs, so a belt carrying several items can "
+               "feed it directly (this holds for assembling machines only: an inserter dropping onto a belt or into a "
+               "chest moves whatever it can pick up). A splitter is 2 tiles wide and 1 tile deep: it covers "
                "two tiles side by side across the way it faces. Facing east or west it covers two tiles one above the "
                "other and is placed at x.5 and a whole-number y (at [8.5, 5] it covers tiles (8.5,4.5) and (8.5,5.5)); "
                "facing north or south it covers two tiles left and right of each other and is placed at a whole-number "
@@ -44,7 +47,10 @@ CONVENTIONS = ("Coordinates: x grows east (right), y grows south (down). A 1x1 e
                "it faces; it can be placed with \"output_priority\" (left or right) and a \"filter\" (an item name, which "
                "needs an output_priority). Items stay where they are when you change the layout: ore left on a belt or in a "
                "chest from an earlier layout is still there in the next look, and the grade runs your final layout "
-               "from empty, so use reset before judging a rebuilt layout by its look.")
+               "from empty, so use reset before judging a rebuilt layout by its look. Before you submit, read the last look "
+               "against the goal: if a chest or lane the goal names is still empty, either the items have not had time "
+               "to arrive (look again without changing anything) or the layout is broken (follow the items from the "
+               "source to where they stop).")
 
 
 def _fmt(d: dict) -> str:
@@ -96,6 +102,8 @@ def details(view: dict) -> list[str]:
             s += f", recipe: {e.get('recipe') or 'none'}"
         if e.get("fluid") is not None and "fluid" in e:
             s += f", fluid: {_fmt(e['fluid'])}"
+        if e["type"] in ("container", "infinity-container") and not e.get("contents"):
+            s += ", contents: empty"      # said outright: a chest with no contents line was read as "not shown"
         for k in ("contents", "fuel", "input", "output"):
             if e.get(k):
                 s += f", {k}: {_fmt(e[k])}"

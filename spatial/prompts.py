@@ -6,7 +6,7 @@ import hashlib
 
 from views import ALERT_STATUS, CONVENTIONS
 
-VIEW_VERSION = "alerts-2-lanes-fluids-long-splitters-leftovers-footprints"   # bump when what a view shows changes (part of the prompt hash)
+VIEW_VERSION = "alerts-2-lanes-fluids-long-splitters-leftovers-footprints-empty-grade"   # bump when what a view shows changes (part of the prompt hash)
 
 SYSTEM = ("You are playing Factorio. You are given a small area of a factory and one thing to build. You place "
           "entities by giving their name, position and direction. Nothing else can act: no walking, no crafting, "
@@ -48,7 +48,8 @@ LOOP_ANSWER = ("Use the tools: place (a list of placements), remove (your own pl
                "(clears every item from belts, the ground and machines and puts the given entities back as they started, "
                "keeping your placements; it uses no game time and no look), and submit when you are done. You can look {loops} times. Placing over one of your own entities of the "
                "same kind replaces it (to turn a belt, place it again facing the new way). After submit, your "
-               "placements are graded by the game. Placement errors come back at once.")
+               "placements are graded by the game: it runs them from empty for {grade_s} seconds. Placement errors "
+               "come back at once.")
 
 
 # The notes arm of the memory test (run.py --memory notes): what carries over between turns, said outright.
@@ -70,7 +71,8 @@ def task_text(task: dict, rules: str) -> str:
 
 def user_message(task: dict, view_text: str, mode: str, rules: str, loops: int = 3, look_s: int = 30,
                  memory: str = "none") -> str:
-    answer = ONESHOT_ANSWER if mode == "oneshot" else LOOP_ANSWER.format(loops=loops, look_s=look_s)
+    answer = ONESHOT_ANSWER if mode == "oneshot" else LOOP_ANSWER.format(loops=loops, look_s=look_s,
+                                                                         grade_s=task.get("ticks", 1800) // 60)
     if memory == "notes":
         answer += "\n\n" + NOTES
     return "\n".join([task_text(task, rules), "", "The area now:", view_text, "", answer])

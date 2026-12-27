@@ -36,6 +36,8 @@ ROOT = HERE.parent
 RESULTS = HERE / "results"
 OTARI = os.environ.get("OTARI_BASE_URL", "http://10.10.0.43:8000/api/v1")
 MAX_TURNS = 30          # loop mode: model calls per attempt, whatever the look budget
+ENDS = {"context_full": "exceeds the available context size",       # server refusals that end an attempt (run_loop)
+        "cut_tool_call": "Failed to parse tool call arguments"}
 LOOK_TICKS = 1800
 
 
@@ -188,14 +190,26 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
         meta.update(turns=0, looks=0, submitted=False, placement_errors_during=0, resets=0)
         while meta["turns"] < MAX_TURNS and not meta["submitted"]:
             meta["turns"] += 1
-            resp = model.chat(messages, P.TOOLS)
+            try:
+                resp = model.chat(messages, P.TOOLS)
+            except RuntimeError as exc:
+                # The conversation outgrew the slot, or a tool call cut off at the output cap can't be read back:
+                # the attempt is over and what is placed is graded. Until 2026-12-27 these were ERROR rows with
+                # no placements and were not counted (green-science read 0 of 2 where it was 0 of 6).
+                ended = next((k for k, text in ENDS.items() if text in str(exc)), None)
+                if not ended:
+                    raise
+                meta.update(turns=meta["turns"] - 1, ended=ended)
+                break
             _usage(resp, meta)
             m = resp["choices"][0]["message"]
+            if resp["choices"][0].get("finish_reason") == "length":
+                meta["cut_turns"] = meta.get("cut_turns", 0) + 1
             calls = m.get("tool_calls") or []
             thought = m.get("reasoning") or m.get("reasoning_content")
             content = m.get("content") or ""
             log.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
-                        "reasoning": thought})
+                        "reasoning": thought, "finish_reason": resp["choices"][0].get("finish_reason")})
             if memory == "thinking" and thought:
                 content = f"(My reasoning on this turn:)\n{thought}\n\n{content}".rstrip()
             messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
