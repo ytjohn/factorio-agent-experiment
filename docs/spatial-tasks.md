@@ -964,3 +964,20 @@ only without. By task: sideload-lane 7/9, both-lanes 8/9, filter 9/9, merge 8/9,
 (mean 5.3k characters against 4.3k, median 287 against 379), so `reasoning_effort` high changes little here on this
 server; the cap and `min_p` made no visible difference either. Effort low, 16k cap and the server's sampler stay the
 setup. The remaining failures are spread over tasks (no task is below 6 of 8 on either run).
+
+**The other fourteen tasks on the new prompt (runs `*rest-s1*`, base/mx/my, x2): 70 of 77 counted, 7 errors.**
+6/6 on belt-straight, drills-both-lanes, inserter-feed, miners-4, pipe-cross, port-underground, power-drills,
+red-science and two-items-two-ports; miners-2 5/6; underground-obstacle 5/6; miners-cover 3/3 with 3 errors;
+**belt-turn 3/6; green-science 0/2 with 4 errors.** Six of the seven errors are the conversation outgrowing the
+131k slot (green-science and miners-cover, at 35 to 45 minutes an attempt).
+
+- belt-turn: all three failures submitted after one or two looks with nothing in the chest, one of them saying the
+  plates "reach the inserter's pickup tile". The easy task fails the way the hard ones used to: a claim, not a check.
+- green-science: the two counted attempts made nothing (no gear, no circuit, no pack) in 19 and 30 turns. It is the
+  one spatial task the base cannot do at all, and the one nearest the bar.
+
+**The held-out layout, once (runs `*shift-s1*`, hard seven on `shift`, x3): 17 of 21, no errors.** sideload-lane,
+both-lanes, filter and split-4 3/3; merge-4 and split 2/3; merge 1/3. The earlier base under `keep` on the old
+prompt was 12 of 17 on the same layout. 81% against 71% on about twenty attempts each is inside the noise; the
+training layouts (94% against 72%, 60 attempts each) are the evidence for the prompt, and this says only that the
+held-out layout does not contradict it.

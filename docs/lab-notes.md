@@ -148,6 +148,19 @@ what a splitter is.
 56 of 63, against 58 of 62 on low. A methods report had flagged all three settings as untested and possibly large.
 They aren't, here. The prompt was the lever; the knobs were not. (`docs/spatial-tasks.md`, last section.)
 
+## 2026-12-26: where the wall actually is
+
+A day of baselines on the untrained base with the fixed prompt and harness. Spatial: 94% on the hard seven, 70 of
+77 on the other fourteen, 17 of 21 on the held-out layout. Workshop with two or three bodies: 1 of 24, the same as
+before three harness faults were fixed. Spatial green-science: 0, mostly by running out of context.
+
+- Lesson: the fixes that cost an evening took the single-body spatial work most of the way. They did nothing for
+  several bodies working against a clock, which is the bar. That is the first place where training (or a better
+  way to hold a plan across turns) has something to do that a sentence in the prompt has not already done.
+- Funny part: belt-turn, two corners and a belt, is now the base's worst spatial task after green science. It
+  submits after one look and reports plates arriving in a chest that is empty.
+- Evidence: `docs/spatial-tasks.md` and `docs/workshop-tasks.md`, last sections.
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one
