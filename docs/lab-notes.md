@@ -161,6 +161,21 @@ before three harness faults were fixed. Spatial green-science: 0, mostly by runn
   submits after one look and reports plates arriving in a chest that is empty.
 - Evidence: `docs/spatial-tasks.md` and `docs/workshop-tasks.md`, last sections.
 
+## 2026-12-28: green science, two bodies, no training
+
+W6-2 by hand, base Qwen4: 4 of 6. It had been 0 of 15 across every earlier setup. What changed, in order: three
+harness faults fixed (nothing), five more fixed after reading what the bodies did with their time (W5-2 went 0 of 3
+to 5 of 6, green science still 0 of 6), then the model's own thinking sent back to it each turn with room to finish
+a thought (4 of 6). Not one weight was trained.
+
+- Lesson: every step up this week came from reading transcripts and fixing what the model was told or shown. Four
+  adapters moved nothing. The bar set for training was met, on one level, by the harness.
+- Funny part: the winning run was also quietly throwing away seven hours of GPU. The client hung up on any reply
+  that took over 15 minutes and asked for it again; with the bigger output cap some turns could never finish. It
+  passed green science anyway.
+- Not done: W6-3 (three bodies) keeps filling the context, and 4 of 6 is six attempts.
+- Evidence: `docs/workshop-tasks.md`, "The ladder on the new harness".
+
 ## Before these notes (to be filled in from the history when writing up)
 
 - Nov: leads in sa-1 hand-feeding machines rather than automating; anything GLM or Sonnet failed, Opus did in one

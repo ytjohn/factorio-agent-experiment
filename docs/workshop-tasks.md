@@ -799,3 +799,28 @@ tools" and does not know the new cut message or the held-turn message.
 No errors. The harness changes alone carry W5-2 (cancel was called 38 times and 26 impossible waits were refused in
 the first 11 attempts; no attempt had more than one held turn). They do not carry green science. 9 turns were cut
 at the output cap, all on W6-2 and W6-3.
+
+**Step wb, kept thinking, 48k cap** (runs `20261227T2154*-wb*`, prompt `af82bfbf9e32`; stopped on 2026-12-28 with
+W6-3 unfinished, see below):
+
+| level | passed | delivered | step wa |
+|---|---|---|---|
+| W5-2 | 3/4, 2 not counted | 20, 20, 11, 20 of 20 | 5/6 |
+| W6-2 | **4/6** | 10, 0, 10, 10, 10, 0 of 10 | 0/6 |
+| W6-3 | 0/0, 2 not counted | | 0/6 |
+
+W6-2 by hand is the first multi-body green science a local model has passed here: four of six, from none in
+fifteen attempts on any earlier setup. Passing attempts take 7 to 9 turns and 39 to 110 minutes; the two failures
+delivered nothing. The four attempts not counted are the conversation outgrowing the 131k slot (W6-3 used 900k
+input tokens over 13 to 15 turns before it did).
+
+Two harness faults found in this step, fixed before the rest was run (`run: the request timeout grows with the
+output cap`):
+- The model client gave up on a request after 900 s and asked again. At a 48k cap a long turn cannot finish in that
+  time on flo (about 18 tokens a second), so it was regenerated from scratch, up to 20 times: 31 such retries in
+  this step, about 7.5 hours of generation thrown away. The timeout is now the larger of 900 s and the cap / 8.
+  (The 16k runs had none; the spatial 48k run of 2026-12-25 had 7.)
+- A full context was an ERROR row in the workshop too. It now ends the attempt, which is graded as it stands
+  (`ended: context_full`), as in the spatial harness.
+
+W6-3 under wb is rerun as `wb2`, and step wc (`--hint pace`) runs on W6-2 and W6-3 only.
