@@ -731,3 +731,57 @@ what fails them is getting two or three bodies through the work in the time, as 
 6/7 to 0/3, all near misses (84, 85 and 99 packs of 100) with no failed step in any of them, so the retry change
 did not run there. Four of the five W7 failures used all 12 turns with game time left (the task caps the turns);
 the view shows no turn count (tmp/analysis/workshop2/report.md).
+
+## Harness changes after the second failure read (2026-12-27)
+
+Five changes to what the harness does and shows, from the read of the 36 base-Qwen4 attempts of 2026-12-26
+(`tmp/analysis/workshop2/report.md`; 23 of them failed multi-body attempts). Each fault was confirmed in the code
+before it was changed. Rows from before and after are not like for like in either arm: the hand arm's prompt hash
+goes from 1bfbb3d67c49 to 57c9d5f3b05c and the jobs arm's from 707eceaf6576 to 4187650cf3cd. The hash now covers
+all the fixed text the model is given (the system prompt and tools, the messages between turns, and a version
+string for the view, `shop.VIEW`); the hand arm's used to cover `SYSTEM`, `TOOLS` and `NOTES` only. Replays of
+earlier attempts will drift from their records wherever a turn had a refused call.
+
+- **By hand, a wait could not be stopped.** A body on a wait that could not end stayed on it and new orders queued
+  behind it: in 5 of the 12 hand failures one body lost 44 to 90% of the game this way, and it is the main cause of
+  3 ("Agent_2 stays stuck; ignore it."). `cancel` was a jobs-arm tool only (`run.py` took it only when
+  `arm == "jobs"`); `shop.cancel` already dropped a body's queue with a wait in progress. Both arms have it now:
+  "Stop a body now: the order it is on (a wait or a walk included) and every order queued behind it are dropped."
+  The system prompt says that an order for a busy body queues behind what it is doing and that cancel empties the
+  queue.
+- **Waits that cannot end are refused when ordered**, in orders and in job steps (`shop._wait_can_end`), with the
+  reason. 17 of the 23 had a wait of 10 s or more that never ended. Refused: a wait on a chest (the wait reads a
+  machine's output, which a chest does not have; W5-2 hand #1 lost a body for 47.5 s to one); a wait on a furnace
+  for something no furnace makes; a wait on an assembler for an item its recipe does not make (a wait for belts in
+  green-a's output, where belts are an input, ran out W6-2 hand #0's last 34 s). A set_recipe that is queued for any body, in a running job, or earlier in the same job counts as
+  the machine's recipe. Left alone, because another body may yet make them possible: a wait for more than the
+  machine can make from what it holds, a wait on a machine nobody is feeding (the run-time check, `_deadlocked`,
+  still fails those when every busy body is stalled), a wait another body's takes keep from being met, and a wait
+  on an assembler with no recipe yet (another body may set it, later in the same turn; a refusal there would also
+  hold the game for the turn).
+- **The view says what a body waits for and for how long**: "waiting for 3 iron-plate in iron-a's output (it has
+  0), 12.5 s so far", "waiting 3000 ticks (50 s), 1.0 s so far", where it said `doing wait {...}`.
+- **A refused call holds the turn.** With jobs, 20 turns in 12 of the 18 attempts gave one body a job that was
+  refused while another's was accepted, and the game ran 5 to 15 s with the first body idle; every one of the 11
+  jobs-arm multi-body failures has such a turn. The hand arm did the same with a refused order. Now, in both arms,
+  a turn with any refused call runs no game time: the accepted orders and jobs stay queued (a pass_time in it is
+  dropped), the model is told so with a view, and they run after its next turn if nothing in that is refused; what
+  became of orders held this way is listed with that turn's events. The system prompt says it.
+- **A job's wait steps are no longer reach-checked.** Half of those refusals were for a `wait` step on a machine
+  out of reach, which an order by hand never checked (a wait only watches the machine). `_check_reach` skips waits.
+- **Every view says which turn is next** ("Your next reply is turn 7 of 12.", above "Game time"), and the prompt
+  says every reply uses a turn, a pass_time call included. 4 of the 5 W7 failures used their 12 turns with 40 to
+  119 s of game time left; the two with jobs had repeating jobs on pace and spent the turns on pass_time calls of
+  1 s and 10 s.
+- **A turn cut at the output cap is told so and counted.** 35 turns in 14 of the 36 attempts were 40 to 57
+  thousand characters of thinking with no reply and no call, answered with "Use the tools: give orders, look, or
+  submit when done." A turn with neither now gets "Your last turn ended with no reply and no order: your thinking
+  ran to the output limit. Decide with less deliberation and give orders now." (if the server says the turn ended
+  for another reason, it gets "Your last turn ended with no reply and no order." and the old text); a reply with
+  text and no call gets the old text. Each assistant entry in the log carries the server's `finish_reason`, and the
+  row has `cut_turns` (turns that ended on `length`, or with neither text nor call where no reason was given) and
+  `held_turns`.
+
+Not changed: no submit check (it would have touched 1 of the 23), the tasks' time limits (W3-2 stays at 80 s), and
+walking speed and carrying capacity are still not stated. `training/recovery.py` recognises a nudge by "Use the
+tools" and does not know the new cut message or the held-turn message.

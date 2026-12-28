@@ -34,6 +34,35 @@ JOB_TRIES = 3                # a job step that fails this many times in a row en
 JOB_RETRY_TICKS = 300        # and after each failure the job waits 5 s and tries that step again
 REACH = 10                   # a character's reach_distance
 STOPPED = ("item_ingredient_shortage", "no_ingredients", "no_recipe", "no_fuel", "no_power")
+# What changed last in the text view() builds: part of run.py's prompt hash, so rows across a change of view differ.
+VIEW = "2: a body on a wait shows what it waits for and for how long"
+
+# What every recipe makes, and what each given machine could ever make (any recipe of its crafting categories).
+# cats: a recipe has one category or several, under a key that differs between game versions. (No Lua comments:
+# the code is sent as one line.)
+MAKES_LUA = """
+local T=helpers.json_to_table([==[{names}]==])
+local rec,cat,ent={{}},{{}},{{}}
+local function cats(r)
+  local ok,c=pcall(function() return r.category end) if ok and c then return {{c}} end
+  local o={{}} ok,c=pcall(function() return r.categories end)
+  for k,v in pairs(ok and c or {{}}) do o[#o+1]=type(k)=='string' and k or v end
+  return o
+end
+for n,r in pairs(prototypes.recipe) do
+  local p={{}} for _,x in pairs(r.products) do p[#p+1]=x.name end
+  for _,c in pairs(cats(r)) do cat[c]=cat[c] or {{}} for _,x in pairs(p) do cat[c][x]=true end end
+  rec[n]=p
+end
+for _,n in pairs(T) do
+  local e=prototypes.entity[n]
+  if e and e.crafting_categories then
+    local s={{}} for c in pairs(e.crafting_categories) do for x in pairs(cat[c] or {{}}) do s[#s+1]=x end end
+    ent[n]=s
+  end
+end
+rcon.print(helpers.table_to_json({{recipes=rec, machines=ent}}))
+"""
 
 
 def _repeat(rep):
@@ -175,6 +204,7 @@ class Attempt:
         self.names = g.lua("local i,r={},{} for n in pairs(prototypes.item) do i[#i+1]=n end "
                            "for n in pairs(prototypes.recipe) do r[#r+1]=n end "
                            "rcon.print(helpers.table_to_json({items=i,recipes=r}))")
+        self.makes = g.lua(MAKES_LUA.format(names=_j(sorted({gv["name"] for gv in task["given"]}))))
         self.bodies: dict[str, dict] = {}
         self.job_ends = 0
         for i, b in enumerate(task["bodies"]):
@@ -232,6 +262,7 @@ class Attempt:
         if b.get("job"):
             raise StepError(f"{body} is on job {b['job']['name']!r}: cancel it first, or give the order to another body")
         self._check(step)
+        self._wait_can_end(step)
         entry = {"step": step, "status": "queued"}
         b["log"].append(entry)
         b["queue"].append(entry)
@@ -289,6 +320,39 @@ class Attempt:
                 return
             raise StepError("wait takes a number of ticks (60 a second), or {\"machine\": id, \"output\": item, "
                             "\"at_least\": n}")
+
+    def _wait_can_end(self, step: dict, before: tuple = ()) -> None:
+        """Refuse a wait on a machine's output that certainly cannot end (bodies stood on such waits for 44 to 90%
+        of a game, docs/workshop-tasks.md 2026-12-27): on a chest, which has no output; for an item no recipe of
+        the machine's kind makes (a furnace and gears); or for an item an assembler's recipe does not make, a
+        set_recipe ordered for it counting as its recipe too (queued for any body, in a job, or `before` this
+        step in the job being given). A wait for more than the machine can make from what it holds is left
+        alone: another body may yet feed it."""
+        w = step.get("wait")
+        if not isinstance(w, dict):
+            return
+        gv, item = self.ids[w["machine"]], w["output"]
+        never = f"its output will never hold {item}, and the wait would never end"
+        if "chest" in gv["name"]:
+            raise StepError(f"wait: {gv['id']} is a chest and a wait watches a machine's output, so the wait would "
+                            f"never end: wait on the machine that makes {item}, or a number of ticks")
+        makes = getattr(self, "makes", None)
+        if not isinstance(makes, dict):
+            return
+        if "assembling" not in gv["name"]:      # a furnace takes its recipe from what is put in
+            kind = (makes.get("machines") or {}).get(gv["name"])
+            if kind is not None and item not in kind:
+                raise StepError(f"wait: {gv['id']} is a {gv['name']}, which cannot make {item}: {never}")
+            return
+        now = next(e for e in self.state()["entities"] if e["id"] == gv["id"]).get("recipe")
+        steps = [e["step"] for b in self.bodies.values() for e in b["queue"]] + list(before) \
+            + [st for b in self.bodies.values() if b.get("job") for st in b["job"]["steps"]]
+        recipes = ([now] if now else []) + [st["set_recipe"]["recipe"] for st in steps
+                                            if "set_recipe" in st and st["set_recipe"].get("machine") == gv["id"]]
+        if not recipes:      # left alone: another body may set it later, even later in this same turn
+            return
+        if not any(item in (makes.get("recipes") or {}).get(r, ()) for r in recipes):
+            raise StepError(f"wait: {gv['id']} makes {' and then '.join(dict.fromkeys(recipes))}, not {item}: {never}")
 
     def _entity(self, gid: str) -> dict:
         return self.ids[gid]
@@ -448,6 +512,11 @@ class Attempt:
             except StepError as exc:
                 raise StepError(f"step {i}: {exc}") from None
             clean.append(st)
+        for i, st in enumerate(clean, 1):
+            try:
+                self._wait_can_end(st, tuple(clean[:i - 1]))
+            except StepError as exc:
+                raise StepError(f"step {i}: {exc}") from None
         rep = _repeat(job.get("repeat", False))
         if not (isinstance(rep, bool) or (isinstance(rep, int) and rep >= 1)):
             raise StepError("repeat is true (until stop_when or time is up), false (once), or a number of passes")
@@ -476,7 +545,9 @@ class Attempt:
                         "{\"in\": chest id, \"item\": item, \"at_least\": n}")
 
     def _check_reach(self, b: dict, steps: list, rep) -> None:
-        """Refuse a step that can't reach its machine from where the step before it leaves the body."""
+        """Refuse a step that can't reach its machine from where the step before it leaves the body. A wait is not
+        checked: it only watches the machine, from anywhere, as a wait ordered by hand does (half the refused
+        jobs of 2026-12-26 were refused for a wait out of reach)."""
         def where(st):
             arg = st["walk"]
             return self.ids[arg]["position"] if isinstance(arg, str) else arg
@@ -492,6 +563,8 @@ class Attempt:
                 verb = next(k for k in st if k in VERBS)
                 if verb == "walk":
                     pos = where(st)
+                    continue
+                if verb == "wait":
                     continue
                 gid = st[verb].get("from") or st[verb].get("into") or st[verb].get("machine") \
                     if isinstance(st[verb], dict) else None
@@ -684,6 +757,17 @@ class Attempt:
         return True
 
     # ------------------------------------------------------------------ the model's view and the grade
+    def _waiting(self, e: dict, by: dict) -> str | None:
+        """A wait in progress, said with what it waits for, what is there now and how long it has run."""
+        w = e["step"].get("wait")
+        if w is None or e.get("status") != "running":
+            return None
+        so_far = f"{(self.used() - e['t0']) / 60:.1f} s so far"
+        if not isinstance(w, dict):
+            return f"waiting {w} ticks ({w / 60:g} s), {so_far}"
+        got = (by[w["machine"]].get("output") or {}).get(w["output"], 0)
+        return f"waiting for {w['at_least']} {w['output']} in {w['machine']}'s output (it has {got}), {so_far}"
+
     def view(self) -> str:
         s = self.state()
         lines = [f"Game time: {self.used() / 60:.1f} s used of {self.budget / 60:.0f} s."]
@@ -713,13 +797,15 @@ class Attempt:
         for b in s["bodies"]:
             q = self.bodies[b["name"]]["queue"]
             jb = self.bodies[b["name"]].get("job")
+            wait = self._waiting(q[0], by) if q else None
             if jb and q and not q[0].get("job"):
-                doing = f"doing {_say(q[0]['step'])}, {len(q) - 1} more orders queued, then job {jb['name']!r}"
+                doing = (f"{wait or 'doing ' + _say(q[0]['step'])}, {len(q) - 1} more orders queued, "
+                         f"then job {jb['name']!r}")
             elif jb:
                 doing = (f"on job {jb['name']!r} (pass {jb['passes'] + 1}"
-                         + (f", step {q[0]['k']})" if q else ", between passes)"))
+                         + (f", step {q[0]['k']})" if q else ", between passes)") + (f", {wait}" if wait else ""))
             elif q:
-                doing = f"doing {_say(q[0]['step'])}" + (f", {len(q) - 1} more queued" if len(q) > 1 else "")
+                doing = (wait or f"doing {_say(q[0]['step'])}") + (f", {len(q) - 1} more queued" if len(q) > 1 else "")
             else:
                 doing = "idle"
             lines.append(f"  {b['name']} at {_p(b['position'])}, carrying {_items(b['inventory'])}, {doing}")

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Put workshop tasks to a model and grade them (docs/workshop-tasks.md). Two arms: hand (every step is a tool call) and
-jobs (the hand arm's tools plus job, cancel and pass_time: a body runs a list of steps by itself).
+jobs (the hand arm's tools plus job and pass_time: a body runs a list of steps by itself).
 
     doppler run -p ytnoc -c prd --only-secrets OTARI_FLEET_API_KEY -- \\
       .venv/bin/python workshop/run.py --model m5cave:flashnext-oq6e [--arm hand|jobs] [--tasks w0-furnace] [--repeat 1] [--port 34297]
 
 A turn's tool calls are orders, queued per body in the order given. After the turn the game runs (it is paused
 while the model thinks) until a body that had orders finishes them or fails a step, or time is up; then each call
-gets its step's outcome, and the model a fresh view. Results: workshop/results/<run>.jsonl, one row per attempt;
+gets its step's outcome, and the model a fresh view. A turn with a refused call does not run the game: what was
+accepted stays queued and the model gets the refusals and its next turn. Results: workshop/results/<run>.jsonl, one row per attempt;
 transcripts in workshop/results/<run>/. The model clients are spatial/run.py's (otari, OpenRouter, claude-*); a pi
 provider name (--model axel-qwen4) is called at the endpoint ~/.pi/agent/models.json gives it, with no doppler.
 """
@@ -42,9 +43,14 @@ MAX_TURNS = 60          # high for the smoke runs; to be brought down from what 
 SYSTEM = """You run a small Factorio workshop. Machines and chests are already placed; you have bodies (agent_1, ...)
 that walk, carry items and feed machines by hand. Bodies cannot craft: every item is made in a machine.
 
-Each tool call is an order for one body. Calls in one turn queue up per body and run in order. The game is paused
+Each tool call is an order for one body. Calls in one turn queue up per body and run in order; an order for a body
+that is still busy queues behind what it is doing, and cancel stops a body and empties its queue. The game is paused
 while you think; after your turn it runs until a body finishes its orders or one fails, or time is up. Then each
-call tells you what happened and you see the workshop again.
+call tells you what happened and you see the workshop again. If a call in a turn is refused, the game does not run
+that turn and no time passes: the orders that were accepted stay queued, and you can give the refused call again,
+corrected, in your next turn.
+
+Every reply you give uses one of your turns, whatever it holds; each view says which turn is next.
 
 A body reaches about 10 tiles; walk closer to anything further away. Machines show their recipe, input, output
 and status. Use `wait` to let machines work. Call submit when the goal is met."""
@@ -81,6 +87,26 @@ TOOLS = [
 ]
 
 
+def _cancel(arm: str) -> dict:
+    """By hand a body on a wait that could not end was lost for the rest of the game: both arms can stop one."""
+    return _fn("cancel", "Stop a body now: " + ("its job, " if arm == "jobs" else "") + "the order it is on (a wait or "
+               "a walk included) and every order queued behind it are dropped.", {"body": _body()}, ["body"])
+
+
+# What the model is told between turns, apart from the view (shop.VIEW): part of the prompt hash.
+NO_CALL = "Use the tools: give orders, look, or submit when done."
+CUT = ("Your last turn ended with no reply and no order: your thinking ran to the output limit. Decide with less "
+       "deliberation and give orders now.")
+EMPTY = "Your last turn ended with no reply and no order. " + NO_CALL      # the server said it was not the limit
+HELD = ("A call in your last turn was refused, so the game did not run and no time passed. The orders and jobs "
+        "accepted in that turn stay queued and start when the game next runs: after your next turn, if no call in "
+        "it is refused. Give the refused call again, corrected, or go on without it.")
+
+
+def turn_line(used: int, of: int) -> str:
+    return f"Your next reply is turn {used + 1} of {of}." if used < of else f"That was the last of your {of} turns."
+
+
 JOBS = """
 
 You can also give a body a job: a list of steps (the same as the order tools: walk, take, put, set_recipe, wait)
@@ -88,7 +114,7 @@ that it runs by itself, once, a number of passes, or over and over until a stop 
 when it ends: finished, or stuck (a step failed 3 times in a row; after each failure the job waits 5 s and tries
 that step again, without redoing the steps before it). A body runs one job at a time and takes no other orders while on it (orders given before the job run first);
 cancel stops it. Use
-pass_time to let the game run while jobs work."""
+pass_time to let the game run while jobs work; a pass_time call uses a turn like any other reply."""
 
 _STEP = {"type": "object", "description": (
     'one step, e.g. {"walk": "furnace"}, {"take": {"from": "chest", "item": "iron-ore", "count": 20}}, '
@@ -104,8 +130,8 @@ JOB_TOOLS = [
          "stop_when": {"type": "object", "description": '{"made": item, "at_least": n} (made since the start) or '
                        '{"in": chest id, "item": item, "at_least": n}; checked after each pass'}},
         ["body", "steps"]),
-    _fn("cancel", "Stop a body's job and any orders it has queued.", {"body": _body()}, ["body"]),
-    _fn("pass_time", "Let the game run for a number of ticks (60 a second), or until a job ends, whichever is first.",
+    _fn("pass_time", "Let the game run for a number of ticks (60 a second), or until a job ends, whichever is first. "
+        "Each call uses a turn.",
         {"ticks": {"type": "integer"}}, ["ticks"]),
 ]
 
@@ -121,14 +147,15 @@ def check_in_text(check_in: int) -> str:
 
 def arm_prompt(arm: str, memory: str, check_in: int = CHECK_IN) -> tuple[str, list]:
     system = SYSTEM + (JOBS + check_in_text(check_in) if arm == "jobs" else "") + (NOTES if memory == "notes" else "")
-    return system, TOOLS[:-1] + (JOB_TOOLS if arm == "jobs" else []) + TOOLS[-1:]
+    return system, TOOLS[:-1] + [_cancel(arm)] + (JOB_TOOLS if arm == "jobs" else []) + TOOLS[-1:]
 
 
 def prompt_hash(memory: str, arm: str = "hand", check_in: int = CHECK_IN) -> str:
-    if arm == "hand":       # as it was before the jobs arm, so hand rows stay comparable
-        return hashlib.sha256((SYSTEM + json.dumps(TOOLS) + (NOTES if memory == "notes" else "")).encode()).hexdigest()[:12]
+    """Of all the fixed text the model is given: the system prompt and tools, what it is told between turns, and the
+    view's version. (Until 2026-12-27 the hand arm's was of SYSTEM, TOOLS and NOTES only, as before the jobs arm.)"""
     system, tools = arm_prompt(arm, memory, check_in)
-    return hashlib.sha256((system + json.dumps(tools)).encode()).hexdigest()[:12]
+    told = NO_CALL + CUT + EMPTY + HELD + turn_line(0, 1) + turn_line(1, 1) + W.VIEW
+    return hashlib.sha256((system + json.dumps(tools) + told).encode()).hexdigest()[:12]
 
 
 def sent_back(m: dict, memory: str) -> dict:
@@ -164,14 +191,20 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
     check_in = round(t["check_in"] * 60) if "check_in" in t and check_in else check_in   # and set its check-in
     check_in = check_in if arm == "jobs" else 0
     system, tools = arm_prompt(arm, memory, check_in)
+    meta.update(turns=0)
+
+    def seen() -> str:      # the view as the model gets it: W7 failed on its 12 turns with nothing showing the count
+        return turn_line(meta["turns"], max_turns) + "\n" + a.view()
     goal = (f"Goal: {t['goal']}\n\nYou have {a.budget / 60:.0f} s of game time and up to {max_turns} turns.\n\n"
-            + a.view())
+            + seen())
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": goal}]
     if head is not None:        # the prompt as sent, for the attempt's record (training/export.py)
         head.update(messages=[dict(m) for m in messages], tools=tools)
-    meta.update(turns=0, submitted=False, orders=0, refused=0, failed_steps=0, time_up=False,
+    meta.update(turns=0, submitted=False, orders=0, refused=0, failed_steps=0, time_up=False, cut_turns=0, held_turns=0,
                 **({"jobs": 0, "jobs_stuck": 0, "check_in": check_in, "wakes": {}} if arm == "jobs" else {}))
+    carried: list = []      # (body, log index) of orders accepted in a turn the game did not run: reported when it does
+    owed = False            # such a turn left orders or jobs to run
     try:
         while meta["turns"] < max_turns and not meta["submitted"] and not meta["time_up"]:
             meta["turns"] += 1
@@ -180,14 +213,20 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
             m = resp["choices"][0]["message"]
             calls = m.get("tool_calls") or []
             content = m.get("content") or ""
+            finish = resp["choices"][0].get("finish_reason")
+            empty = not calls and not content.strip()
+            meta["cut_turns"] += finish == "length" or (finish is None and empty)   # no reason given: by its shape
             log.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
-                        "reasoning": m.get("reasoning") or m.get("reasoning_content")})
+                        "reasoning": m.get("reasoning") or m.get("reasoning_content"), "finish_reason": finish})
             messages.append(sent_back(m, memory))
             if not calls:
-                messages.append({"role": "user", "content": "Use the tools: give orders, look, or submit when done."})
+                messages.append({"role": "user", "content": NO_CALL if not empty else CUT if finish in ("length", None)
+                                 else EMPTY})
                 log.append(messages[-1])
                 continue
             pending = []      # (call, body, log index) for orders queued this turn
+            passes = []       # ids of this turn's pass_time calls
+            refused0 = meta["refused"]
             replies: dict = {}
             run = False       # a job given or time passed on purpose: the game runs this turn
             run_for = None
@@ -199,13 +238,13 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                     replies[c.get("id")] = "Submitted."
                     continue
                 if name == "look":
-                    replies[c.get("id")] = a.view()
+                    replies[c.get("id")] = seen()
                     continue
                 if args is None:
                     meta["refused"] += 1
                     replies[c.get("id")] = "refused: the arguments must be a JSON object"
                     continue
-                if arm == "jobs" and name in ("job", "cancel", "pass_time"):
+                if name == "cancel" or (arm == "jobs" and name in ("job", "pass_time")):
                     try:
                         if name == "job":
                             replies[c.get("id")] = "accepted: " + a.give_job(
@@ -221,6 +260,7 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                                 raise W.StepError("pass_time takes a number of ticks (60 a second)")
                             run_for = n if run_for is None else max(run_for, n)
                             run = True
+                            passes.append(c.get("id"))
                             replies[c.get("id")] = f"the game runs up to {n} ticks"
                     except W.StepError as exc:
                         meta["refused"] += 1
@@ -233,8 +273,18 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                 except W.StepError as exc:
                     meta["refused"] += 1
                     replies[c.get("id")] = f"refused: {exc}"
+            # A refused call holds the turn: the game used to run on what was accepted, with the refused body idle
+            # (20 turns in 12 of 18 jobs attempts, 2026-12-26). Both arms; what was accepted waits for the next run.
+            hold = meta["refused"] > refused0 and not meta["submitted"]
             jobs_on = check_in and any(b.get("job") for b in a.bodies.values())   # after a check-in, they run on
-            ran = (pending or run or jobs_on) and not meta["submitted"]
+            ran = (pending or run or jobs_on or owed) and not meta["submitted"] and not hold
+            if hold:
+                meta["held_turns"] += 1
+                owed = owed or bool(pending) or run
+                carried += [(body, idx) for _, body, idx in pending]
+                replies.update({c.get("id"): "queued: the game did not run this turn" for c, _, _ in pending})
+                replies.update({i: "not run: the game did not run this turn" for i in passes})
+                pending = []
             events = a.advance(run_for, check_in) if ran else []
             if ran and arm == "jobs":     # what woke the model, to learn which events are worth a wake
                 for ev in events:
@@ -252,8 +302,18 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
                 messages.append({"role": "tool", "tool_call_id": c.get("id"), "content": replies.get(c.get("id"), "")})
                 log.append(messages[-1])
             if ran:
+                was = []
+                for body, idx in carried:
+                    e = a.bodies[body]["log"][idx]
+                    meta["failed_steps"] += e["status"] == "failed"
+                    was.append(f"{body} {W._say(e['step'])}: {e['status']}" + (f": {e['result']}" if e.get("result") else ""))
+                carried, owed = [], False
                 messages.append({"role": "user", "content": ("Events: " + "; ".join(events) + "\n\n" if events else "")
-                                 + a.view()})
+                                 + ("Orders queued in an earlier turn: " + "; ".join(was) + "\n\n" if was else "")
+                                 + seen()})
+                log.append(messages[-1])
+            elif hold:
+                messages.append({"role": "user", "content": HELD + "\n\n" + seen()})
                 log.append(messages[-1])
         if arm == "jobs":
             meta["jobs_stuck"] = sum(j["status"] == "stuck" for b in a.bodies.values() for j in b["jobs"])
@@ -341,6 +401,7 @@ def main() -> int:
                       f"turns {meta.get('turns')}  game {(res.get('ticks') or 0) / 60:.0f}s  "
                       f"tokens {meta.get('in', 0)}/{meta.get('out', 0)}  refused {meta.get('refused', 0)}  "
                       f"failed steps {meta.get('failed_steps', 0)}"
+                      + (f"  cut turns {meta['cut_turns']}" if meta.get("cut_turns") else "")
                       + (f"  failed: {','.join(fails)}" if fails else "") + (f"  ERROR {err[:160]}" if err else ""),
                       flush=True)
     print(f"{passed}/{len(ids) * a.repeat - errors} passed" + (f", {errors} errors" if errors else "")

@@ -53,7 +53,7 @@ class RecordedModel:
         msg = {"role": "assistant", "content": m.get("content") or "", "reasoning": m.get("reasoning")}
         if m.get("tool_calls"):
             msg["tool_calls"] = m["tool_calls"]
-        return {"choices": [{"message": msg}], "usage": {}}
+        return {"choices": [{"message": msg, "finish_reason": m.get("finish_reason")}], "usage": {}}
 
 
 def attempt_files(paths: list[Path]) -> list[Path]:
