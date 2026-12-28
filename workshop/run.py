@@ -145,15 +145,24 @@ def check_in_text(check_in: int) -> str:
             if check_in else "")
 
 
-def arm_prompt(arm: str, memory: str, check_in: int = CHECK_IN) -> tuple[str, list]:
-    system = SYSTEM + (JOBS + check_in_text(check_in) if arm == "jobs" else "") + (NOTES if memory == "notes" else "")
+# --hint pace: the one thing the second failure read found the model knows and does not act on (17 of 23 failed
+# multi-body attempts started the last machine too late, on waits for a machine's whole batch). A labelled arm.
+HINTS = {"pace": ("\n\nPacing: the stage that takes longest must start first and never stand idle. Work out the "
+                  "latest moment the last machine can start and still finish, and feed it before then. Do not wait "
+                  "for a machine's whole batch: carry what is ready in small loads (a few items a trip) so the next "
+                  "machine is working while the earlier ones still are, and keep every body moving.")}
+
+
+def arm_prompt(arm: str, memory: str, check_in: int = CHECK_IN, hint: str = "") -> tuple[str, list]:
+    system = (SYSTEM + (JOBS + check_in_text(check_in) if arm == "jobs" else "") + HINTS.get(hint, "")
+              + (NOTES if memory == "notes" else ""))
     return system, TOOLS[:-1] + [_cancel(arm)] + (JOB_TOOLS if arm == "jobs" else []) + TOOLS[-1:]
 
 
-def prompt_hash(memory: str, arm: str = "hand", check_in: int = CHECK_IN) -> str:
+def prompt_hash(memory: str, arm: str = "hand", check_in: int = CHECK_IN, hint: str = "") -> str:
     """Of all the fixed text the model is given: the system prompt and tools, what it is told between turns, and the
     view's version. (Until 2026-12-27 the hand arm's was of SYSTEM, TOOLS and NOTES only, as before the jobs arm.)"""
-    system, tools = arm_prompt(arm, memory, check_in)
+    system, tools = arm_prompt(arm, memory, check_in, hint)
     told = NO_CALL + CUT + EMPTY + HELD + turn_line(0, 1) + turn_line(1, 1) + W.VIEW
     return hashlib.sha256((system + json.dumps(tools) + told).encode()).hexdigest()[:12]
 
@@ -185,12 +194,12 @@ def to_step(name: str, args: dict) -> dict:
 
 
 def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", max_turns: int = MAX_TURNS,
-             arm: str = "hand", check_in: int = CHECK_IN, head: dict | None = None) -> W.Attempt:
+             arm: str = "hand", check_in: int = CHECK_IN, head: dict | None = None, hint: str = "") -> W.Attempt:
     a = W.Attempt(g, t)
     max_turns = min(max_turns, int(t.get("turns", max_turns)))         # a task may cap the turns (W7)
     check_in = round(t["check_in"] * 60) if "check_in" in t and check_in else check_in   # and set its check-in
     check_in = check_in if arm == "jobs" else 0
-    system, tools = arm_prompt(arm, memory, check_in)
+    system, tools = arm_prompt(arm, memory, check_in, hint)
     meta.update(turns=0)
 
     def seen() -> str:      # the view as the model gets it: W7 failed on its 12 turns with nothing showing the count
@@ -344,6 +353,8 @@ def main() -> int:
                     help="jobs arm: seconds of game time between turns while only jobs run (0: only when one ends)")
     ap.add_argument("--max-turns", type=int, default=MAX_TURNS)
     ap.add_argument("--port", type=int, default=34297)
+    ap.add_argument("--hint", choices=["", *HINTS], default="", help="an extra paragraph in the system prompt (HINTS)")
+    ap.add_argument("--tag", default="", help="appended to the run name")
     a = ap.parse_args()
     if a.model.startswith("claude-"):
         from claude_model import ClaudeModel
@@ -354,7 +365,7 @@ def main() -> int:
     for tid in ids:
         W.load(tid)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r'[:/]', '_', a.model)}-{a.arm}-mem-{a.memory}"
+    run_id = time.strftime("%Y%m%dT%H%M%S") + f"-{re.sub(r'[:/]', '_', a.model)}-{a.arm}-mem-{a.memory}" + (f"-{a.tag}" if a.tag else "")
     RESULTS.mkdir(exist_ok=True)
     base, n = run_id, 1
     while True:
@@ -376,7 +387,7 @@ def main() -> int:
                 t0 = time.time()
                 att = None
                 try:
-                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm, round(a.check_in * 60), head)
+                    att = run_loop(g, model, t, log, meta, a.memory, a.max_turns, a.arm, round(a.check_in * 60), head, a.hint)
                     res, err = att.grade(), None
                     steps = {n_: b["log"] for n_, b in att.bodies.items()}
                     jobs = {n_: b["jobs"] for n_, b in att.bodies.items() if b["jobs"]}
@@ -389,7 +400,8 @@ def main() -> int:
                 row = {"run": run_id, "model": a.model, "arm": a.arm, "memory": a.memory, "effort": model.effort or None,
                        "task": tid, "repeat": rep, "passed": res["passed"], "checks": res["checks"],
                        "credit": res.get("credit"), "ticks": res.get("ticks"), **meta,
-                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm, meta.get("check_in", round(a.check_in * 60))), "commit": commit,
+                       "secs": round(time.time() - t0, 1), "prompt": prompt_hash(a.memory, a.arm, meta.get("check_in", round(a.check_in * 60)), a.hint), "commit": commit,
+                       "max_tokens": a.max_tokens, **({"hint": a.hint} if a.hint else {}),
                        **({"error": err} if err else {})}
                 with out.open("a") as f:
                     f.write(json.dumps(row) + "\n")
