@@ -785,3 +785,17 @@ earlier attempts will drift from their records wherever a turn had a refused cal
 Not changed: no submit check (it would have touched 1 of the 23), the tasks' time limits (W3-2 stays at 80 s), and
 walking speed and carrying capacity are still not stated. `training/recovery.py` recognises a nudge by "Use the
 tools" and does not know the new cut message or the held-turn message.
+
+### The ladder on the new harness: base Qwen4, hand arm, W5-2 / W6-2 / W6-3, 6 attempts a level (2026-12-27/28)
+
+**Step wa, notes memory, 16k cap** (runs `20261227T1934*-wa*`, prompt `57c9d5f3b05c`, commit `9f01df2`+):
+
+| level | passed | delivered | Dec 26 (old harness) |
+|---|---|---|---|
+| W5-2 | 5/6 | 20, 20, 19, 20, 20, 20 of 20 | 0/3 |
+| W6-2 | 0/6 | 8, 7, 0, 0, 0, 1 of 10 | 0/3 |
+| W6-3 | 0/6 | 1, 3, 0, 0, 0, 0 of 5 | 0/3 |
+
+No errors. The harness changes alone carry W5-2 (cancel was called 38 times and 26 impossible waits were refused in
+the first 11 attempts; no attempt had more than one held turn). They do not carry green science. 9 turns were cut
+at the output cap, all on W6-2 and W6-3.
