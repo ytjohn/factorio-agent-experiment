@@ -809,8 +809,8 @@ W6-3 unfinished, see below):
 | W6-2 | **4/6** | 10, 0, 10, 10, 10, 0 of 10 | 0/6 |
 | W6-3 | 0/0, 2 not counted | | 0/6 |
 
-W6-2 by hand is the first multi-body green science a local model has passed here: four of six, from none in
-fifteen attempts on any earlier setup. Passing attempts take 7 to 9 turns and 39 to 110 minutes; the two failures
+W6-2 by hand is the first multi-body green science a local model has passed here: four of six, from none on
+any earlier setup. Passing attempts take 7 to 9 turns and 39 to 110 minutes; the two failures
 delivered nothing. The four attempts not counted are the conversation outgrowing the 131k slot (W6-3 used 900k
 input tokens over 13 to 15 turns before it did).
 

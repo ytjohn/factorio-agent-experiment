@@ -163,7 +163,7 @@ before three harness faults were fixed. Spatial green-science: 0, mostly by runn
 
 ## 2026-12-28: green science, two bodies, no training
 
-W6-2 by hand, base Qwen4: 4 of 6. It had been 0 of 15 across every earlier setup. What changed, in order: three
+W6-2 by hand, base Qwen4: 4 of 6. It had passed none on any earlier setup. What changed, in order: three
 harness faults fixed (nothing), five more fixed after reading what the bodies did with their time (W5-2 went 0 of 3
 to 5 of 6, green science still 0 of 6), then the model's own thinking sent back to it each turn with room to finish
 a thought (4 of 6). Not one weight was trained.
