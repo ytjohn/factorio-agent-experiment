@@ -90,7 +90,9 @@ class Model:
         # attempt in seconds; wait for it, up to about 10 minutes, before giving up on the attempt.
         for attempt in range(20):
             try:
-                with urllib.request.urlopen(req, timeout=900) as r:
+                # long enough for a whole reply at the output cap: at 900 s a turn over about 18k tokens could
+                # never finish on flo and was asked for again, up to 20 times (30 such retries in one 48k-cap run)
+                with urllib.request.urlopen(req, timeout=max(900, self.max_tokens // 8)) as r:
                     return json.loads(r.read())
             except urllib.error.HTTPError as exc:     # the server answered: an error, not an outage (context full…)
                 if exc.code < 500 or attempt >= 2:

@@ -664,3 +664,19 @@ def test_a_turn_cut_at_the_output_cap_is_told_so_and_counted(g):
 def test_the_pace_hint_is_its_own_prompt_and_off_by_default():
     assert "Pacing:" not in R.arm_prompt("hand", "keep")[0] and "Pacing:" in R.arm_prompt("hand", "keep", hint="pace")[0]
     assert R.prompt_hash("keep", hint="pace") != R.prompt_hash("keep") == R.prompt_hash("keep", hint="")
+
+
+@pytest.mark.grader
+def test_a_full_context_ends_the_attempt_and_it_is_graded(g):
+    class Full:
+        effort = None
+
+        def chat(self, messages, tools=None):
+            raise RuntimeError("HTTP 400: b'request (131097 tokens) exceeds the available context size'")
+
+    meta: dict = {}
+    a = R.run_loop(g, Full(), W.load("w0-furnace"), [], meta)
+    try:
+        assert meta["ended"] == "context_full" and meta["turns"] == 0 and a.grade()["passed"] is False
+    finally:
+        R._close(a)

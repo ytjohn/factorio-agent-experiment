@@ -217,7 +217,14 @@ def run_loop(g, model, t: dict, log: list, meta: dict, memory: str = "notes", ma
     try:
         while meta["turns"] < max_turns and not meta["submitted"] and not meta["time_up"]:
             meta["turns"] += 1
-            resp = model.chat(messages, tools)
+            try:
+                resp = model.chat(messages, tools)
+            except RuntimeError as exc:      # as spatial/run.py: the attempt is over and is graded as it stands
+                ended = next((k for k, text in SR.ENDS.items() if text in str(exc)), None)
+                if not ended:
+                    raise
+                meta.update(turns=meta["turns"] - 1, ended=ended)
+                break
             _usage(resp, meta)
             m = resp["choices"][0]["message"]
             calls = m.get("tool_calls") or []
