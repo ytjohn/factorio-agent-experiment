@@ -824,3 +824,22 @@ output cap`):
   (`ended: context_full`), as in the spatial harness.
 
 W6-3 under wb is rerun as `wb2`, and step wc (`--hint pace`) runs on W6-2 and W6-3 only.
+
+**After the timeout fix (2026-12-28): `wb2` (keep, 48k, W6-3) and `wc` (the same with `--hint pace`, W6-2 and W6-3).**
+Runs `20261228T0801*-wb2*` and `20261228T1210*-wc*`; no client retries in either.
+
+| step | level | passed | delivered | ended on a full context |
+|---|---|---|---|---|
+| wb2 | W6-3 | 1/6 | 0, 0, 5, 1, 0, 1 of 5 | 5 of 6, after 5 to 8 turns |
+| wc | W6-2 | 0/6 | 0, 0, 0, 9, 0, 0 of 10 | 3 of 6 |
+| wc | W6-3 | 0/6 | none | 4 of 6 |
+
+- The one W6-3 pass (wb2) is the first on three bodies.
+- **wc cannot be read as "the pacing paragraph hurts".** It differs from wb in two things: the paragraph, and the
+  timeout fix. Under the old 900 s timeout a turn that thought past about 18k tokens was thrown away and drawn again,
+  so wb's turns were in effect capped near 18k by resampling. With the fix a turn runs to the full 48k (14 turns
+  cut at the cap across these 18 attempts) and is kept, and the 131k context is full in 5 to 9 turns: 12 of 18
+  attempts ended that way, most with nothing delivered. wb's 4 of 6 on W6-2 was measured under the accidental cap.
+- So the 48k cap with kept thinking is the problem here, as it was for spatial green-science: the model does not
+  stop thinking, and the thinking is what fills the context. Untested and needed to untangle this: W6-2 with kept
+  thinking at a 16k cap (cut turns are now told so), with and without the paragraph.
