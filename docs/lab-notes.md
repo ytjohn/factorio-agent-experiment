@@ -184,3 +184,11 @@ a thought (4 of 6). Not one weight was trained.
   rather than fill in a script's blueprints (`docs/spatial-tasks.md`, `docs/workshop-tasks.md`).
 - Dec 12: the first Factorio adapter taught Qwen4 to stop thinking (`training/README.md`, "First evaluation").
 - Dec 13: the harness had never sent the model's thinking back; fixing that beat both adapters.
+
+## 2026-12-29: green science passes on the spatial grader, twice
+
+The base built the whole green-science line on a bare grid for the first time: 2 of 6, both on the `my` layout
+(`spatial/results/*rest-s3-48k*`). Before the inserter rule and the corrected goal it was 0 of 6, and every attempt
+spent its looks trying to keep iron away from the copper inserter. The same run shows the bigger output cap is not a
+fix for the context: three attempts wrote about 128,000 tokens of thinking in three replies, never called a tool,
+and ended with an empty grid. The ordinary tasks are at 69/72 and the hard seven at 60/63 (`docs/spatial-tasks.md`).

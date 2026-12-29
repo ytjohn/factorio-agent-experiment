@@ -1005,3 +1005,23 @@ From `tmp/analysis/spatial2/report.md` (223 attempts on prompt `f18571e3d7cf`). 
   and the last column have no power (checked in the game), and four of six attempts lost looks finding that out.
 - **"Not allowed here" comes before any other complaint about a placement.** One attempt placed a filter splitter 17
   turns running on a task with no splitters and was told each time that a filter needs a side.
+
+**Run on that prompt (2026-12-28/29; runs `*rest-s3*`, `*rest-s3-48k*`, `*-s3*`; base, keep, effort low).**
+
+| set | prompt `f18571e3d7cf` | prompt `82d91cd366d7` |
+|---|---|---|
+| twelve ordinary tasks (base/mx/my, x2) | 67/72 | **69/72** |
+| belt-turn | 3/6 | 6/6 |
+| hard seven (base/mx/my, x3) | 58/62, 1 error | **60/63**, no errors |
+| green-science | 0/6 (16k cap; 4 of them errors) | **2/6** (48k cap) |
+| miners-cover | 3/6 (16k cap; 3 of them errors) | 4/6 (48k cap) |
+
+- **green-science passed for the first time on the spatial grader: 2 of 6, both on `my`**, in 15 and 16 turns
+  (47 and 56 minutes). Two changes went in together (the prompt, and the 48k cap), so this does not say which did it.
+- **The 48k cap does not cure the full context, it moves it.** 6 of the 12 green-science and miners-cover attempts
+  ended `context_full`, three of them after 3 turns with every turn cut at the cap (about 128k of output in three
+  replies). One miners-cover attempt ended that way and still passed on what was placed. The same thing the
+  workshop shows after the timeout fix: with kept thinking, a 48k turn is a third of the slot.
+- The six failures in the other nineteen tasks: five submitted with the goal unmet (port-underground, miners-2,
+  two-items-two-ports, merge-4 twice) and one filter attempt ran out of turns. 3 to 5 failures per 135 attempts is
+  not a difference from before that these counts can show; belt-turn 3/6 to 6/6 is the one visible move.
