@@ -843,3 +843,20 @@ Runs `20261228T0801*-wb2*` and `20261228T1210*-wc*`; no client retries in either
 - So the 48k cap with kept thinking is the problem here, as it was for spatial green-science: the model does not
   stop thinking, and the thinking is what fills the context. Untested and needed to untangle this: W6-2 with kept
   thinking at a 16k cap (cut turns are now told so), with and without the paragraph.
+
+**Kept thinking at the 16k cap (2026-12-29): `wd`, and `we` with `--hint pace`.** Runs `20261229T1108*-wd*` and
+`20261229T1553*-we*`, 6 attempts a level.
+
+| step | W6-2 | W6-3 | ended on a full context | ended on a cut tool call |
+|---|---|---|---|---|
+| wd (keep, 16k) | 2/6 | 0/6 | 2 of 12 | 1 |
+| we (keep, 16k, pace) | 2/6 | 0/6 | 6 of 12 (5 of them W6-3) | 1 |
+
+- **W6-2 with kept thinking passes about a third to two thirds of the time, whatever the cap:** 4/6 (wb, accidental
+  18k), 2/6 (wd), 2/6 (we), against 0/6 with notes (wa). 8 of 18 with kept thinking against 0 of 6 with notes is the
+  finding; the differences between wb, wd and we are inside what six attempts can show.
+- **The pacing paragraph does nothing measurable** (2/6 with and without), and it is dropped.
+- **W6-3 is 1 of 24 across wb2, wc, wd and we.** Three bodies is beyond the base on this harness.
+- The 16k cap does not keep the context from filling either: attempts run 13 to 28 turns at 0.5 to 1.7 million
+  input tokens, and 8 of 24 here still ended full. The context is filled by kept thinking over many turns, not by
+  one long turn.

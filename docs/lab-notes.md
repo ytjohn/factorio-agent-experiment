@@ -192,3 +192,11 @@ The base built the whole green-science line on a bare grid for the first time: 2
 spent its looks trying to keep iron away from the copper inserter. The same run shows the bigger output cap is not a
 fix for the context: three attempts wrote about 128,000 tokens of thinking in three replies, never called a tool,
 and ended with an empty grid. The ordinary tasks are at 69/72 and the hard seven at 60/63 (`docs/spatial-tasks.md`).
+
+## 2026-12-30: the pacing paragraph was never the story
+
+The untangling run came back (`docs/workshop-tasks.md`, wd and we). With kept thinking at the normal 16k cap W6-2
+passes 2 of 6, with or without the paragraph telling the model to start the last machine early. So the "4 of 6"
+that looked like a breakthrough and the "0 of 6" that looked like the paragraph backfiring were both mostly the
+output cap and six-attempt noise. What holds up across 18 attempts: kept thinking passes two-body green science
+8 times, notes memory 0 of 6. Three bodies: 1 of 24.
