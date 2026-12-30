@@ -419,3 +419,17 @@ def test_a_full_context_ends_the_attempt_with_what_is_placed(g):
     meta: dict = {}
     placed = R.run_loop(g, Full(), T.load("splitter-split"), "grid", "none", 6, [], meta, "keep")
     assert meta["ended"] == "context_full" and meta["turns"] == 1 and len(placed) == 1
+
+
+def test_drop_old_thinking_keeps_it_on_the_last_turns_only():
+    def msgs():
+        return [{"role": "system", "content": "s"}] + [
+            x for i in range(4) for x in ({"role": "assistant", "content": f"a{i}", "reasoning_content": f"t{i}"},
+                                          {"role": "tool", "content": "r"})]
+    m = msgs()
+    R.drop_old_thinking(m, 0)
+    assert m == msgs()
+    R.drop_old_thinking(m, 2)
+    mine = [x for x in m if x["role"] == "assistant"]
+    assert [x.get("reasoning_content") for x in mine] == [None, None, "t2", "t3"]
+    assert [x["content"] for x in mine] == ["a0", "a1", "a2", "a3"] and len(m) == 9

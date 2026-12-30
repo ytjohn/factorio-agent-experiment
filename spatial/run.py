@@ -171,8 +171,19 @@ def tool_args(c: dict) -> dict | None:
     return args if isinstance(args, dict) else None
 
 
+def drop_old_thinking(messages: list, keep_last: int) -> None:
+    """Under memory "keep", leave the thinking on the model's last `keep_last` turns only (0: on all of them).
+    Kept thinking is 82 to 90% of a context that fills (2026-12-27), and it fills over many turns at any output cap.
+    The reply text and tool calls of older turns stay."""
+    if keep_last <= 0:
+        return
+    mine = [m for m in messages if m.get("role") == "assistant"]
+    for m in mine[:-keep_last]:
+        m.pop("reasoning_content", None)
+
+
 def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: list, meta: dict,
-             memory: str = "none", head: dict | None = None) -> list:
+             memory: str = "none", head: dict | None = None, keep_last: int = 0) -> list:
     """memory: what the model gets back of its own earlier turns. "none": its reply text and tool calls (the
     OpenAI-style default; the thinking is dropped). "thinking": the thinking too, as text at the front of its reply
     (plain text, not <think> tags, which a chat template may strip). "notes": as "none", but told so and asked to
@@ -216,6 +227,7 @@ def run_loop(g, model: Model, t: dict, view: str, rules: str, loops: int, log: l
                 content = f"(My reasoning on this turn:)\n{thought}\n\n{content}".rstrip()
             messages.append({"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {}),
                              **({"reasoning_content": thought} if memory == "keep" and thought else {})})
+            drop_old_thinking(messages, keep_last)
             if not calls:
                 messages.append({"role": "user", "content": "Use the tools: place, remove, look, or submit when done."})
                 log.append(messages[-1])
@@ -291,6 +303,8 @@ def main() -> int:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--memory", choices=["none", "thinking", "notes", "keep"], default="none",
                     help="loop: what the model gets back of its earlier turns (see run_loop)")
+    ap.add_argument("--keep-last", type=int, default=0,
+                    help="memory keep: thinking stays on the last N of the model's turns only (0: on all)")
     ap.add_argument("--port", type=int, default=34297, help="grader game port (RCON is port - 6982)")
     ap.add_argument("--tag", default="", help="appended to the run name")
     ap.add_argument("--sampler", type=json.loads, default={}, help='extra request fields as JSON, e.g. \'{"min_p": 0}\' '
@@ -332,7 +346,7 @@ def main() -> int:
                     if a.mode == "oneshot":
                         placements = run_oneshot(g, model, t, a.view, a.rules, log, meta)
                     else:
-                        placements = run_loop(g, model, t, a.view, a.rules, a.loops, log, meta, a.memory, head)
+                        placements = run_loop(g, model, t, a.view, a.rules, a.loops, log, meta, a.memory, head, a.keep_last)
                     res = grade(g, t, placements)
                     err = None
                 except Exception as exc:
@@ -343,7 +357,7 @@ def main() -> int:
                 row = {"run": run_id, "model": a.model, "view": a.view, "mode": a.mode, "rules": a.rules,
                        "loops": a.loops if a.mode == "loop" else None,
                        "memory": a.memory if a.mode == "loop" else None, "effort": model.effort or None,
-                       "max_tokens": a.max_tokens, **({"sampler": a.sampler} if a.sampler else {}),
+                       "max_tokens": a.max_tokens, **({"keep_last": a.keep_last} if a.keep_last else {}), **({"sampler": a.sampler} if a.sampler else {}),
                        "task": tid, "base": t["base"], "variant": t["variant"] or None,
                        "repeat": rep, "passed": res["passed"], "checks": res["checks"], "credit": res.get("credit"),
                        "placement_errors": len(res.get("placement_errors_final") or []), "placements": len(placements),
