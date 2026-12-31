@@ -207,4 +207,4 @@ Trimming kept thinking to the last three turns ended every full-context failure 
 third) and passed nothing more: W6-2 0 of 6, W6-3 1 of 6, spatial green-science 0 of 6. The nearest misses are two
 green-science lines that were complete and correct and delivered 1 and 2 packs of the 3 needed before the clock ran
 out. The prompt-and-harness ladder ends here: two-body green science about 4 in 10 with all thinking kept, three
-bodies 2 of 36, bare-grid green science 2 of 18. (`docs/workshop-tasks.md`, `docs/spatial-tasks.md`.)
+bodies 2 of 30, bare-grid green science 2 of 18. (`docs/workshop-tasks.md`, `docs/spatial-tasks.md`.)
