@@ -200,3 +200,11 @@ passes 2 of 6, with or without the paragraph telling the model to start the last
 that looked like a breakthrough and the "0 of 6" that looked like the paragraph backfiring were both mostly the
 output cap and six-attempt noise. What holds up across 18 attempts: kept thinking passes two-body green science
 8 times, notes memory 0 of 6. Three bodies: 1 of 24.
+
+## 2026-12-31: take away the excuse and it fails on the build
+
+Trimming kept thinking to the last three turns ended every full-context failure (0 of 24 attempts, from about a
+third) and passed nothing more: W6-2 0 of 6, W6-3 1 of 6, spatial green-science 0 of 6. The nearest misses are two
+green-science lines that were complete and correct and delivered 1 and 2 packs of the 3 needed before the clock ran
+out. The prompt-and-harness ladder ends here: two-body green science about 4 in 10 with all thinking kept, three
+bodies 2 of 36, bare-grid green science 2 of 18. (`docs/workshop-tasks.md`, `docs/spatial-tasks.md`.)

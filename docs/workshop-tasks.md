@@ -860,3 +860,17 @@ Runs `20261228T0801*-wb2*` and `20261228T1210*-wc*`; no client retries in either
 - The 16k cap does not keep the context from filling either: attempts run 13 to 28 turns at 0.5 to 1.7 million
   input tokens, and 8 of 24 here still ended full. The context is filled by kept thinking over many turns, not by
   one long turn.
+
+**Thinking kept on the last 3 turns only (2026-12-30): `wf`** (`--keep-last 3`, keep, 16k; runs `20261230T1725*-wf*`).
+
+| step | W6-2 | W6-3 | ended on a full context | mean input tokens per attempt |
+|---|---|---|---|---|
+| wd (all thinking kept) | 2/6 | 0/6 | 2 of 12 | about 830k |
+| wf (last 3 turns) | 0/6 | 1/6 | 0 of 12 | 331k |
+
+- The trim does what it was built for: no attempt filled the context, and attempts cost under half the input.
+- It does not raise the pass rate. 1 of 12 against 2 of 12 is no difference at these counts, but with the earlier
+  runs W6-2 stands at 8 of 18 with all thinking kept and 0 of 6 with three turns of it, the same 0 of 6 as notes.
+  That leans towards the old thinking being used, not just carried; six attempts cannot settle it.
+- A full context was therefore not what stood between the base and these levels: take it away and the attempts
+  fail on the build instead.

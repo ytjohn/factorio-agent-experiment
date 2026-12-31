@@ -1025,3 +1025,19 @@ From `tmp/analysis/spatial2/report.md` (223 attempts on prompt `f18571e3d7cf`). 
 - The six failures in the other nineteen tasks: five submitted with the goal unmet (port-underground, miners-2,
   two-items-two-ports, merge-4 twice) and one filter attempt ran out of turns. 3 to 5 failures per 135 attempts is
   not a difference from before that these counts can show; belt-turn 3/6 to 6/6 is the one visible move.
+
+**Thinking kept on the last 3 turns only (2026-12-30/31; `--keep-last 3`, 16k cap; runs `*rest-s4-k3*`, and
+`*rest-s4-ctl*` for green-science with all thinking kept at the same cap).**
+
+| task | all thinking, 48k (`rest-s3-48k`) | all thinking, 16k (`rest-s4-ctl`) | last 3 turns, 16k (`rest-s4-k3`) |
+|---|---|---|---|
+| green-science | 2/6, 3 full contexts | 0/6, 3 full contexts, 1 cut tool call | 0/6, none |
+| miners-cover | 4/6, 3 full contexts | not run | 5/6, none |
+
+- The trim ends the full contexts (0 of 12) and miners-cover holds at 5/6.
+- green-science is 2 of 18 on this prompt over the three settings. Under the trim the attempts get further (credit
+  4, 6, 1, 3, 2, 6 of 6 against 0, 2, 0, 6, 4, 1 untrimmed) and **two built the whole line and delivered 1 and 2
+  packs where 3 are needed in the 180 s grade**: a working factory that is too slow, the same shape as the
+  workshop's late last machine. Three of the six used all 30 turns without submitting.
+- An attempt here takes 75 minutes on average (20 minutes to over 2 hours); six attempts of green-science is most
+  of a night.
