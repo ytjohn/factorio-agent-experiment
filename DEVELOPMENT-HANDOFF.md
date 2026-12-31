@@ -1,11 +1,31 @@
 # Factorio agents: development handoff
 
-Updated 2026-12-23 (the section "Where things stand (2026-12-23)"); the play-session sections are as of 2026-11-26,
+Updated 2026-12-31 (the section "Where things stand (2026-12-31)"); the play-session sections are as of 2026-11-26,
 after sa-2 session 4. Start here when opening a fresh coding session. The project's first
 handoff (the mod's rescue and 2.1 port, the dev server, the raw mod API and its test runner) is kept as
 [docs/origins.md](docs/origins.md).
 
-## Where things stand (2026-12-23)
+## Where things stand (2026-12-31)
+
+**Start with [docs/training-set-design.md](docs/training-set-design.md)**: the draft design for the next training
+run, with the order of work. It is awaiting the user's approval; nothing in it has been run.
+
+Since 2026-12-23 (details in `docs/lab-notes.md`, `docs/spatial-tasks.md`, `docs/workshop-tasks.md`):
+
+- **Sokoban is closed as a training ground** (2026-12-25; brief, 13a). Its failures were mostly the answer format.
+- **Prompt and harness fixes on the base** took the spatial hard seven from 42/58 to 60/63 and gave the first
+  multi-body green science by a local model. Base Qwen4 with kept thinking now stands at W6-2 8/18, W6-3 2/30,
+  spatial green-science 2/18. The ladder is finished; what is left are build failures.
+- Settings that matter: `--memory keep`, effort low, 16k output cap (48k fills the context in a few turns),
+  `--keep-last N` trims old thinking (ends full contexts, did not raise passes). The pacing hint is dropped.
+- flo serves the base on :8090 (`training/serve.sh status`). No queue is running. `tmp/wt-old` is a leftover git
+  worktree that can be removed.
+- Not done: `training/recovery.py` does not recognise the newer cut/held harness messages; 11 runs of Dec 14-15
+  are not in W&B.
+
+The section below is the state at the move to flo and is kept for its table and loose ends.
+
+## Where things stood (2026-12-23)
 
 Play sessions stopped after sa-2 session 4 (2026-11-26); everything below this section describes them and is
 unchanged. Since then the work has been on whether a small local model can be trained to do the spatial tasks:
